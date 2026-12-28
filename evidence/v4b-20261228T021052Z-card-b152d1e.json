@@ -1,0 +1,68 @@
+{
+ "format": 1,
+ "check": "v4b",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v4/metal.py --card --only concat --cc work/out/HW/gate-v4b-one-concat/clang++",
+ "seed": null,
+ "started": "2026-12-28T02:10:52Z",
+ "seconds": 9.7,
+ "counts": {
+  "programs": 1,
+  "equal": 1
+ },
+ "failures": [
+  "gcc: no kernel for trisc0 was built",
+  "gcc: no kernel for trisc1 was built",
+  "gcc: no kernel for trisc2 was built",
+  "test: no kernel for trisc0 was built",
+  "test: no kernel for trisc1 was built",
+  "test: no kernel for trisc2 was built"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "b152d1e92846a08366e4f0069f8b2119d5f11dd1",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "85e6ca596",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  },
+  "test": {
+   "program": "work/out/HW/gate-v4b-one-concat/clang++",
+   "sha256": "f2e4a040ef6d50c5f6e141598f7f84df6281ad14eb78cea5ec058d602e0f6b2f",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4b-20261228T021052Z-card-b152d1e.log",
+  "sha256": "d35e6a0c7c84f2379b269750880397cdc8485e4ce6c42a5802b8994851779e5b",
+  "bytes": 494
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

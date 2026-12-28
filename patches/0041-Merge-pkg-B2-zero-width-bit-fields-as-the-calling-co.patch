@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 22:53:20 -0700
+Subject: [PATCH] Merge pkg/B2: zero-width bit-fields as the calling convention says; the unused inlining option is out
+
+- [B2] [RISCV] Take the option riscv-tt-inline-loops-in-loops out again
+- [B2] [clang][RISCV] Ignore zero-width bit-fields when a structure is flattened
+---
+diff --git a/clang/lib/CodeGen/Targets/RISCV.cpp b/clang/lib/CodeGen/Targets/RISCV.cpp
+index 3bcf8cc47e74..ec623957c9fd 100644
+--- a/clang/lib/CodeGen/Targets/RISCV.cpp
++++ b/clang/lib/CodeGen/Targets/RISCV.cpp
+@@ -287,7 +287,6 @@ bool RISCVABIInfo::detectFPCCEligibleStructHelper(QualType Ty, CharUnits CurOff,
+           return false;
+       }
+     }
+-    int ZeroWidthBitFieldCount = 0;
+     for (const FieldDecl *FD : RD->fields()) {
+       uint64_t FieldOffInBits = Layout.getFieldOffset(FD->getFieldIndex());
+       QualType QTy = FD->getType();
+@@ -304,10 +303,11 @@ bool RISCVABIInfo::detectFPCCEligibleStructHelper(QualType Ty, CharUnits CurOff,
+           unsigned Bits = std::max(8U, (unsigned)llvm::PowerOf2Ceil(BitWidth));
+           QTy = getContext().getIntTypeForBitwidth(Bits, IsSigned);
+         }
+-        if (BitWidth == 0) {
+-          ZeroWidthBitFieldCount++;
++        // "Fields containing zero-length bit-fields or zero-length arrays are
++        // ignored while flattening." (RISC-V Calling Conventions,
++        // riscv-cc.adoc, Hardware Floating-point Calling Convention)
++        if (BitWidth == 0)
+           continue;
+-        }
+       }
+ 
+       bool Ret = detectFPCCEligibleStructHelper(
+@@ -315,12 +315,6 @@ bool RISCVABIInfo::detectFPCCEligibleStructHelper(QualType Ty, CharUnits CurOff,
+           Field1Ty, Field1Off, Field2Ty, Field2Off);
+       if (!Ret)
+         return false;
+-
+-      // As a quirk of the ABI, zero-width bitfields aren't ignored for fp+fp
+-      // or int+fp structs, but are ignored for a struct with an fp field and
+-      // any number of zero-width bitfields.
+-      if (Field2Ty && ZeroWidthBitFieldCount > 0)
+-        return false;
+     }
+     return Field1Ty != nullptr;
+   }
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 521a1e8f41e6..4189fd6b9ebe 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -12,7 +12,6 @@
+ #include "RISCVVectorUtils.h"
+ #include "llvm/ADT/STLExtras.h"
+ #include "llvm/ADT/SmallPtrSet.h"
+-#include "llvm/Analysis/CFG.h"
+ #include "llvm/Analysis/TargetTransformInfo.h"
+ #include "llvm/Analysis/ValueTracking.h"
+ #include "llvm/CodeGen/BasicTTIImpl.h"
+@@ -53,10 +52,6 @@ static cl::opt<int> TTInlineHintLoopThreshold(
+     "riscv-tt-inlinehint-loop-threshold", cl::Hidden, cl::init(225),
+     cl::desc("The same for functions that are marked inline and called in a "
+              "loop, unless the caller is optimized for size"));
+-static cl::opt<bool> TTInlineLoopsInLoops(
+-    "riscv-tt-inline-loops-in-loops", cl::Hidden, cl::init(true),
+-    cl::desc("Use the limit for calls in a loop also for functions that have a "
+-             "loop themselves. They spend their time there, and not on the call"));
+ // Added to the inlining threshold where a program may not compile otherwise.
+ static constexpr int TTRequiredInlineBonus = 100000;
+ 
+@@ -3516,13 +3511,6 @@ bool RISCVTTIImpl::shouldBuildLookupTablesForConstant(Constant *C) const {
+   return BaseT::shouldBuildLookupTablesForConstant(C);
+ }
+ 
+-/// True if \p F has a loop.
+-static bool hasLoop(const Function &F) {
+-  SmallVector<std::pair<const BasicBlock *, const BasicBlock *>, 4> BackEdges;
+-  FindFunctionBackedges(F, BackEdges);
+-  return !BackEdges.empty();
+-}
+-
+ /// True if \p BB can be reached again after it was left.
+ static bool isInLoop(const BasicBlock *BB) {
+   SmallVector<const BasicBlock *, 16> Work{BB};
+@@ -3558,8 +3546,7 @@ int RISCVTTIImpl::limitInliningThreshold(const CallBase *CB,
+   const Function *Callee = CB->getCalledFunction();
+   int Limit = TTInlineThreshold;
+   if (Callee && Callee->hasFnAttribute(Attribute::InlineHint))
+-    Limit = !CB->getCaller()->hasOptSize() && isInLoop(CB->getParent()) &&
+-                    (TTInlineLoopsInLoops || !hasLoop(*Callee))
++    Limit = !CB->getCaller()->hasOptSize() && isInLoop(CB->getParent())
+                 ? TTInlineHintLoopThreshold
+                 : TTInlineHintThreshold;
+   // Above the bonus is what adjustInliningThreshold has raised. A constant that

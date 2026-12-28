@@ -1,0 +1,51 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --quick",
+ "seed": null,
+ "started": "2026-12-28T03:58:24Z",
+ "seconds": 17.2,
+ "counts": {
+  "inkling": 168,
+  "qwen": 302,
+  "recursive_tbd": 5,
+  "ttlab": 17
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "93bfb427399ea0f0b6ab4fe1a73e1587cffb2d98",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "aeeb4e9eb714989892fcbf583b9cc9fd0f447bc9",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "4141b7731aa76a11d88f29b0bbe520c9282131d37420827064927a1f26cd9507",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 492
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 168 selected, 168 built, 0 exact duplicates; qwen: 6809 programs, 302 selected, 302 built, 0 exact duplicates; recursive_tbd: 5 programs built; size: 1259688 bytes, GCC 1328080 (0.949); compilers: 475 by clang version 24.0.0git; ttlab: 17 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T035824Z-none-93bfb42.log",
+  "sha256": "4d2a223b8b90f3945cc783dcb7abd6e259f9d62ceea6c2e52595b37797bb2e63",
+  "bytes": 332
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

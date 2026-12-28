@@ -1,0 +1,55 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/same_lines/run.py --card --tries 2000000",
+ "seed": 1,
+ "started": "2026-12-28T15:07:55Z",
+ "seconds": 100.9,
+ "counts": {
+  "pairs": 13,
+  "pairs_never_wrong": 13,
+  "cases": 208,
+  "cases_wrong": 0,
+  "planted_pairs": 2,
+  "planted_pairs_seen_wrong": 2,
+  "tries_for_each_case": 4000000
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-083",
+  "HAZ-084"
+ ],
+ "repo": {
+  "commit": "c292ced2b05f187b0f8595535cf001ffb8071c1c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 30
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T150755Z-card-c292ced.log",
+  "sha256": "327c7fa6122b5036cf5b4313180132535d6683c4fe60e807954e5eeac9cbcadb",
+  "bytes": 5285
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

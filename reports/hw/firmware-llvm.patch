@@ -1,0 +1,30 @@
+--- a/checks/cc/riscv-tt-elf-g++
++++ b/checks/cc/riscv-tt-elf-g++
+@@ -42,6 +42,7 @@
+ [ -z "$name" ] && [[ $full =~ /shared[^/]*/elf/brisc\.elf$ ]] && { name=llk-boot; proc=brisc; }   # the suite's own starter
+ [ -z "$name" ] && [[ $full =~ /_out/([a-z0-9_]+)\.elf$ ]] && { name=${BASH_REMATCH[1]}; proc=${name%%_*}; }    # tt-lab firmware
+ [ -z "$name" ] && [ "$firmware" = 1 ] && name=@firmware
++[ "$name" = @firmware ] && [ -z "$proc" ] && [[ $full =~ /firmware/(brisc|ncrisc|trisc[012])/[^/]+$ ]] && proc=${BASH_REMATCH[1]}
+ if [ -z "$name" ]; then
+   what="is no kernel or firmware of tt-metal, so no rule says which compiler builds it. Call the compiler itself, with TEST_ARGS from $TC/cc.conf"
+   [ "$kernel" = 0 ] || what="belongs to a kernel, but nothing says to which"
+@@ -66,7 +67,7 @@
+       # tt-metal's helper objects hold only GCC's link-time data. Use the ones built by the compiler under test.
+       local args=() x
+       for x in "$@"; do
+-        [[ $x == */hw/lib/blackhole/*.o ]] && x=$HELPERS/${x##*/}
++        [[ $x == */hw/lib/blackhole/*.o && $x != */tmu-crt0.o ]] && x=$HELPERS/${x##*/}
+         args+=("$x")
+       done
+       [ "$link" = 1 ] || TEST_LINK_ARGS=""
+--- a/checks/v4/metal.py
++++ b/checks/v4/metal.py
+@@ -94,7 +94,7 @@
+ 
+ 
+ with open(f'{W}/rules', 'w') as f:
+-    f.write('@firmware * ref\n@query * ref\n@pch * both\n' + ''.join(f'* {p} test\n' for p in procs) + '* * ref\n')
++    f.write(''.join(f'@firmware {p} test\n' for p in ('brisc','ncrisc','trisc0','trisc1','trisc2'))+'@firmware * ref\n@query * ref\n@pch * both\n' + ''.join(f'* {p} test\n' for p in procs) + '* * ref\n')
+ sides = [('gcc', WHEEL, 'ref', False), ('test', a.tree, f'{W}/rules', True)]
+ th = [threading.Thread(target=side, args=s) for s in sides]
+ for t in th:

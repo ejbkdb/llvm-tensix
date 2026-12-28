@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "own_waits",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-26334d348-own-waits-13 --kind v3 --check own_waits --first 300 --log work/hw/logs/20261228T074017Z-g1-26334d348-own-waits-13.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -- checks/hw/own_waits/run.py --card --cc work/out/HW/clang-tensix-26334d348/bin/clang++ --seed 13",
+ "seed": null,
+ "started": "2026-12-28T07:40:17Z",
+ "seconds": 13.1,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 4
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "56f98ec7c61649bac9a60660325444c8c9359d30",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/own_waits/run.py --card --cc work/out/HW/clang-tensix-26334d348/bin/clang++ --seed 13\nThe host before it: 132 GB of memory free, load 132.95 135.61 132.75\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "own_waits-20261228T074017Z-card-56f98ec.log",
+  "sha256": "c45bc4fc066b0ff8e1121aee8b53e7236ce61773ae6b638e04f3bb554c705949",
+  "bytes": 2818
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

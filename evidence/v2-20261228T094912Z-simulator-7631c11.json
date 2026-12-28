@@ -1,0 +1,135 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/v2/run.py --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --mode llvm --tests sfpi/setman-bh tensix/imm-combine-bh tensix/setexpmansgn-bh",
+ "seed": 1,
+ "started": "2026-12-28T09:49:12Z",
+ "seconds": 5.7,
+ "counts": {
+  "tests judged by effect": 3,
+  "accepted or rejected as they say": 3,
+  "accepted by decision": 0,
+  "functions compared by count": 23,
+  "functions run": 19,
+  "functions that agree": 18,
+  "programs": 39,
+  "functions not run": 4,
+  "planted differences": 3,
+  "planted differences seen": 3
+ },
+ "failures": [
+  "counts: sfpi/setman-bh: _Z3bazv: sfploadi: GCC 1, under test 0 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split]",
+  "counts: sfpi/setman-bh: _Z3bazv: sfpmov: GCC 1, under test 0 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split]",
+  "counts: sfpi/setman-bh: _Z3foov: sfploadi: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split]",
+  "counts: sfpi/setman-bh: _Z3foov: sfpmov: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split]",
+  "counts: tensix/imm-combine-bh: _Z3twov: sfploadi: GCC 0, under test 1 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z3twov: sfpmov: GCC 0, under test 1 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z4fourv: sfpmov: GCC 0, under test 2 [BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg PAS-immload_combine PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z4zerov: sfploadi: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z4zerov: sfpmov: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z5eightv: sfploadi: GCC 0, under test 1 [BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z5eightv: sfpmov: GCC 0, under test 1 [BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand]",
+  "counts: tensix/imm-combine-bh: _Z5sevenv: sfpencc: GCC 1, under test 0 [BLT-sfpiadd_v BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-immload_combine PAS-immvar_expand PAS-vif]",
+  "counts: tensix/imm-combine-bh: _Z5sevenv: sfppopc: GCC 0, under test 1 [BLT-sfpiadd_v BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-immload_combine PAS-immvar_expand PAS-vif]",
+  "counts: tensix/imm-combine-bh: _Z5sevenv: sfppushc: GCC 0, under test 1 [BLT-sfpiadd_v BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-immload_combine PAS-immvar_expand PAS-vif]",
+  "counts: tensix/imm-combine-bh: _Z5threev: sfpmov: GCC 0, under test 2 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand]",
+  "counts: tensix/setexpmansgn-bh: _ZN6setexp5cpy_vEv: sfpnop: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg]",
+  "counts: tensix/setexpmansgn-bh: _ZN6setexp5set_vEv: sfpnop: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg]",
+  "counts: tensix/setexpmansgn-bh: _ZN6setman5set_iEv: sfploadi: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg]",
+  "counts: tensix/setexpmansgn-bh: _ZN6setman5set_iEv: sfpmov: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg]",
+  "counts: tensix/setexpmansgn-bh: _ZN6setman5set_vEv: sfpnop: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg]",
+  "counts: tensix/setexpmansgn-bh: _ZN6setsgn5set_vEv: sfpnop: GCC 0, under test 1 [BLT-sfpreadlreg BLT-sfpsetsgn_v BLT-sfpwritelreg]",
+  "lanes: sfpi/setman-bh: _Z3bazv: sfpi_setman_bh___Z3bazv__0: GCC: ok; under test: [9626] ERROR: UnsupportedFunctionality: tensix_sfpsetman: imm12_math=2 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split]",
+  "lanes: sfpi/setman-bh: _Z3bazv: sfpi_setman_bh___Z3bazv__1: GCC: ok; under test: [2690] ERROR: UnsupportedFunctionality: tensix_sfpsetman: imm12_math=2 [BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split]"
+ ],
+ "ids": [
+  "BLT-sfpiadd_i",
+  "BLT-sfpiadd_v",
+  "BLT-sfploadi",
+  "BLT-sfploadi_lv",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpsetexp_i",
+  "BLT-sfpsetexp_v",
+  "BLT-sfpsetman_i",
+  "BLT-sfpsetman_v",
+  "BLT-sfpsetsgn_i",
+  "BLT-sfpsetsgn_v",
+  "BLT-sfpwritelreg",
+  "BLT-sfpxloadi",
+  "BLT-synth_opcode",
+  "MRG-001",
+  "PAS-cc",
+  "PAS-check_late",
+  "PAS-combine",
+  "PAS-dce",
+  "PAS-immload_combine",
+  "PAS-immload_shorten",
+  "PAS-immvar_expand",
+  "PAS-synth_opcode",
+  "PAS-synth_split",
+  "PAS-vif"
+ ],
+ "repo": {
+  "commit": "7631c113e7e0f8c6f59d824a37356da290246ceb",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-e79706929/bin/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 3
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "failed_ids": [
+  "BLT-sfpiadd_v",
+  "BLT-sfploadi",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpsetexp_v",
+  "BLT-sfpsetman_i",
+  "BLT-sfpsetman_v",
+  "BLT-sfpsetsgn_v",
+  "BLT-sfpwritelreg",
+  "BLT-sfpxloadi",
+  "PAS-cc",
+  "PAS-immload_combine",
+  "PAS-immvar_expand",
+  "PAS-synth_split",
+  "PAS-vif"
+ ],
+ "notes": "mode llvm, parts accept,counts,lanes, tests sfpi/setman-bh tensix/imm-combine-bh tensix/setexpmansgn-bh",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v2-20261228T094912Z-simulator-7631c11.log",
+  "sha256": "336650646801c957839ef693f76d2afcc4bfbcc4f39fcc89d5b0f08d19d85508",
+  "bytes": 2542
+ },
+ "missing": {}
+}

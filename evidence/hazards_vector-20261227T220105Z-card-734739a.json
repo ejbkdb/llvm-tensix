@@ -1,0 +1,41 @@
+{
+ "format": 1,
+ "check": "hazards_vector",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/vector.py --card",
+ "seed": null,
+ "started": "2026-12-27T22:01:05Z",
+ "seconds": 2.8,
+ "counts": {},
+ "failures": [
+  "the check ended before it reported a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "734739aaf5a05ad6c26f4ec1211fc4ae9a46464c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_vector-20261227T220105Z-card-734739a.log",
+  "sha256": "77f31f4950a01db7aaa06c9c676d077b32362d7124d9dd80f0dba27a0e1a2366",
+  "bytes": 19331
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py work/out/HW/b4rows-3e65401/checks/B4/rows --card --cc work/out/HW/clang-tensix-d67e154c3/bin/clang++ --expect work/out/HW/b4rows-3e65401/checks/B4/rows/expect.py --seed 3",
+ "seed": 3,
+ "started": "2026-12-28T08:13:55Z",
+ "seconds": 1.4,
+ "counts": {
+  "programs": 4,
+  "agree": 1
+ },
+ "failures": [
+  "constant (seed 3): 8 lanes differ, first dst_reg[32] lane 0: GCC c756a6c6 (-54950.8), under test 0000004d (1.079e-43)",
+  "constant: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got c756a6c6 (-54950.8), want 0000004d (1.079e-43)",
+  "old_value (seed 3): 8 lanes differ, first dst_reg[32] lane 0: GCC 00000001 (1.4013e-45), under test 00000002 (2.8026e-45)",
+  "old_value: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got 00000001 (1.4013e-45), want 00000002 (2.8026e-45)",
+  "old_value_word (seed 3): 8 lanes differ, first dst_reg[32] lane 0: GCC c0aeb313 (-5.45936), under test c0aeb314 (-5.45936)",
+  "old_value_word: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got c0aeb313 (-5.45936), want c0aeb314 (-5.45936)"
+ ],
+ "ids": [
+  "INS-SFPCONFIG"
+ ],
+ "repo": {
+  "commit": "0c88901f096aea3175abae52c57ca277be58eabb",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "d67e154c3665ff5d25d99546a47d785f7af3bf50",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 4
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-d67e154c3/bin/clang++",
+   "sha256": "557f54d669a13717f7b5de550b0d28ef658c44e6c6d273226db2b8829a921392",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T081355Z-card-0c88901.log",
+  "sha256": "8a0e91931fcded864c4f6b37d97c9670c48ff18b3b5e6d0a1a112f4ec10c27a5",
+  "bytes": 1368
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

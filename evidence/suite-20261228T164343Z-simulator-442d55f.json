@@ -1,0 +1,78 @@
+{
+ "format": 2,
+ "check": "suite",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 ./tools/test.py run sfpi.tests kernels.build kernels.gcc_size --seed 914301 --name page1",
+ "seed": 914301,
+ "started": "2026-12-28T16:43:43Z",
+ "seconds": 174.3,
+ "counts": {
+  "tests": 3,
+  "tests that pass": 2,
+  "new failures": 0,
+  "kernels.gcc_size, total": 5,
+  "kernels.gcc_size, right": 5,
+  "kernels.gcc_size, wrong": 0,
+  "kernels.gcc_size, refused": 0,
+  "kernels.gcc_size, not_built": 0,
+  "kernels.gcc_size, neither": 0,
+  "kernels.gcc_size, not_run": 0,
+  "sfpi.tests, total": 561,
+  "sfpi.tests, right": 503,
+  "sfpi.tests, wrong": 11,
+  "sfpi.tests, refused": 0,
+  "sfpi.tests, not_built": 0,
+  "sfpi.tests, neither": 0,
+  "sfpi.tests, not_run": 47,
+  "kernels.build, total": 10988,
+  "kernels.build, right": 10988,
+  "kernels.build, wrong": 0,
+  "kernels.build, refused": 0,
+  "kernels.build, not_built": 0,
+  "kernels.build, neither": 0,
+  "kernels.build, not_run": 0
+ },
+ "failures": [
+  "sfpi.tests: 11 wrong, ISS-007, ISS-002, ISS-008, ISS-006, ISS-009"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "442d55fe15ff6ce5bff62646a7548a15aa73d1f8",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {}
+  }
+ },
+ "image": null,
+ "notes": "Records of the single tests: kernels.gcc_size v5-20261228T164345Z-none-442d55f.json, sfpi.tests v2-20261228T164345Z-simulator-442d55f.json, kernels.build v5-20261228T164345Z-none-442d55f-2.json",
+ "simulator": {
+  "version": null,
+  "sha256": null
+ },
+ "log": {
+  "name": "suite-20261228T164343Z-simulator-442d55f.log",
+  "sha256": "f0ed336e6fe5000dacc4738d2d6cf99c5c840d811905993343681e76298dca9d",
+  "bytes": 1224
+ },
+ "missing": {
+  "image": "a container cannot read its own image ID and TTLLVM_IMAGE_ID is not set",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "ids": "the check named no IDs",
+  "simulator.sha256": "TT_METAL_SIMULATOR names no file",
+  "simulator.version": "the simulator is not the file pinned in pins.env"
+ }
+}

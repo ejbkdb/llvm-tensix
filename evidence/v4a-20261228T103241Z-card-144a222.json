@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v4a",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4a-quick-llvm --kind v4a-full --check v4a --first 1800 -e JOBS=16 -- bash -c 'checks/hw/gate.sh work/out/HW/v4a-card-llvm-b6 work/out/HW/clang-tensix-9231e7c36/bin/clang++ work/out/HW/v4a-card-gcc-b6 && exec checks/hw/v4a_job.py work/out/HW/v4a-card-llvm-b6-results --card --quick --cc work/out/HW/v4a-card-llvm-b6/clang++'",
+ "seed": null,
+ "started": "2026-12-28T10:32:41Z",
+ "seconds": 1154.0,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 807
+ },
+ "failures": [
+  "stalled after \"24 test_topk.py::test_topk_sfpu_adversarial[sort_direction:Ascending-sort_mode:rank_stamped-stimuli_class:infinities]\", no progress for 322.3 s",
+  "exit code 124"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "144a222ac9554c51827d6c815f93404c7a109e2e",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v4a-card-llvm-b6 work/out/HW/clang-tensix-9231e7c36/bin/clang++ work/out/HW/v4a-card-gcc-b6 && exec checks/hw/v4a_job.py work/out/HW/v4a-card-llvm-b6-results --card --quick --cc work/out/HW/v4a-card-llvm-b6/clang++\nThe host before it: 129 GB of memory free, load 209.22 146.83 119.71\nIts summary: =================================== FAILURES =================================== | =================================== FAILURES =================================== | =============================== warnings summary ===============================\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261228T103241Z-card-144a222.log",
+  "sha256": "1c4302063125b761615819fbea012e11b9bb48402bb31d5276eb3ab980fc18aa",
+  "bytes": 826881
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

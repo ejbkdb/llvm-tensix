@@ -1,0 +1,1715 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 18:28:48 -0700
+Subject: [PATCH] Merge pkg/B3, first part: register assignment, constants, multiply-add
+
+- [B3] [RISCV] Pin plain arithmetic on Tensix vectors to the lane mask
+- [B3] [RISCV] Use Tensix constant registers as operands, without a copy
+- [B3] [RISCV] Merge multiply and add on Tensix, and overwrite dead operands
+- [B3] [RISCV] Add an allocation hint type for vector registers of Tensix
+- [B3] [RISCV] Remove unused vector operations of Tensix before merging
+- [B3] [RISCV] Tests of Tensix that expected empty passes
+- [B3] [RISCV] Assign the vector registers of Tensix for a whole function
+- [B3] [RISCV] Load a constant of Tensix once for all joins behind a block
+- [B3] [RISCV] Overwrite the operand whose variable gets the result on Tensix
+- [B3] [RISCV] Load constants of Tensix where every lane that is read is on
+- [B3] [RISCV] Accept vector variables in memory before the optimiser on Tensix
+- [B3] [RISCV] Keep MachineCSE from joining vector operations of Tensix
+- [B3] [RISCV] Test of SFPCONFIG with a run-time value: the copy to L0
+---
+diff --git a/llvm/include/llvm/CodeGen/TargetInstrInfo.h b/llvm/include/llvm/CodeGen/TargetInstrInfo.h
+index 4ea484b40acd..1fba22b4bb99 100644
+--- a/llvm/include/llvm/CodeGen/TargetInstrInfo.h
++++ b/llvm/include/llvm/CodeGen/TargetInstrInfo.h
+@@ -491,6 +491,13 @@ public:
+     return true;
+   }
+ 
++  /// Return false if MachineCSE should not replace the instruction by an equal
++  /// one before it.
++  ///
++  /// MachineCSE determines on its own whether that is safe. This lets a target
++  /// refuse where the longer live range costs more than the instruction.
++  virtual bool shouldCSE(const MachineInstr &MI) const { return true; }
++
+   /// Re-issue the specified 'original' instruction at the
+   /// specific location targeting a new destination register.
+   /// The register in Orig->getOperand(0).getReg() will be substituted by
+diff --git a/llvm/lib/CodeGen/MachineCSE.cpp b/llvm/lib/CodeGen/MachineCSE.cpp
+index ec95723c42a0..635e9b916a44 100644
+--- a/llvm/lib/CodeGen/MachineCSE.cpp
++++ b/llvm/lib/CodeGen/MachineCSE.cpp
+@@ -420,6 +420,10 @@ bool MachineCSEImpl::isCSECandidate(MachineInstr *MI) {
+   if (MI->getOpcode() == TargetOpcode::LOAD_STACK_GUARD)
+     return false;
+ 
++  // Allow targets to keep equal instructions apart.
++  if (!TII->shouldCSE(*MI))
++    return false;
++
+   return true;
+ }
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp b/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
+index 3d9fda7aa35b..814b75da0ba7 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
+@@ -660,24 +660,37 @@ bool RISCVInstrInfo::expandPostRAPseudo(MachineInstr &MI) const {
+          RISCVTensix::expandPostRAPseudo(*this, MI);
+ }
+ 
+-bool RISCVInstrInfo::shouldHoist(const MachineInstr &MI,
+-                                 const MachineLoop *FromLoop) const {
+-  // A value that is computed in front of a loop occupies a register in all of
+-  // it. Vector registers of the Tensix coprocessor cannot be spilled, so that
+-  // can turn a loop that fits into one that does not.
+-  // Spec: ADR-007
+-  if (!STI.hasVendorXTTTensixBH())
+-    return true;
++/// Whether \p MI writes a vector register of the Tensix coprocessor, or a group
++/// of them.
++static bool definesTensixVector(const RISCVInstrInfo &TII,
++                                const MachineInstr &MI) {
+   const MachineRegisterInfo &MRI = MI.getMF()->getRegInfo();
+-  return none_of(MI.all_defs(), [&](const MachineOperand &MO) {
++  return any_of(MI.all_defs(), [&](const MachineOperand &MO) {
+     return !MO.isImplicit() &&
+            RISCVTensix::isVectorRegClass(
+                MO.getReg().isVirtual()
+                    ? MRI.getRegClass(MO.getReg())
+-                   : getRegisterInfo().getMinimalPhysRegClass(MO.getReg()));
++                   : TII.getRegisterInfo().getMinimalPhysRegClass(MO.getReg()));
+   });
+ }
+ 
++bool RISCVInstrInfo::shouldHoist(const MachineInstr &MI,
++                                 const MachineLoop *FromLoop) const {
++  // A value that is computed in front of a loop occupies a register in all of
++  // it. Vector registers of the Tensix coprocessor cannot be spilled, so that
++  // can turn a loop that fits into one that does not.
++  // Spec: ADR-007
++  return !STI.hasVendorXTTTensixBH() || !definesTensixVector(*this, MI);
++}
++
++bool RISCVInstrInfo::shouldCSE(const MachineInstr &MI) const {
++  // The optimiser leaves equal vector operations apart, as Tenstorrent's
++  // compiler does. Joining them here would keep the first result in a register
++  // until the last use, and a program that fits may no longer fit.
++  // Spec: ADR-016, MRG-120
++  return !STI.hasVendorXTTTensixBH() || !definesTensixVector(*this, MI);
++}
++
+ void RISCVInstrInfo::storeRegToStackSlot(MachineBasicBlock &MBB,
+                                          MachineBasicBlock::iterator I,
+                                          Register SrcReg, bool IsKill, int FI,
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfo.h b/llvm/lib/Target/RISCV/RISCVInstrInfo.h
+index 06e614cea130..2b5938722a7d 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfo.h
+@@ -123,6 +123,8 @@ public:
+   bool shouldHoist(const MachineInstr &MI,
+                    const MachineLoop *FromLoop) const override;
+ 
++  bool shouldCSE(const MachineInstr &MI) const override;
++
+   void storeRegToStackSlot(
+       MachineBasicBlock &MBB, MachineBasicBlock::iterator MBBI, Register SrcReg,
+       bool IsKill, int FrameIndex, const TargetRegisterClass *RC,
+diff --git a/llvm/lib/Target/RISCV/RISCVRegisterInfo.cpp b/llvm/lib/Target/RISCV/RISCVRegisterInfo.cpp
+index 10b98bf6fc32..608c3295dfce 100644
+--- a/llvm/lib/Target/RISCV/RISCVRegisterInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVRegisterInfo.cpp
+@@ -1140,6 +1140,12 @@ bool RISCVRegisterInfo::getRegAllocationHints(
+     }
+   }
+ 
++  // An ordinary hint is not enough here: the allocator replaces it by its own
++  // ones on every register that is copied. It keeps the hint of a target, but
++  // leaves it to the target to use it.
++  if (HintType == RISCVRI::TensixReg && is_contained(Order, Partner.id()))
++    Hints.insert(Partner.id());
++
+   bool BaseImplRetVal = TargetRegisterInfo::getRegAllocationHints(
+       VirtReg, Order, Hints, MF, VRM, Matrix);
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVRegisterInfo.h b/llvm/lib/Target/RISCV/RISCVRegisterInfo.h
+index e39846a57ef6..d759e9b0b1f6 100644
+--- a/llvm/lib/Target/RISCV/RISCVRegisterInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVRegisterInfo.h
+@@ -43,6 +43,8 @@ enum {
+   // Used for Zilsd LD/SD register pairs
+   RegPairOdd = 1,
+   RegPairEven = 2,
++  // The register that RISCVTensixScheduler.cpp chose for a vector of Tensix
++  TensixReg = 3,
+ };
+ 
+ /// \returns the IsVRegClass for the register class.
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index 758ace3febb0..e2ea97356b75 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -95,6 +95,40 @@ RISCVTargetLowering::getTensixLibcallPreservedMask(MachineFunction &MF,
+   return New;
+ }
+ 
++// Reading L8, L9, L10 or L15 needs no copy where the instruction takes a
++// constant register. Selection gives the value the class of an ordinary
++// register, and the coalescer cannot join that with a register outside the
++// class. So the copy would hold one of the eight registers for as long as the
++// constant is in use, which is one too many in a program that needs them all.
++// Spec: ADR-007, PAS-unspec_prop
++static void useConstantRegisters(MachineFunction &MF) {
++  MachineRegisterInfo &MRI = MF.getRegInfo();
++  const TargetInstrInfo &TII = *MF.getSubtarget().getInstrInfo();
++  // Not MachineRegisterInfo's answer: that is also yes for L11 to L14 if nothing
++  // is seen to write them, and inline assembly does not say so yet.
++  const TargetRegisterInfo &TRI = *MRI.getTargetRegisterInfo();
++  for (MachineBasicBlock &MBB : MF)
++    for (MachineInstr &MI : make_early_inc_range(MBB)) {
++      if (!MI.isFullCopy())
++        continue;
++      Register Dst = MI.getOperand(0).getReg(), Src = MI.getOperand(1).getReg();
++      if (!Dst.isVirtual() || !Src.isPhysical() ||
++          !RISCV::SFPRCRegClass.contains(Src) || !TRI.isConstantPhysReg(Src))
++        continue;
++      for (MachineOperand &MO : make_early_inc_range(MRI.use_operands(Dst))) {
++        MachineInstr &Use = *MO.getParent();
++        const TargetRegisterClass *RC =
++            Use.isPHI() || Use.isCopyLike() || MO.isTied()
++                ? nullptr
++                : TII.getRegClass(Use.getDesc(), MO.getOperandNo());
++        if (RC && RC->contains(Src))
++          MO.substPhysReg(Src, TRI);
++      }
++      if (MRI.use_empty(Dst))
++        MI.eraseFromParent();
++    }
++}
++
+ // SFPCONFIG reads L0 only. Selection gives such a value the class with this one
+ // register for its whole life, so two of them that are live at the same time
+ // could not be compiled. Copy it to L0 directly in front of the instruction
+@@ -130,6 +164,7 @@ void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
+ // The question is asked of the operands. The register mask of a call does not
+ // count. Spec: MSK-062
+ void RISCVTargetLowering::addTensixStateOperands(MachineFunction &MF) const {
++  useConstantRegisters(MF);
+   for (MachineBasicBlock &MBB : MF)
+     for (MachineInstr &MI : MBB) {
+       // Selection sees no operand that uses a definition of the lane mask, and
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixMulAdd.cpp b/llvm/lib/Target/RISCV/RISCVTensixMulAdd.cpp
+index ccf72e07a1c5..56607a30b902 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixMulAdd.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixMulAdd.cpp
+@@ -7,18 +7,36 @@
+ //===----------------------------------------------------------------------===//
+ //
+ // Merges a multiply and an add into one instruction, if both calls have the
+-// flag contract. The rule is also available for one instruction, as
+-// RISCVTensix::mergeMulAdd, for the pass that combines all other instructions.
++// flag contract. The merged form rounds differently, so this has to happen
++// exactly where Tenstorrent's compiler does it. The rule is also available for
++// one instruction, as RISCVTensix::mergeMulAdd, for the pass that combines all
++// other instructions.
+ //
+-// Spec: ADR-014, MRG-106
++// Afterwards, two things that save registers and change no bit. There are eight
++// and none can be stored in memory:
++// - A product or sum with a short constant takes it as an immediate.
++// - An instruction that overwrites one of two equal operands overwrites the one
++//   that nobody needs any more.
++//
++// Relies on the pass for old lanes before it: an old value that is poison here
++// is one that nobody reads.
++//
++// Leaves out: all other rules for merging, sign changes above all.
++//
++// Spec: ADR-014, MRG-017, MRG-018, MRG-101 to MRG-109
+ //
+ //===----------------------------------------------------------------------===//
+ 
+ #include "RISCV.h"
+ #include "RISCVTargetMachine.h"
+ #include "RISCVTensix.h"
++#include "llvm/ADT/DenseMap.h"
++#include "llvm/ADT/SmallPtrSet.h"
+ #include "llvm/CodeGen/TargetPassConfig.h"
+ #include "llvm/IR/Function.h"
++#include "llvm/IR/IRBuilder.h"
++#include "llvm/IR/IntrinsicInst.h"
++#include "llvm/IR/IntrinsicsRISCV.h"
+ #include "llvm/InitializePasses.h"
+ #include "llvm/Pass.h"
+ 
+@@ -27,16 +45,350 @@ using namespace llvm;
+ #define DEBUG_TYPE "riscv-tensix-muladd"
+ #define PASS_NAME "RISC-V Tensix: merge multiply and add"
+ 
++/// The value without casts between the two vector types. They are no
++/// instruction.
++static Value *strip(Value *V) {
++  while (auto *C = dyn_cast<BitCastInst>(V))
++    V = C->getOperand(0);
++  return V;
++}
++
++static IntrinsicInst *getCall(Value *V, Intrinsic::ID ID) {
++  auto *II = dyn_cast<IntrinsicInst>(strip(V));
++  return II && II->getIntrinsicID() == ID ? II : nullptr;
++}
++
++/// A constant argument, or nothing.
++static std::optional<uint32_t> getImm(const IntrinsicInst &II, unsigned Arg) {
++  if (auto *C = dyn_cast<ConstantInt>(II.getArgOperand(Arg)))
++    return C->getZExtValue();
++  return std::nullopt;
++}
++
++/// All uses, those of its casts instead of the casts.
++static void collectUses(Value *V, SmallVectorImpl<Use *> &Uses) {
++  for (Use &U : V->uses()) {
++    if (isa<BitCastInst>(U.getUser()))
++      collectUses(U.getUser(), Uses);
++    else
++      Uses.push_back(&U);
++  }
++}
++
++/// Erases \p I and its casts if nothing uses them. Not left to LLVM's removal
++/// of dead code, which keeps every call that it thinks has an effect.
++static void eraseUnused(Instruction *I) {
++  for (User *U : make_early_inc_range(I->users()))
++    if (isa<BitCastInst>(U))
++      eraseUnused(cast<Instruction>(U));
++  if (I->use_empty())
++    I->eraseFromParent();
++}
++
++/// The high half of a float whose low half is 0, if \p V is the load of one.
++/// The load must not keep old lanes: then it is not a constant.
++/// Spec: MRG-011, MRG-104
++static std::optional<uint32_t> getShortConstant(Value *V) {
++  uint32_t Flip = 0;
++  if (IntrinsicInst *Neg = getCall(V, Intrinsic::riscv_tt_sfpmov)) {
++    if (!isa<PoisonValue>(Neg->getArgOperand(0)) || getImm(*Neg, 2) != 1u)
++      return std::nullopt;
++    Flip = 0x8000;
++    V = Neg->getArgOperand(1);
++  }
++  IntrinsicInst *Load = getCall(V, Intrinsic::riscv_tt_sfploadi);
++  if (!Load || !isa<PoisonValue>(Load->getArgOperand(1)) ||
++      getImm(*Load, 3) != 0u || !getImm(*Load, 2))
++    return std::nullopt;
++  return (*getImm(*Load, 2) & 0xffff) ^ Flip;
++}
++
++/// Whether \p II, a product or a sum, will take a constant as immediate if it
++/// is not merged.
++/// Spec: MRG-108
++static bool hasShortConstant(const IntrinsicInst &II) {
++  return getImm(II, 3) == 0u && (getShortConstant(II.getArgOperand(1)) ||
++                                 getShortConstant(II.getArgOperand(2)));
++}
++
++/// Whether the program asks to save registers at \p I. The count follows the
++/// control flow. It is the same on every path, because an object with a scope
++/// in C++ counts up and down.
++/// Spec: MRG-109
++static bool isUnderPressure(const Instruction &I) {
++  if (!Intrinsic::getDeclarationIfExists(I.getModule(),
++                                         Intrinsic::riscv_tt_lreg_pressure))
++    return false;
++  int Count = 0;
++  SmallPtrSet<const BasicBlock *, 8> Seen;
++  const BasicBlock *BB = I.getParent();
++  const Instruction *From = I.getPrevNode();
++  while (true) {
++    for (; From; From = From->getPrevNode())
++      if (auto *II = dyn_cast<IntrinsicInst>(From))
++        if (II->getIntrinsicID() == Intrinsic::riscv_tt_lreg_pressure)
++          Count += getImm(*II, 0) == 1u ? 1 : -1;
++    // Any way back to the entry that does not go round a loop.
++    Seen.insert(BB);
++    const BasicBlock *Pred = nullptr;
++    for (const BasicBlock *P : predecessors(BB))
++      if (!Seen.contains(P)) {
++        Pred = P;
++        break;
++      }
++    if (!Pred)
++      return Count > 0;
++    BB = Pred;
++    From = &BB->back();
++  }
++}
++
++/// Whether something from \p From up to \p To can change the lane mask.
++static bool changesMask(const Instruction *From, const Instruction *To) {
++  for (const Instruction *I = From; I != To; I = I->getNextNode())
++    if (auto *CB = dyn_cast<CallBase>(I))
++      if (isModSet(
++              CB->getMemoryEffects().getModRef(IRMemLocation::TargetMem0)))
++        return true;
++  return false;
++}
++
++/// \p Add with the product that is its operand \p Arg.
++static bool mergeOperand(IntrinsicInst &Add, unsigned Arg) {
++  // The instructions that become one, from last to first: the sum, perhaps a
++  // change of sign, and the product.
++  SmallVector<IntrinsicInst *, 3> Chain{&Add};
++  Value *V = Add.getArgOperand(Arg);
++  bool Negate = *getImm(Add, 3) >> (Arg - 1) & 1;
++  // Spec: MRG-018
++  if (IntrinsicInst *Neg = getCall(V, Intrinsic::riscv_tt_sfpmov)) {
++    if (getImm(*Neg, 2) != 1u)
++      return false;
++    Negate = !Negate;
++    Chain.push_back(Neg);
++    V = Neg->getArgOperand(1);
++  }
++  IntrinsicInst *Mul = getCall(V, Intrinsic::riscv_tt_sfpmul);
++  // Spec: ADR-014, MRG-101
++  if (!Mul || !Mul->hasAllowContract() || Mul->getParent() != Add.getParent() ||
++      !getImm(*Mul, 3) || !strip(V)->getType()->isVectorTy())
++    return false;
++  Chain.push_back(Mul);
++  if (Chain[1]->getParent() != Add.getParent())
++    return false;
++
++  // Nothing else may use what is merged. As the old value of a later one of
++  // these instructions it does not count: then the lanes that are off keep what
++  // the earlier one kept.
++  // Spec: MRG-103, MRG-105
++  Value *Old = Add.getArgOperand(0);
++  for (unsigned N = 1; N != Chain.size(); ++N) {
++    SmallVector<Use *, 4> Uses;
++    collectUses(Chain[N], Uses);
++    unsigned AsOperand = 0;
++    for (Use *U : Uses) {
++      if (!is_contained(ArrayRef(Chain).take_front(N), U->getUser()))
++        return false;
++      AsOperand += U->getOperandNo() != 0;
++    }
++    if (AsOperand != 1)
++      return false;
++    if (strip(Old) == Chain[N]) {
++      Old = Chain[N]->getArgOperand(0);
++      if (isa<PoisonValue>(Old))
++        return false;
++    }
++  }
++
++  // Spec: MRG-102
++  if (changesMask(Mul, &Add))
++    return false;
++  // Spec: MRG-109
++  if ((hasShortConstant(*Mul) || hasShortConstant(Add)) && isUnderPressure(Add))
++    return false;
++
++  bool NegateSummand = *getImm(Add, 3) >> (2 - Arg) & 1;
++  unsigned Mode =
++      ((*getImm(*Mul, 3) & 1) ^ unsigned(Negate)) | unsigned(NegateSummand) << 1;
++  IRBuilder<> B(&Add);
++  Value *Mad = B.CreateIntrinsic(
++      Intrinsic::riscv_tt_sfpmad,
++      {B.CreateBitCast(Old, Add.getType()), Mul->getArgOperand(1),
++       Mul->getArgOperand(2), Add.getArgOperand(3 - Arg), B.getInt32(Mode)},
++      FMFSource::intersect(Mul, &Add));
++  Mad->takeName(&Add);
++  Add.replaceAllUsesWith(Mad);
++  for (IntrinsicInst *I : Chain)
++    eraseUnused(I);
++  return true;
++}
++
++// The first operand comes first. That decides which of two products is rounded
++// on its own.
++// Spec: MRG-017, MRG-107
+ bool RISCVTensix::mergeMulAdd(Instruction &I) {
+-  // TODO: Not implemented yet.
++  auto *Add = dyn_cast<IntrinsicInst>(&I);
++  if (!Add || Add->getIntrinsicID() != Intrinsic::riscv_tt_sfpadd ||
++      !Add->hasAllowContract() || !getImm(*Add, 3))
++    return false;
++  return mergeOperand(*Add, 1) || mergeOperand(*Add, 2);
++}
++
++/// Gives a product or a sum its short constant as immediate. The bits of the
++/// result are the same, and the constant needs no register.
++/// Spec: MRG-011 to MRG-014
++static bool useImmediate(IntrinsicInst &II) {
++  bool IsAdd = II.getIntrinsicID() == Intrinsic::riscv_tt_sfpadd;
++  if (!IsAdd && II.getIntrinsicID() != Intrinsic::riscv_tt_sfpmul)
++    return false;
++  std::optional<uint32_t> Mode = getImm(II, 3);
++  for (unsigned Arg : {2, 1}) {
++    std::optional<uint32_t> K = getShortConstant(II.getArgOperand(Arg));
++    // Only the constant may have its sign changed.
++    if (!K || !Mode || (*Mode & ~(IsAdd ? 1u << (Arg - 1) : 0u)))
++      continue;
++    IRBuilder<> B(&II);
++    Value *New = B.CreateIntrinsic(
++        IsAdd ? Intrinsic::riscv_tt_sfpaddi : Intrinsic::riscv_tt_sfpmuli,
++        {ConstantPointerNull::get(B.getPtrTy()), II.getArgOperand(0),
++         II.getArgOperand(3 - Arg), B.getInt32(*K ^ (*Mode ? 0x8000 : 0)),
++         B.getInt32(0)},
++        &II);
++    New->takeName(&II);
++    II.replaceAllUsesWith(New);
++    Value *Constant = II.getArgOperand(Arg);
++    eraseUnused(&II);
++    // Its sign may have been changed by an instruction of its own.
++    if (IntrinsicInst *Neg = getCall(Constant, Intrinsic::riscv_tt_sfpmov)) {
++      Constant = Neg->getArgOperand(1);
++      eraseUnused(Neg);
++    }
++    eraseUnused(cast<Instruction>(strip(Constant)));
++    return true;
++  }
+   return false;
+ }
+ 
++namespace {
++/// Whether a vector is still needed after an instruction.
++class Liveness {
++  DenseMap<Value *, SmallPtrSet<BasicBlock *, 8>> LiveOut;
++
++  const SmallPtrSet<BasicBlock *, 8> &getLiveOut(Value *V) {
++    auto Entry = LiveOut.try_emplace(V);
++    SmallPtrSet<BasicBlock *, 8> &Out = Entry.first->second;
++    if (!Entry.second)
++      return Out;
++    auto *Def = dyn_cast<Instruction>(V);
++    BasicBlock *DefBB =
++        Def ? Def->getParent() : &cast<Argument>(V)->getParent()->front();
++    SmallVector<Use *, 8> Uses;
++    collectUses(V, Uses);
++    // Blocks where the value is live at the beginning.
++    SmallVector<BasicBlock *, 8> Work;
++    auto AddOut = [&](BasicBlock *BB) {
++      if (Out.insert(BB).second && BB != DefBB)
++        Work.push_back(BB);
++    };
++    for (Use *U : Uses) {
++      auto *User = cast<Instruction>(U->getUser());
++      if (auto *Phi = dyn_cast<PHINode>(User))
++        AddOut(Phi->getIncomingBlock(*U));
++      else if (User->getParent() != DefBB)
++        Work.push_back(User->getParent());
++    }
++    SmallPtrSet<BasicBlock *, 8> LiveIn;
++    while (!Work.empty()) {
++      BasicBlock *BB = Work.pop_back_val();
++      if (LiveIn.insert(BB).second)
++        for (BasicBlock *Pred : predecessors(BB))
++          AddOut(Pred);
++    }
++    return Out;
++  }
++
++public:
++  bool isLiveAfter(Value *V, Instruction &I) {
++    V = strip(V);
++    if (isa<Constant>(V))
++      return false;
++    if (getLiveOut(V).contains(I.getParent()))
++      return true;
++    SmallVector<Use *, 8> Uses;
++    collectUses(V, Uses);
++    return any_of(Uses, [&](Use *U) {
++      auto *User = cast<Instruction>(U->getUser());
++      return User->getParent() == I.getParent() && !isa<PHINode>(User) &&
++             I.comesBefore(User);
++    });
++  }
++};
++} // namespace
++
++/// Whether \p New is the next value of the variable that has the value \p V,
++/// in the next round of a loop.
++static bool isNextValueOf(Value *New, Value *V) {
++  auto *Phi = dyn_cast<PHINode>(strip(V));
++  return Phi && any_of(Phi->incoming_values(), [&](Value *In) {
++           return strip(In) == New;
++         });
++}
++
++/// SFPXOR and SFPIADD write over their first operand. If the program needs it
++/// later, that takes a copy and a ninth register at the worst. The other
++/// operand does as well if it is the last use. If neither is needed, the result
++/// goes where the loop wants it in the next round. Otherwise two variables
++/// change places in every round, and that takes one more register too.
++/// Spec: MSK-046, ADR-007
++static bool overwriteDeadOperand(IntrinsicInst &II, Liveness &Live) {
++  switch (II.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpxor:
++    break;
++  case Intrinsic::riscv_tt_sfpiadd_v:
++  case Intrinsic::riscv_tt_sfpiadd_v_cc:
++    if (std::optional<uint32_t> Mode = getImm(II, 3); !Mode || *Mode & 2)
++      return false;
++    break;
++  default:
++    return false;
++  }
++  // An old value is in the register that is overwritten, whichever operand
++  // comes first.
++  if (!isa<PoisonValue>(II.getArgOperand(0)))
++    return false;
++  Value *A = II.getArgOperand(1), *B = II.getArgOperand(2);
++  // A constant register cannot be overwritten.
++  if (getCall(B, Intrinsic::riscv_tt_sfpreadlreg) || Live.isLiveAfter(B, II))
++    return false;
++  if (!Live.isLiveAfter(A, II) &&
++      (isNextValueOf(&II, A) || !isNextValueOf(&II, B)))
++    return false;
++  II.setArgOperand(1, B);
++  II.setArgOperand(2, A);
++  return true;
++}
++
+ static bool runMulAdd(Function &F, const RISCVSubtarget &ST) {
+   if (!ST.hasVendorXTTTensixBH())
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++  bool Changed = false;
++  // From first to last, so that the summand can be a merged result already.
++  // Spec: MRG-106
++  for (BasicBlock &BB : F)
++    for (Instruction &I : make_early_inc_range(BB))
++      Changed |= RISCVTensix::mergeMulAdd(I);
++  // Only now: a merged product or sum keeps its constant in a register.
++  // Spec: MRG-108
++  for (BasicBlock &BB : F)
++    for (Instruction &I : make_early_inc_range(BB))
++      if (auto *II = dyn_cast<IntrinsicInst>(&I))
++        Changed |= useImmediate(*II);
++  Liveness Live;
++  for (BasicBlock &BB : F)
++    for (Instruction &I : BB)
++      if (auto *II = dyn_cast<IntrinsicInst>(&I))
++        Changed |= overwriteDeadOperand(*II, Live);
++  return Changed;
+ }
+ 
+ namespace {
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+index 2ab9343018db..7c9899fa87b8 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+@@ -11,6 +11,27 @@
+ // start of the optimiser and again at the start of code generation, at every
+ // optimisation level.
+ //
++// The second run also gives every constant a register. Until then a constant
++// is an ordinary constant of the IR, the operand of an intrinsic, and so it
++// takes no register where it is not needed. A constant has its value in every
++// lane, but a load only writes the lanes that are on. So where it goes depends
++// on the use:
++// - An instruction that computes something reads its operands only in the lanes
++//   that are on. The load goes directly in front of it, under the same mask.
++// - Everything else can hand the other lanes on to code under another mask: an
++//   old value, a phi, a cast, a select, an instruction that mixes lanes. The
++//   load goes to the nearest place in front of it where all lanes are on.
++//   isReadOnlyInActiveLanes and AllLanesOn decide.
++//
++// The second run also deletes what nobody uses, because the optimiser keeps it
++// (ADR-016).
++//
++// Relies on nothing before it. What the hardware cannot do is an error here,
++// with the place in the program. A vector in memory is one in the second run.
++//
++// Leaves out: comparisons and everything else with a vector of i1. The program
++// turns lanes off with the intrinsics for the lane mask.
++//
+ // Spec: ADR-004
+ //
+ //===----------------------------------------------------------------------===//
+@@ -18,21 +39,715 @@
+ #include "RISCV.h"
+ #include "RISCVTargetMachine.h"
+ #include "RISCVTensix.h"
++#include "RISCVTensixLanes.h"
++#include "llvm/ADT/DenseMap.h"
++#include "llvm/ADT/PostOrderIterator.h"
++#include "llvm/ADT/SmallPtrSet.h"
+ #include "llvm/CodeGen/TargetPassConfig.h"
++#include "llvm/IR/Constants.h"
++#include "llvm/IR/DiagnosticInfo.h"
++#include "llvm/IR/Dominators.h"
+ #include "llvm/IR/Function.h"
++#include "llvm/IR/IRBuilder.h"
++#include "llvm/IR/InstIterator.h"
++#include "llvm/IR/InstVisitor.h"
++#include "llvm/IR/IntrinsicInst.h"
++#include "llvm/IR/IntrinsicsRISCV.h"
++#include "llvm/IR/PatternMatch.h"
+ #include "llvm/InitializePasses.h"
+ #include "llvm/Pass.h"
+ 
+ using namespace llvm;
++using namespace llvm::PatternMatch;
+ 
+ #define DEBUG_TYPE "riscv-tensix-pin"
+ #define PASS_NAME "RISC-V Tensix: pin arithmetic"
+ 
+-static bool runPin(Function &F, const RISCVSubtarget &ST) {
++namespace {
++// Modes of the instructions, from the table of builtins.
++enum : unsigned {
++  LoadHighFloat = 0,  // SFPLOADI: the high half of a float, the low half is 0
++  LoadShortFloat = 1, // a float with 5 exponent bits
++  LoadUnsigned = 2,
++  LoadSigned = 4,
++  LoadHigh = 8,       // the high half only
++  AddFirstPlusSecond = 4,
++  AddSecondMinusFirst = 6,
++  ShiftLogical = 0,
++  ShiftArithmetic = 2,
++  CastMagnitudeToFloat = 0,
++  CastIntToMagnitude = 3,
++  SwapToMinMax = 1,
++};
++
++class Pinner : public InstVisitor<Pinner, Value *> {
++  Function &F;
++  /// The run at the start of code generation. See the top of the file.
++  bool IsLast;
++  IRBuilder<> B;
++  VectorType *IntTy, *FloatTy;
++
++public:
++  Pinner(Function &F, bool IsLast)
++      : F(F), IsLast(IsLast), B(*F.getParent()),
++        IntTy(FixedVectorType::get(B.getInt32Ty(), 32)),
++        FloatTy(FixedVectorType::get(B.getFloatTy(), 32)) {}
++
++  bool run();
++  bool expandImmediates();
++  bool loadConstants();
++
++  // Each returns what takes the place of the instruction, or null.
++  Value *visitInstruction(Instruction &I);
++  Value *visitBinaryOperator(BinaryOperator &I);
++  Value *visitUnaryOperator(UnaryOperator &I);
++  Value *visitCastInst(CastInst &I);
++  Value *visitIntrinsicInst(IntrinsicInst &I);
++  Value *visitCallInst(CallInst &) { return nullptr; }
++  Value *visitPHINode(PHINode &) { return nullptr; }
++  Value *visitSelectInst(SelectInst &I);
++  Value *visitFreezeInst(FreezeInst &) { return nullptr; }
++  Value *visitReturnInst(ReturnInst &) { return nullptr; }
++  Value *visitExtractValueInst(ExtractValueInst &) { return nullptr; }
++  Value *visitInsertValueInst(InsertValueInst &) { return nullptr; }
++
++private:
++  bool isVector(Type *T) const { return T == IntTy || T == FloatTy; }
++  Value *asInt(Value *V) { return B.CreateBitCast(V, IntTy); }
++  Value *unsupported(Instruction &I, const Twine &What);
++
++  Value *call(Intrinsic::ID ID, ArrayRef<Value *> Args);
++  Value *unary(Intrinsic::ID ID, Value *A, unsigned Mode);
++  Value *binary(Intrinsic::ID ID, Value *A, Value *C, unsigned Mode);
++  Value *logic(Intrinsic::ID ID, Value *A, Value *C);
++  Value *negate(Value *A);
++  Value *shift(Value *A, Value *Distance, bool Left, bool Arithmetic);
++  Value *minMax(Value *A, Value *C, bool Max);
++
++  Value *load(Value *Ptr, Value *Imm, unsigned Mode, Value *Old = nullptr);
++  Value *loadBits(uint32_t W);
++  Value *loadScalar(Value *Ptr, Value *V);
++  Value *expandLoad(IntrinsicInst &I);
++  Value *expandImmediate(IntrinsicInst &I);
++  Value *useImmediate(IntrinsicInst &I);
++};
++} // namespace
++
++/// Reports an operation that no Tensix instruction can do. The program is not
++/// compiled, so any value may stand for the result.
++Value *Pinner::unsupported(Instruction &I, const Twine &What) {
++  F.getContext().diagnose(DiagnosticInfoUnsupported(F, What, I.getDebugLoc()));
++  if (I.getType()->isVoidTy())
++    I.eraseFromParent();
++  else
++    I.replaceAllUsesWith(PoisonValue::get(I.getType()));
++  return nullptr;
++}
++
++Value *Pinner::call(Intrinsic::ID ID, ArrayRef<Value *> Args) {
++  return B.CreateIntrinsic(ID, Args);
++}
++
++Value *Pinner::unary(Intrinsic::ID ID, Value *A, unsigned Mode) {
++  return call(ID, {PoisonValue::get(IntTy), asInt(A), B.getInt32(Mode)});
++}
++
++Value *Pinner::binary(Intrinsic::ID ID, Value *A, Value *C, unsigned Mode) {
++  return call(ID,
++              {PoisonValue::get(IntTy), asInt(A), asInt(C), B.getInt32(Mode)});
++}
++
++Value *Pinner::logic(Intrinsic::ID ID, Value *A, Value *C) {
++  return call(ID, {PoisonValue::get(IntTy), A, C});
++}
++
++/// 0 - A.
++Value *Pinner::negate(Value *A) {
++  return binary(Intrinsic::riscv_tt_sfpiadd_v, A, Constant::getNullValue(IntTy),
++                AddSecondMinusFirst);
++}
++
++/// The instruction shifts to the left by a positive distance and to the right
++/// by a negative one.
++Value *Pinner::shift(Value *A, Value *Distance, bool Left, bool Arithmetic) {
++  unsigned Mode = Arithmetic ? ShiftArithmetic : ShiftLogical;
++  const APInt *N;
++  if (match(Distance, m_APInt(N))) {
++    // The result of a distance over 31 is poison.
++    int64_t Bits = N->getZExtValue() & 31;
++    return call(Intrinsic::riscv_tt_sfpshft_i,
++                {ConstantPointerNull::get(B.getPtrTy()),
++                 PoisonValue::get(IntTy), A, B.getInt32(Left ? Bits : -Bits),
++                 B.getInt32(Mode)});
++  }
++  return binary(Intrinsic::riscv_tt_sfpshft_v, A,
++                Left ? Distance : negate(Distance), Mode);
++}
++
++/// The order of the swap: -NaN < -inf < -0 < +0 < inf < NaN.
++/// Spec: MSK-022
++Value *Pinner::minMax(Value *A, Value *C, bool Max) {
++  Value *Pair = call(Intrinsic::riscv_tt_sfpswap,
++                     {asInt(A), asInt(C), B.getInt32(SwapToMinMax)});
++  return B.CreateExtractValue(Pair, Max);
++}
++
++Value *Pinner::visitInstruction(Instruction &I) {
++  // Clang keeps every variable in memory at first, and the optimiser takes it
++  // out after the first run.
++  if (isa<LoadInst, StoreInst>(I) && !IsLast)
++    return nullptr;
++  if (isa<LoadInst, StoreInst>(I))
++    return unsupported(I, "a vector cannot be loaded from or stored to memory; "
++                          "use sfpload and sfpstore, which access Dst");
++  return unsupported(I, Twine("operation '") + I.getOpcodeName() +
++                            "' on a vector has no Tensix instruction");
++}
++
++Value *Pinner::visitBinaryOperator(BinaryOperator &I) {
++  Value *X = I.getOperand(0), *Y = I.getOperand(1), *A;
++  // The flags say whether a multiply and an add may be merged later.
++  // Spec: ADR-014
++  auto Float = [&](Intrinsic::ID ID, unsigned Mode) {
++    return B.CreateIntrinsic(
++        ID, {PoisonValue::get(FloatTy), X, Y, B.getInt32(Mode)}, &I);
++  };
++  switch (I.getOpcode()) {
++  case Instruction::FAdd:
++    return Float(Intrinsic::riscv_tt_sfpadd, 0);
++  case Instruction::FSub:
++    return Float(Intrinsic::riscv_tt_sfpadd, 2);
++  case Instruction::FMul:
++    return Float(Intrinsic::riscv_tt_sfpmul, 0);
++  case Instruction::Add:
++    return binary(Intrinsic::riscv_tt_sfpiadd_v, X, Y, AddFirstPlusSecond);
++  case Instruction::Sub:
++    // The addition of a constant can be one instruction without a register.
++    if (auto *C = dyn_cast<Constant>(Y))
++      return binary(Intrinsic::riscv_tt_sfpiadd_v, X, ConstantExpr::getNeg(C),
++                    AddFirstPlusSecond);
++    return binary(Intrinsic::riscv_tt_sfpiadd_v, Y, X, AddSecondMinusFirst);
++  case Instruction::And:
++    return logic(Intrinsic::riscv_tt_sfpand, X, Y);
++  case Instruction::Or:
++    return logic(Intrinsic::riscv_tt_sfpor, X, Y);
++  case Instruction::Xor:
++    if (match(&I, m_Not(m_Value(A))))
++      return call(Intrinsic::riscv_tt_sfpnot, {PoisonValue::get(IntTy), A});
++    return logic(Intrinsic::riscv_tt_sfpxor, X, Y);
++  case Instruction::Shl:
++    return shift(X, Y, /*Left=*/true, /*Arithmetic=*/false);
++  case Instruction::LShr:
++    return shift(X, Y, /*Left=*/false, /*Arithmetic=*/false);
++  case Instruction::AShr:
++    return shift(X, Y, /*Left=*/false, /*Arithmetic=*/true);
++  default:
++    return visitInstruction(I);
++  }
++}
++
++Value *Pinner::visitUnaryOperator(UnaryOperator &I) {
++  if (I.getOpcode() != Instruction::FNeg)
++    return visitInstruction(I);
++  return unary(Intrinsic::riscv_tt_sfpmov, I.getOperand(0), 1);
++}
++
++Value *Pinner::visitCastInst(CastInst &I) {
++  Value *A = I.getOperand(0);
++  if (isa<BitCastInst>(I) && isVector(I.getSrcTy()) && isVector(I.getDestTy()))
++    return nullptr;
++  // The hardware converts sign-magnitude integers. The smallest integer has no
++  // such form and becomes -0.0, in Tenstorrent's compiler too.
++  // Spec: BLT-sfpcast
++  if (isa<SIToFPInst>(I) && I.getSrcTy() == IntTy)
++    return unary(Intrinsic::riscv_tt_sfpcast,
++                 unary(Intrinsic::riscv_tt_sfpcast, A, CastIntToMagnitude),
++                 CastMagnitudeToFloat);
++  return visitInstruction(I);
++}
++
++Value *Pinner::visitSelectInst(SelectInst &I) {
++  // One scalar for all lanes is a branch, later on.
++  if (!I.getCondition()->getType()->isVectorTy())
++    return nullptr;
++  return visitInstruction(I);
++}
++
++Value *Pinner::visitIntrinsicInst(IntrinsicInst &I) {
++  Value *A = I.arg_size() ? I.getArgOperand(0) : nullptr;
++  switch (I.getIntrinsicID()) {
++  case Intrinsic::fabs:
++    return unary(Intrinsic::riscv_tt_sfpabs, A, 1);
++  case Intrinsic::abs:
++    return unary(Intrinsic::riscv_tt_sfpabs, A, 0);
++  case Intrinsic::ctlz:
++    return unary(Intrinsic::riscv_tt_sfplz, A, 0);
++  // The hardware orders NaN by its sign, so this is right only without them.
++  case Intrinsic::minnum:
++  case Intrinsic::minimumnum:
++  case Intrinsic::minimum:
++    if (!I.hasNoNaNs())
++      break;
++    return minMax(A, I.getArgOperand(1), /*Max=*/false);
++  case Intrinsic::maxnum:
++  case Intrinsic::maximumnum:
++  case Intrinsic::maximum:
++    if (!I.hasNoNaNs())
++      break;
++    return minMax(A, I.getArgOperand(1), /*Max=*/true);
++  case Intrinsic::copysign:
++    return binary(Intrinsic::riscv_tt_sfpsetsgn_v, A, I.getArgOperand(1), 0);
++  case Intrinsic::fma:
++  case Intrinsic::fmuladd:
++    return B.CreateIntrinsic(Intrinsic::riscv_tt_sfpmad,
++                             {PoisonValue::get(FloatTy), A, I.getArgOperand(1),
++                              I.getArgOperand(2), B.getInt32(0)},
++                             &I);
++  default:
++    // Ours, debug information and the like.
++    if (I.getCalledFunction()->getName().starts_with("llvm.riscv.tt.") ||
++        !isVector(I.getType()))
++      return nullptr;
++    break;
++  }
++  return unsupported(I, Twine("'") + I.getCalledFunction()->getName() +
++                            "' has no Tensix instruction");
++}
++
++/// Replaces all plain arithmetic on vectors.
++bool Pinner::run() {
++  bool Changed = false;
++  for (BasicBlock &BB : F)
++    for (Instruction &I : make_early_inc_range(BB)) {
++      if (!isVector(I.getType()) &&
++          none_of(I.operands(), [&](Use &U) { return isVector(U->getType()); }))
++        continue;
++      B.SetInsertPoint(&I);
++      if (Value *New = visit(I)) {
++        if (New->getType() != I.getType())
++          New = B.CreateBitCast(New, I.getType());
++        New->takeName(&I);
++        I.replaceAllUsesWith(New);
++        I.eraseFromParent();
++        Changed = true;
++      }
++    }
++  return Changed;
++}
++
++Value *Pinner::load(Value *Ptr, Value *Imm, unsigned Mode, Value *Old) {
++  return call(Intrinsic::riscv_tt_sfploadi,
++              {Ptr, Old ? Old : PoisonValue::get(IntTy), Imm,
++               B.getInt32(Mode)});
++}
++
++/// The number of the register that always has the 32 bits \p W in every lane.
++static std::optional<unsigned> getConstantRegister(uint32_t W) {
++  switch (W) {
++  case 0x3f56594b: // 0.8373
++    return 8;
++  case 0:
++    return 9;
++  case 0x3f800000: // 1.0
++    return 10;
++  default:
++    return std::nullopt;
++  }
++}
++
++/// A register with the 32 bits \p W in every lane. The shortest way is the
++/// first that fits. L8, L9 and L10 never change and cost no register.
++/// Spec: PAS-immload_shorten_2, PAS-immload_shorten_3
++Value *Pinner::loadBits(uint32_t W) {
++  uint32_t Low = W & 0xffff, High = W >> 16, Exponent = W >> 23 & 0xff;
++  if (std::optional<unsigned> Reg = getConstantRegister(W))
++    return call(Intrinsic::riscv_tt_sfpreadlreg, B.getInt32(*Reg));
++  Value *NoPtr = ConstantPointerNull::get(B.getPtrTy());
++  if (!Low)
++    return load(NoPtr, B.getInt32(High), LoadHighFloat);
++  if (!High)
++    return load(NoPtr, B.getInt32(Low), LoadUnsigned);
++  if (isInt<16>(static_cast<int32_t>(W)))
++    return load(NoPtr, B.getInt32(Low), LoadSigned);
++  if (!(W & 0x1fff) && Exponent >= 113 && Exponent <= 142)
++    return load(NoPtr,
++                B.getInt32((High & 0x8000) | (Exponent - 112) << 10 |
++                           (W >> 13 & 0x3ff)),
++                LoadShortFloat);
++  return load(NoPtr, B.getInt32(High), LoadHigh,
++              load(NoPtr, B.getInt32(Low), LoadUnsigned));
++}
++
++/// A register with the scalar \p V in every lane. The instructions are built
++/// when the program runs if it is not a constant.
++/// Spec: PAS-immvar_expand
++Value *Pinner::loadScalar(Value *Ptr, Value *V) {
++  if (auto *C = dyn_cast<ConstantInt>(V))
++    return loadBits(C->getZExtValue());
++  return load(Ptr, B.CreateLShr(V, 16), LoadHigh, load(Ptr, V, LoadUnsigned));
++}
++
++/// Spec: BLT-sfpxloadi, PAS-immvar_expand
++Value *Pinner::expandLoad(IntrinsicInst &I) {
++  Value *Ptr = I.getArgOperand(0), *V = I.getArgOperand(1);
++  auto *Bits = dyn_cast<ConstantInt>(I.getArgOperand(2));
++  if (!isa<Constant>(V) && Bits) {
++    // The position of a sign bit, or how many bits without a sign there are.
++    int64_t N = Bits->getSExtValue();
++    if (N >= 0 && N < 16)
++      return load(Ptr, V, LoadSigned);
++    if (N < 0 && N >= -16)
++      return load(Ptr, V, LoadUnsigned);
++  }
++  return loadScalar(Ptr, V);
++}
++
++static std::optional<uint32_t> getSplatBits(Value *V) {
++  auto *C = dyn_cast<Constant>(V);
++  Constant *Splat = C && C->getType()->isVectorTy()
++                        ? C->getSplatValue(/*AllowPoison=*/true)
++                        : nullptr;
++  if (auto *I = dyn_cast_or_null<ConstantInt>(Splat))
++    return I->getZExtValue();
++  if (auto *FP = dyn_cast_or_null<ConstantFP>(Splat))
++    return FP->getValueAPF().bitcastToAPInt().getZExtValue();
++  if (Splat && Splat->isNullValue())
++    return 0;
++  return std::nullopt;
++}
++
++/// Three instructions have an immediate that does not hold every value. The
++/// others go through a register.
++/// Spec: PAS-immvar_expand_2, FND-035
++Value *Pinner::expandImmediate(IntrinsicInst &I) {
++  Intrinsic::ID ID = I.getIntrinsicID();
++  bool IsConfig = ID == Intrinsic::riscv_tt_sfpwriteconfig_i;
++  Value *Imm = I.getArgOperand(IsConfig ? 1 : 3);
++  if (auto *C = dyn_cast<ConstantInt>(Imm)) {
++    uint32_t W = C->getZExtValue();
++    if (IsConfig ? isUInt<16>(W)
++        : ID == Intrinsic::riscv_tt_sfpsetman_i
++            ? !(W & 0x7ff) && isUInt<23>(W)
++            : isInt<12>(static_cast<int32_t>(W)))
++      return nullptr;
++  }
++  Value *V = loadScalar(I.getArgOperand(0), Imm);
++  if (IsConfig)
++    return call(Intrinsic::riscv_tt_sfpwriteconfig_v,
++                {V, I.getArgOperand(2), I.getArgOperand(3)});
++  Intrinsic::ID VectorForm =
++      ID == Intrinsic::riscv_tt_sfpsetman_i    ? Intrinsic::riscv_tt_sfpsetman_v
++      : ID == Intrinsic::riscv_tt_sfpiadd_i_cc ? Intrinsic::riscv_tt_sfpiadd_v_cc
++                                               : Intrinsic::riscv_tt_sfpiadd_v;
++  return call(VectorForm, {I.getArgOperand(1), I.getArgOperand(2), V,
++                           I.getArgOperand(4)});
++}
++
++/// The addition of a small constant is one instruction without a register for
++/// the constant. So is its subtraction.
++/// Spec: PAS-immload_combine_2
++Value *Pinner::useImmediate(IntrinsicInst &I) {
++  auto *ModeC = dyn_cast<ConstantInt>(I.getArgOperand(3));
++  if (!ModeC)
++    return nullptr;
++  Value *X = I.getArgOperand(1), *Y = I.getArgOperand(2);
++  uint32_t Mode = ModeC->getZExtValue();
++  std::optional<uint32_t> K = getSplatBits(X);
++  bool IsSub = Mode & 2;
++  if (IsSub && K)
++    K = -*K;
++  else if (!IsSub && !K) {
++    K = getSplatBits(Y);
++    std::swap(X, Y);
++  }
++  if (!K || !isInt<12>(static_cast<int32_t>(*K)))
++    return nullptr;
++  bool CC = I.getIntrinsicID() == Intrinsic::riscv_tt_sfpiadd_v_cc;
++  return call(CC ? Intrinsic::riscv_tt_sfpiadd_i_cc
++                 : Intrinsic::riscv_tt_sfpiadd_i,
++              {ConstantPointerNull::get(B.getPtrTy()), I.getArgOperand(0), Y,
++               B.getInt32(*K), B.getInt32(Mode & ~2u)});
++}
++
++/// Gives every constant a register or a place in the instruction.
++namespace {
++/// Finds places where all lanes are on. Such a place is right for a load whatever
++/// mask the value is used under later, because no mask has more lanes.
++///
++/// Loads that are added later do not disturb it: it only looks at the steps of
++/// the mask.
++class AllLanesOn {
++  struct Step {
++    bool Before, After;
++  };
++  DenseMap<const Instruction *, Step> Steps;
++  DenseMap<const BasicBlock *, bool> AtStart;
++  DominatorTree DT;
++
++  /// The last step of the mask in front of \p I in its block, or null.
++  Instruction *getStepBefore(Instruction *I) const {
++    while ((I = I->getPrevNode()))
++      if (Steps.contains(I))
++        return I;
++    return nullptr;
++  }
++
++public:
++  AllLanesOn(Function &F) : DT(F) {
++    using namespace RISCVTensix;
++    LaneMasks Masks(F);
++    auto IsAll = [](const LaneMasks::Mask *M) {
++      return M && !M->Block && !M->IsJoin;
++    };
++    ReversePostOrderTraversal<Function *> RPOT(&F);
++    for (BasicBlock *BB : RPOT)
++      for (Instruction &I : *BB) {
++        MaskEffect Effect = getMaskEffect(I);
++        if (Effect == MaskEffect::None || Effect == MaskEffect::Uses)
++          continue;
++        const LaneMasks::State &Now = Masks.getState(I);
++        Step S = {IsAll(Now.Current), false};
++        switch (Effect) {
++        case MaskEffect::Pushes:
++          S.After = S.Before;
++          break;
++        case MaskEffect::Pops:
++          S.After = Now.Depth && IsAll(Now.Top);
++          break;
++        case MaskEffect::Enables:
++          S.After = true;
++          break;
++        // Whatever else changes the mask can have turned lanes off.
++        default:
++          break;
++        }
++        Steps[&I] = S;
++      }
++
++    // Assume that all lanes are on where a block starts, until a block in front
++    // of it says otherwise.
++    for (BasicBlock *BB : RPOT)
++      AtStart[BB] = true;
++    for (bool Changed = true; Changed;) {
++      Changed = false;
++      for (BasicBlock *BB : RPOT)
++        for (BasicBlock *Pred : predecessors(BB))
++          if (AtStart[BB] && AtStart.contains(Pred) &&
++              !isAt(Pred->getTerminator())) {
++            AtStart[BB] = false;
++            Changed = true;
++          }
++    }
++  }
++
++  /// Whether all lanes are known to be on directly in front of \p I.
++  bool isAt(Instruction *I) const {
++    if (auto It = Steps.find(I); It != Steps.end())
++      return It->second.Before;
++    if (Instruction *S = getStepBefore(I))
++      return Steps.find(S)->second.After;
++    return AtStart.lookup(I->getParent());
++  }
++
++  /// The nearest instruction that every path to \p I passes and that has all
++  /// lanes on in front of it. The start of the function is one (MSK-002).
++  Instruction *getPlaceBefore(Instruction *I) const {
++    while (!isAt(I)) {
++      if (Instruction *S = getStepBefore(I)) {
++        I = S;
++        continue;
++      }
++      DomTreeNode *Node = DT.getNode(I->getParent());
++      // Nothing runs in a block that cannot be reached.
++      if (!Node || !Node->getIDom())
++        break;
++      I = Node->getIDom()->getBlock()->getTerminator();
++    }
++    return I;
++  }
++};
++} // namespace
++
++/// Whether \p U reads a vector only in the lanes that are on where its user
++/// stands, and hands on nothing else. Says no if that is not known.
++/// Spec: MSK-001
++static bool isReadOnlyInActiveLanes(const Use &U) {
++  auto *II = dyn_cast<IntrinsicInst>(U.getUser());
++  if (!II)
++    return false;
++  switch (II->getIntrinsicID()) {
++  // Takes values from other lanes.
++  case Intrinsic::riscv_tt_sfpshft2_subvec_shfl1:
++  // Has its own rule for the lanes that it reads.
++  // Spec: INS-SFPCONFIG
++  case Intrinsic::riscv_tt_sfpwriteconfig_v:
++    return false;
++  default:
++    break;
++  }
++  // The table has the intrinsics that become one instruction. A comparison of a
++  // whole condition is not in it: it can be computed again later in its v_if.
++  const RISCVTensix::TensixIntrinsicInfo *Info =
++      RISCVTensix::getTensixIntrinsicInfo(II->getIntrinsicID());
++  return Info && U.getOperandNo() != Info->Old;
++}
++
++bool Pinner::expandImmediates() {
++  bool Changed = false;
++  for (Instruction &I : make_early_inc_range(instructions(F))) {
++    auto *II = dyn_cast<IntrinsicInst>(&I);
++    if (!II)
++      continue;
++    B.SetInsertPoint(II);
++    Value *New = nullptr;
++    switch (II->getIntrinsicID()) {
++    case Intrinsic::riscv_tt_sfpxloadi:
++      New = expandLoad(*II);
++      break;
++    case Intrinsic::riscv_tt_sfpiadd_i:
++    case Intrinsic::riscv_tt_sfpiadd_i_cc:
++    case Intrinsic::riscv_tt_sfpsetman_i:
++    case Intrinsic::riscv_tt_sfpwriteconfig_i:
++      New = expandImmediate(*II);
++      break;
++    case Intrinsic::riscv_tt_sfpiadd_v:
++    case Intrinsic::riscv_tt_sfpiadd_v_cc:
++      New = useImmediate(*II);
++      break;
++    default:
++      break;
++    }
++    if (!New)
++      continue;
++    II->replaceAllUsesWith(New);
++    New->takeName(II);
++    II->eraseFromParent();
++    Changed = true;
++  }
++  return Changed;
++}
++
++bool Pinner::loadConstants() {
++  bool Changed = expandImmediates();
++
++  // Debug records are not operands.
++  SmallVector<Use *, 32> Uses;
++  for (Instruction &I : instructions(F))
++    for (Use &U : I.operands())
++      if (isVector(U->getType()) && isa<Constant>(U) && !isa<UndefValue>(U))
++        Uses.push_back(&U);
++  if (Uses.empty())
++    return Changed;
++
++  AllLanesOn AllLanes(F);
++  // What was loaded directly in front of an instruction. Two joins that take the
++  // same constant from one block share the register, for example.
++  // Spec: ADR-007
++  DenseMap<std::pair<Instruction *, uint32_t>, Value *> Loads;
++  for (Use *U : Uses) {
++    // The other edge of a block that leads to a join twice.
++    if (!isa<Constant>(*U))
++      continue;
++    auto *User = cast<Instruction>(U->getUser());
++    std::optional<uint32_t> Bits = getSplatBits(*U);
++    if (!Bits) {
++      F.getContext().diagnose(DiagnosticInfoUnsupported(
++          F, "a constant vector must have the same value in all lanes",
++          User->getDebugLoc()));
++      U->set(PoisonValue::get((*U)->getType()));
++      continue;
++    }
++    auto *Phi = dyn_cast<PHINode>(User);
++    Instruction *Place =
++        Phi ? Phi->getIncomingBlock(*U)->getTerminator() : User;
++    // A constant register has its value in every lane at any time.
++    if (!isReadOnlyInActiveLanes(*U) && !getConstantRegister(*Bits))
++      Place = AllLanes.getPlaceBefore(Place);
++    Value *&Load = Loads[{Place, *Bits}];
++    B.SetInsertPoint(Place);
++    B.SetCurrentDebugLocation(User->getDebugLoc());
++    if (!Load)
++      Load = loadBits(*Bits);
++    Value *New = B.CreateBitCast(Load, (*U)->getType());
++    if (Phi) // All edges from one block must bring the same value.
++      Phi->setIncomingValueForBlock(Phi->getIncomingBlock(*U), New);
++    else
++      U->set(New);
++  }
++  return true;
++}
++
++/// Whether \p I does nothing if nobody uses its result. The optimiser does not
++/// remove such an instruction, because it believes that it has an effect. That
++/// keeps it from joining and moving vector operations.
++/// Spec: ADR-016
++static bool isValueOnly(const Instruction &I) {
++  if (isa<BitCastInst, ExtractValueInst, InsertValueInst, PHINode>(I))
++    return I.getType()->isVectorTy() || I.getType()->isStructTy();
++  auto *II = dyn_cast<IntrinsicInst>(&I);
++  if (!II || II->getType()->isVoidTy())
++    return false;
++  switch (II->getIntrinsicID()) {
++  // These count as access to the state of the core, because they read a register
++  // or can take a random number. The table of the builtins has no side effect
++  // for them.
++  // Spec: BLT-sfpcast, BLT-sfpstochrnd, BLT-sfpreadlreg, BLT-sfpreadconfig
++  case Intrinsic::riscv_tt_sfpcast:
++  case Intrinsic::riscv_tt_sfpstochrnd:
++  case Intrinsic::riscv_tt_sfpstochrnd_descale_i:
++  case Intrinsic::riscv_tt_sfpstochrnd_descale_v:
++  case Intrinsic::riscv_tt_sfpreadlreg:
++  case Intrinsic::riscv_tt_sfpreadconfig:
++    return true;
++  default:
++    break;
++  }
++  if (!II->getCalledFunction()->getName().starts_with("llvm.riscv.tt."))
++    return false;
++  // One that changes the mask or the state of the core is needed without a use.
++  MemoryEffects ME = II->getMemoryEffects();
++  return !isModSet(ME.getModRef(IRMemLocation::TargetMem0)) &&
++         ME.getModRef(IRMemLocation::TargetMem1) == ModRefInfo::NoModRef;
++}
++
++/// Starts with what has an effect and adds everything its operands come from.
++/// So a value that only feeds itself round a loop goes too. It would hold a
++/// register, and its use of a product would keep that from being merged.
++/// Spec: PAS-dce, MRG-103
++static bool removeUnused(Function &F) {
++  SmallPtrSet<Instruction *, 32> Needed;
++  SmallVector<Instruction *, 32> Work;
++  for (Instruction &I : instructions(F))
++    if (!isValueOnly(I))
++      Work.push_back(&I);
++  while (!Work.empty())
++    for (Value *Op : Work.pop_back_val()->operands())
++      if (auto *I = dyn_cast<Instruction>(Op);
++          I && isValueOnly(*I) && Needed.insert(I).second)
++        Work.push_back(I);
++
++  SmallVector<Instruction *, 16> Unused;
++  for (Instruction &I : instructions(F))
++    if (isValueOnly(I) && !Needed.contains(&I))
++      Unused.push_back(&I);
++  // They can use each other in a circle.
++  for (Instruction *I : Unused)
++    I->dropAllReferences();
++  for (Instruction *I : Unused)
++    I->eraseFromParent();
++  return !Unused.empty();
++}
++
++static bool runPin(Function &F, const RISCVSubtarget &ST, bool IsLast) {
+   if (!ST.hasVendorXTTTensixBH())
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++  Pinner P(F, IsLast);
++  bool Changed = P.run();
++  if (IsLast) {
++    Changed |= P.loadConstants();
++    Changed |= removeUnused(F);
++  }
++  return Changed;
+ }
+ 
+ namespace {
+@@ -44,7 +759,7 @@ public:
+ 
+   bool runOnFunction(Function &F) override {
+     auto &TM = getAnalysis<TargetPassConfig>().getTM<RISCVTargetMachine>();
+-    return runPin(F, *TM.getSubtargetImpl(F));
++    return runPin(F, *TM.getSubtargetImpl(F), /*IsLast=*/true);
+   }
+ 
+   StringRef getPassName() const override { return PASS_NAME; }
+@@ -67,6 +782,7 @@ FunctionPass *llvm::createRISCVTensixPinLegacyPass() {
+ 
+ PreservedAnalyses RISCVTensixPinPass::run(Function &F,
+                                           FunctionAnalysisManager &FAM) {
+-  return runPin(F, *TM->getSubtargetImpl(F)) ? PreservedAnalyses::none()
+-                                             : PreservedAnalyses::all();
++  return runPin(F, *TM->getSubtargetImpl(F), /*IsLast=*/false)
++             ? PreservedAnalyses::none()
++             : PreservedAnalyses::all();
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+index 2a5341998c6b..622859aa52a5 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+@@ -7,19 +7,339 @@
+ //===----------------------------------------------------------------------===//
+ //
+ // The scheduler before register allocation. A vector register cannot be stored
+-// in memory, so an order that needs more than eight at a time is an error where
+-// another order is not.
++// in memory, so a program that needs more than eight at a time is an error.
++//
++// - Vector code keeps the order of the program. That is the order in which the
++//   programmer counted the registers, and the one that Tenstorrent's compiler
++//   compiles. Only where it needs too many does LLVM's scheduler look for an
++//   order that needs fewer.
++// - Then every vector gets a register, for the whole function at once. LLVM's
++//   allocator decides one by one and relies on spilling when an early decision
++//   turns out bad, so it fails for programs that fit. What is found here goes to
++//   it as hints. It checks each of them itself, so a hint cannot make wrong code.
++//
++// Relies on live intervals after the coalescer.
++//
++// Leaves out: reporting an error. If no assignment is found there are no hints,
++// and the allocator can still split a live range with a copy.
+ //
+ // Spec: ADR-007
+ //
+ //===----------------------------------------------------------------------===//
+ 
+ #include "RISCVTensix.h"
++#include "MCTargetDesc/RISCVMCTargetDesc.h"
++#include "RISCVRegisterInfo.h"
++#include "RISCVSubtarget.h"
++#include "llvm/ADT/BitVector.h"
++#include "llvm/ADT/DenseMap.h"
++#include "llvm/CodeGen/LiveIntervals.h"
++#include "llvm/CodeGen/MachineRegisterInfo.h"
+ #include "llvm/CodeGen/MachineScheduler.h"
+ 
+ using namespace llvm;
+ 
++#define DEBUG_TYPE "riscv-tensix-scheduler"
++
++static constexpr unsigned NumVectorRegs = 8;
++
++namespace {
++/// Looks for a register for every vector of a function.
++class RegisterAssignment {
++  /// A register that a class allows, and L0 to L7 as far as it covers them.
++  struct Choice {
++    MCPhysReg Reg;
++    uint8_t Units;
++  };
++  /// The other side of a copy: a vector, or else a register. One side can be a
++  /// member of a group.
++  struct Partner {
++    std::optional<unsigned> N;
++    MCRegister Reg;
++    unsigned OwnSub, OtherSub;
++  };
++  struct Node {
++    const LiveInterval *LI;
++    SmallVector<Choice, 8> Choices;
++    /// Vectors that are live at the same time.
++    SmallVector<unsigned, 8> Neighbours;
++    SmallVector<Partner, 2> Partners;
++    /// How often it lost its register again.
++    unsigned Evicted = 0;
++    const Choice *Taken = nullptr;
++  };
++
++  MachineFunction &MF;
++  MachineRegisterInfo &MRI;
++  const TargetRegisterInfo &TRI;
++  LiveIntervals &LIS;
++  std::vector<Node> Nodes;
++
++  uint8_t getUnits(MCRegister Reg) const {
++    uint8_t Units = 0;
++    for (unsigned I = 0; I != NumVectorRegs; ++I)
++      if (TRI.regsOverlap(Reg, RISCV::L0 + I))
++        Units |= 1 << I;
++    return Units;
++  }
++
++  /// How many copies need no instruction if \p N gets \p Reg.
++  unsigned countSavedCopies(const Node &N, MCRegister Reg) const;
++
++  void addNodes();
++  void addNeighbours();
++  void addPartners();
++  bool assign(unsigned N, SmallVectorImpl<unsigned> &Work);
++
++public:
++  RegisterAssignment(MachineFunction &MF, LiveIntervals &LIS)
++      : MF(MF), MRI(MF.getRegInfo()), TRI(*MF.getSubtarget().getRegisterInfo()),
++        LIS(LIS) {}
++
++  /// Gives every vector a hint. Returns false if it finds no assignment.
++  bool run();
++};
++} // namespace
++
++void RegisterAssignment::addNodes() {
++  // Where registers are taken already, by assembly for example.
++  const LiveRange *Fixed[NumVectorRegs];
++  for (unsigned I = 0; I != NumVectorRegs; ++I)
++    Fixed[I] = &LIS.getRegUnit(*TRI.regunits(RISCV::L0 + I).begin());
++
++  for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
++    Register Reg = Register::index2VirtReg(I);
++    const TargetRegisterClass *RC = MRI.getRegClassOrNull(Reg);
++    if (!RC || !RISCVTensix::isVectorRegClass(RC) || MRI.reg_nodbg_empty(Reg) ||
++        !LIS.hasInterval(Reg) || LIS.getInterval(Reg).empty())
++      continue;
++    Node N;
++    N.LI = &LIS.getInterval(Reg);
++    uint8_t Free = 0;
++    BitVector Usable;
++    bool HasMasks = LIS.checkRegMaskInterference(*N.LI, Usable);
++    for (unsigned U = 0; U != NumVectorRegs; ++U)
++      if (!N.LI->overlaps(*Fixed[U]) &&
++          (!HasMasks || Usable.test(RISCV::L0 + U)))
++        Free |= 1 << U;
++    for (MCPhysReg P : TRI.getRawAllocationOrder(*RC, MF)) {
++      uint8_t Units = getUnits(P);
++      if (Units && !MRI.isReserved(P) && !(Units & ~Free))
++        N.Choices.push_back({P, Units});
++    }
++    Nodes.push_back(std::move(N));
++  }
++  // In the order of the program. Straight code then needs no second try.
++  llvm::sort(Nodes, [](const Node &A, const Node &B) {
++    if (A.LI->beginIndex() != B.LI->beginIndex())
++      return A.LI->beginIndex() < B.LI->beginIndex();
++    return A.LI->reg() < B.LI->reg();
++  });
++}
++
++void RegisterAssignment::addNeighbours() {
++  struct Piece {
++    SlotIndex Start, End;
++    unsigned N;
++  };
++  std::vector<Piece> Pieces;
++  for (unsigned N = 0; N != Nodes.size(); ++N)
++    for (const LiveRange::Segment &S : Nodes[N].LI->segments)
++      Pieces.push_back({S.start, S.end, N});
++  llvm::sort(Pieces, [](const Piece &A, const Piece &B) {
++    return A.Start != B.Start ? A.Start < B.Start : A.N < B.N;
++  });
++  SmallVector<Piece, 16> Live;
++  for (const Piece &P : Pieces) {
++    erase_if(Live, [&](const Piece &L) { return L.End <= P.Start; });
++    for (const Piece &L : Live) {
++      Nodes[P.N].Neighbours.push_back(L.N);
++      Nodes[L.N].Neighbours.push_back(P.N);
++    }
++    Live.push_back(P);
++  }
++  for (Node &N : Nodes) {
++    llvm::sort(N.Neighbours);
++    N.Neighbours.erase(llvm::unique(N.Neighbours), N.Neighbours.end());
++  }
++}
++
++void RegisterAssignment::addPartners() {
++  DenseMap<Register, unsigned> Index;
++  for (unsigned N = 0; N != Nodes.size(); ++N)
++    Index[Nodes[N].LI->reg()] = N;
++  for (const MachineBasicBlock &MBB : MF)
++    for (const MachineInstr &MI : MBB) {
++      if (!MI.isCopy())
++        continue;
++      for (unsigned I : {0, 1}) {
++        const MachineOperand &Own = MI.getOperand(I);
++        const MachineOperand &Other = MI.getOperand(1 - I);
++        auto It = Index.find(Own.getReg());
++        if (It == Index.end())
++          continue;
++        Partner P{std::nullopt, MCRegister(), Own.getSubReg(),
++                  Other.getSubReg()};
++        if (Other.getReg().isPhysical())
++          P.Reg = Other.getReg();
++        else if (auto O = Index.find(Other.getReg()); O != Index.end())
++          P.N = O->second;
++        else
++          continue;
++        Nodes[It->second].Partners.push_back(P);
++      }
++    }
++}
++
++unsigned RegisterAssignment::countSavedCopies(const Node &N,
++                                              MCRegister Reg) const {
++  unsigned Saved = 0;
++  for (const Partner &P : N.Partners) {
++    MCRegister Other = P.Reg;
++    if (P.N) {
++      if (!Nodes[*P.N].Taken)
++        continue;
++      Other = Nodes[*P.N].Taken->Reg;
++    }
++    if (P.OtherSub)
++      Other = TRI.getSubReg(Other, P.OtherSub);
++    Saved += Other == (P.OwnSub ? TRI.getSubReg(Reg, P.OwnSub) : Reg);
++  }
++  return Saved;
++}
++
++/// Takes the register for \p N that drives out the fewest others, and among
++/// those one that saves the most copies. A vector that was driven out
++/// often is more expensive each time, so the search does not go in circles.
++bool RegisterAssignment::assign(unsigned Num, SmallVectorImpl<unsigned> &Work) {
++  Node &N = Nodes[Num];
++  const Choice *Best = nullptr;
++  std::pair<unsigned, int> BestCost;
++  for (const Choice &C : N.Choices) {
++    unsigned Cost = 0;
++    for (unsigned O : N.Neighbours)
++      if (Nodes[O].Taken && Nodes[O].Taken->Units & C.Units)
++        Cost += 1 + Nodes[O].Evicted;
++    std::pair<unsigned, int> Total(Cost, -int(countSavedCopies(N, C.Reg)));
++    if (!Best || Total < BestCost) {
++      Best = &C;
++      BestCost = Total;
++    }
++  }
++  if (!Best)
++    return false;
++  for (unsigned O : N.Neighbours)
++    if (Nodes[O].Taken && Nodes[O].Taken->Units & Best->Units) {
++      Nodes[O].Taken = nullptr;
++      ++Nodes[O].Evicted;
++      Work.push_back(O);
++    }
++  N.Taken = Best;
++  return true;
++}
++
++bool RegisterAssignment::run() {
++  addNodes();
++  addNeighbours();
++  addPartners();
++
++  SmallVector<unsigned, 32> Work;
++  for (unsigned N = Nodes.size(); N; --N)
++    Work.push_back(N - 1);
++  // Whether an assignment exists is as hard to decide as colouring a graph, so
++  // there has to be an end.
++  size_t Tries = 2000 + 50 * Nodes.size();
++  while (!Work.empty()) {
++    if (!Tries-- || !assign(Work.pop_back_val(), Work)) {
++      LLVM_DEBUG(dbgs() << "No assignment for " << MF.getName() << '\n');
++      return false;
++    }
++  }
++  for (const Node &N : Nodes)
++    MRI.setRegAllocationHint(N.LI->reg(), RISCVRI::TensixReg, N.Taken->Reg);
++  return true;
++}
++
++namespace {
++class TensixScheduler : public ScheduleDAGMILive {
++  /// Instructions where more vectors are live than there are registers.
++  DenseSet<const MachineInstr *> Crowded;
++  bool IsCounted = false;
++
++  void countLive();
++
++public:
++  using ScheduleDAGMILive::ScheduleDAGMILive;
++
++  void schedule() override;
++  void finalizeSchedule() override;
++};
++} // namespace
++
++void TensixScheduler::countLive() {
++  IsCounted = true;
++  SmallVector<std::pair<SlotIndex, int>, 64> Changes;
++  for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
++    Register Reg = Register::index2VirtReg(I);
++    const TargetRegisterClass *RC = MRI.getRegClassOrNull(Reg);
++    if (!RC || !RISCVTensix::isVectorRegClass(RC) || !LIS->hasInterval(Reg))
++      continue;
++    int Size = TRI->getRegSizeInBits(*RC) / 1024;
++    for (const LiveRange::Segment &S : LIS->getInterval(Reg).segments) {
++      Changes.push_back({S.start, Size});
++      Changes.push_back({S.end, -Size});
++    }
++  }
++  LLVM_DEBUG(LIS->print(dbgs()));
++  // What ends at an index frees its register before the next one starts there.
++  llvm::sort(Changes);
++  int Live = 0;
++  const SlotIndexes &Indexes = *LIS->getSlotIndexes();
++  for (unsigned I = 0; I != Changes.size(); ++I) {
++    Live += Changes[I].second;
++    if (Live <= int(NumVectorRegs))
++      continue;
++    SlotIndex End = Changes[I + 1].first.getBoundaryIndex();
++    for (SlotIndex S = Changes[I].first.getBaseIndex(); S <= End;
++         S = S.getNextIndex()) {
++      if (const MachineInstr *MI = Indexes.getInstructionFromIndex(S)) {
++        LLVM_DEBUG(dbgs() << Live << " vectors: " << S << ' ' << *MI);
++        Crowded.insert(MI);
++      }
++      if (S.getNextIndex() == S)
++        break;
++    }
++  }
++}
++
++void TensixScheduler::schedule() {
++  if (!IsCounted)
++    countLive();
++  auto Region = make_range(begin(), end());
++  bool HasVectors = any_of(Region, [&](const MachineInstr &MI) {
++    return any_of(MI.operands(), [&](const MachineOperand &MO) {
++      if (!MO.isReg() || !MO.getReg().isVirtual())
++        return false;
++      return RISCVTensix::isVectorRegClass(MRI.getRegClass(MO.getReg()));
++    });
++  });
++  if (HasVectors && none_of(Region, [&](const MachineInstr &MI) {
++        return Crowded.contains(&MI);
++      }))
++    return;
++  ScheduleDAGMILive::schedule();
++}
++
++void TensixScheduler::finalizeSchedule() {
++  RegisterAssignment(MF, *LIS).run();
++}
++
+ ScheduleDAGInstrs *RISCVTensix::createMachineScheduler(MachineSchedContext *C) {
+-  // TODO: Not implemented yet.
++  const MachineRegisterInfo &MRI = C->MF->getRegInfo();
++  for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I)
++    if (const TargetRegisterClass *RC =
++            MRI.getRegClassOrNull(Register::index2VirtReg(I));
++        RC && isVectorRegClass(RC))
++      return new TensixScheduler(C, std::make_unique<GenericScheduler>(C));
+   return nullptr;
+ }

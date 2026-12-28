@@ -1,0 +1,53 @@
+{
+ "format": 1,
+ "check": "gcc_late",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/late/run.py --card --seed 1",
+ "seed": 1,
+ "started": "2026-12-27T22:35:07Z",
+ "seconds": 2.0,
+ "counts": {
+  "words": 448,
+  "wrong_without_the_wait": 134,
+  "wrong_with_it": 0,
+  "not_as_late_py_says": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009"
+ ],
+ "repo": {
+  "commit": "8e053e18862d2891de6a39ca865375427ba6edf6",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "gcc_late-20261227T223507Z-card-8e053e1.log",
+  "sha256": "1e9eb0f8380a783adcecb1cc8b58cee743afd90fd4c8785777ad04d7638e68ff",
+  "bytes": 1713
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

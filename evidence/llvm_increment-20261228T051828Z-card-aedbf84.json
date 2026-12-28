@@ -1,0 +1,61 @@
+{
+ "format": 2,
+ "check": "llvm_increment",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name increment-aeeb --kind v3 --check llvm_increment --first 300 -- checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T05:18:28Z",
+ "seconds": 19.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 13
+ },
+ "failures": [
+  "FAIL GCC -O2 rotate: right as written, so this run cannot show the fault",
+  "FAIL GCC -O2 add: right as written, so this run cannot show the fault",
+  "FAIL GCC -O2 max: right as written, so this run cannot show the fault",
+  "FAIL LLVM -O2 rotate, as written: wrong",
+  "FAIL LLVM -O2 add, as written: wrong",
+  "FAIL LLVM -O2 max, as written: wrong",
+  "FAIL GCC -O3 rotate: right as written, so this run cannot show the fault",
+  "FAIL GCC -O3 add: right as written, so this run cannot show the fault",
+  "FAIL GCC -O3 max: right as written, so this run cannot show the fault",
+  "FAIL LLVM -O3 rotate, as written: wrong",
+  "FAIL LLVM -O3 add, as written: wrong",
+  "FAIL LLVM -O3 max, as written: wrong",
+  "FAIL GCC -Os rotate: right as written, so this run cannot show the fault",
+  "FAIL GCC -Os add: right as written, so this run cannot show the fault",
+  "FAIL GCC -Os max: right as written, so this run cannot show the fault",
+  "FAIL LLVM -Os rotate, as written: wrong",
+  "FAIL LLVM -Os add, as written: wrong",
+  "FAIL LLVM -Os max, as written: wrong"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "aedbf8471c1bb0c4a0763796f09cce61bfeaf73e",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "llvm_increment-20261228T051828Z-card-aedbf84.log",
+  "sha256": "25d8046db7c6c2e87bab8c06a6b06ed6ab54bc4cf0ec452e55fff156163f0b56",
+  "bytes": 8852
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

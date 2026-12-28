@@ -1,0 +1,52 @@
+{
+ "format": 2,
+ "check": "hazards_setting",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/setting.py",
+ "seed": 1,
+ "started": "2026-12-28T15:29:42Z",
+ "seconds": 2.9,
+ "counts": {
+  "cases": 84,
+  "lanes_for_each_case": 1280000,
+  "kernel_sequence_wrong": 0,
+  "controls_that_misbehave": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-021"
+ ],
+ "repo": {
+  "commit": "797f2642b6e40814d3757347596908c01b8536f1",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 6
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "never wrong: HAZ-021 0x91033081 0x9300e000 if SETC16 and 0xa2800010 stand between",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_setting-20261228T152942Z-card-797f264.log",
+  "sha256": "0fe74efafce0a2169f3bebc6a12a7a405d777cf5b12a466367029ff3385f8264",
+  "bytes": 2832
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

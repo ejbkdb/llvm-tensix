@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 20:56:19 -0700
+Subject: [PATCH] Merge pkg/B4: why old lanes are right behind a select and a bitcast, with tests
+
+- [B4] [RISCV] Say why old lanes are right behind a select and a bitcast on Tensix
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index fb16feffce06..b800a23b0bc8 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -24,12 +24,12 @@
+ //
+ //      %x = sfpassign.lv(%old, %v)     %v in lanes that are on, %old elsewhere
+ //
+-//    A phi and every copy take all lanes. So before this pass each value of a
+-//    program is right in every lane, whatever loops, branches and conditions
+-//    are around it, as long as each instruction runs under its own mask. LLVM
+-//    ensures that, because an instruction reads the mask as memory and a step
+-//    of the mask writes it. If this pass did nothing, the program would still
+-//    be right. It could only need too many registers.
++//    A phi, a select, a bitcast and every copy take all lanes. So before this
++//    pass each value of a program is right in every lane, whatever loops,
++//    branches and conditions are around it, as long as each instruction runs
++//    under its own mask. LLVM ensures that, because an instruction reads the
++//    mask as memory and a step of the mask writes it. If this pass did nothing,
++//    the program would still be right. It could only need too many registers.
+ //
+ //    A mask instruction that was copied (MSK-068) changes nothing here: each
+ //    path through the function has every step once, in order. Nothing below
+@@ -52,8 +52,8 @@
+ //
+ //    Two facts about names a and b, "a is a part of b":
+ //      - a comparison under b makes a. It only turns lanes off (MSK-001).
+-//      - SFPCOMPC with b at the top of the stack makes a. It only turns on lanes
+-//        that are on in b.
++//      - SFPCOMPC with b at the top of the stack makes a. It only turns on
++//        lanes that are on in b.
+ //    Every mask is a part of the mask of all lanes. Nothing is known about the
+ //    name of a join, or after code that the compiler does not understand.
+ //
+@@ -66,12 +66,13 @@
+ // 4. Which lanes of an old value are poison. Claim: if isUndefinedOutside(V, M)
+ //    says yes at a place P where V is available and M is the mask, V is poison
+ //    in all lanes outside M. By the kind of V:
+-//      - poison itself: clear.
++//      - poison itself: clear. Undef counts as poison. The program says with
++//        both that it does not care what a lane holds.
+ //      - a masked instruction under the mask m with the old value W: its lanes
+-//        outside m are W's. The function asks that m is a part of M and that the
+-//        claim holds for W. Both hold with the values of m and M at the time
+-//        when V was made. M's place dominates m's, m's dominates V's and V's
+-//        dominates P, so by 3 neither has changed since.
++//        outside m are W's. The function asks that m is a part of M and that
++//        the claim holds for W. Both hold with the values of m and M at the
++//        time when V was made. M's place dominates m's, m's dominates V's and
++//        V's dominates P, so by 3 neither has changed since.
+ //      - a phi in block B: the function asks that M is defined outside of B in
+ //        a place that dominates B, and that the claim holds for every incoming
+ //        value at the end of its block. M is valid there, and going from there
+@@ -84,6 +85,19 @@
+ //        The function may meet the same phi again on its way and then assumes
+ //        the claim. That is induction over the time of execution: the value
+ //        that comes in was made earlier than the phi's own.
++//      - a select: each lane of the result is poison, or the same lane of one
++//        of the two values. That holds for a condition for all lanes and for
++//        one per lane. Which value it is may not be known here, so the function
++//        asks the claim for both. A select does not read the mask, so the place
++//        where it stands does not matter, and nothing is asked about the mask
++//        there. Its values were made before it. They have not been made again
++//        since: by the reason in 3, a path from the place of such a value to P
++//        that avoids the select would reach P without passing it. So the claim
++//        is about the values that the select has read.
++//      - a bitcast: it keeps every bit where it is, and does not read the mask
++//        either. A bit outside of M that was poison before is poison after it.
++//        An element of another size can make more bits poison, never fewer. The
++//        rest is as for a select, with one value.
+ //      - anything else: no.
+ //    A value that crosses a condition and a loop is a chain of these cases.
+ //
+@@ -97,8 +111,10 @@
+ //    instruction with poison as old value, right in front of the assignment and
+ //    under the same mask name, %old becomes its operand and %x becomes %v. In
+ //    the lanes that are on nothing changes. In the others %v was poison, so
+-//    giving it a value is allowed, also if %v has other uses (MSK-066). By 3 the
+-//    same name means the same lanes.
++//    giving it a value is allowed, also if %v has other uses (MSK-066). By 3
++//    the same name means the same lanes. There may be a bitcast between %v and
++//    the assignment. Then %old gets one the other way, and all bits stay in
++//    place.
+ //
+ //===----------------------------------------------------------------------===//
+ 

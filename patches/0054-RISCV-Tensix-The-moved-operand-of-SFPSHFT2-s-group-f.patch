@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 02:43:38 -0700
+Subject: [PATCH] [RISCV][Tensix] The moved operand of SFPSHFT2's group forms is the fourth one
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
+index bd0641338a19..60a000b7ccc6 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
+@@ -305,26 +305,26 @@ bool RISCVDAGToDAGISel::selectTensixIntrinsic(SDNode *Node) {
+     return true;
+   }
+ 
+-  // Mode 0 moves L1 to L3 down by one register and clears L3.
+-  // Spec: BLT-sfpshft2_copy4, BLT-sfpshft2_subvec_copy4
++  // L1 to L3 move down by one register. L3 becomes 0 in mode 0, and L0 with its
++  // lanes moved in the others. So the first three operands are in L1 to L3, and
++  // the fourth, the one that is moved, is in L0.
++  // Spec: BLT-sfpshft2_copy4, BLT-sfpshft2_subvec_copy4,
++  // BLT-sfpshft2_subvec_shfl1_copy4
+   case Intrinsic::riscv_tt_sfpshft2_copy4:
+   case Intrinsic::riscv_tt_sfpshft2_subvec_copy4:
+   case Intrinsic::riscv_tt_sfpshft2_subvec_shfl1_copy4: {
+-    SmallVector<SDValue, 4> Values;
+-    unsigned N = 4, Modes = 1 << 2;
+-    if (IntNo == Intrinsic::riscv_tt_sfpshft2_copy4) {
+-      Values.push_back(CurDAG->getUNDEF(MVT::v32i32));
+-      N = 3;
+-      Modes = 1 << 0;
+-    } else if (IntNo == Intrinsic::riscv_tt_sfpshft2_subvec_copy4) {
+-      Modes = 1 << 1;
+-    }
+-    for (unsigned I = 0; I != N; ++I)
+-      Values.push_back(Arg(I));
++    bool IsPlain = IntNo == Intrinsic::riscv_tt_sfpshft2_copy4;
++    unsigned Modes = IsPlain ? 1 << 0
++                     : IntNo == Intrinsic::riscv_tt_sfpshft2_subvec_copy4
++                         ? 1 << 1
++                         : 1 << 2;
++    SDValue Values[] = {IsPlain ? CurDAG->getUNDEF(MVT::v32i32) : Arg(3),
++                        Arg(0), Arg(1), Arg(2)};
+     SDValue G = selectTensixGroup(DL, RISCV::SFPRG4RegClassID, Values);
+     replaceWithTensixGroup(
+-        Node, CurDAG->getMachineNode(RISCV::SFPSHFT2_G4_CG, DL, MVT::Untyped,
+-                                     MVT::Other, {G, Mode(N, Modes), Chain}));
++        Node, CurDAG->getMachineNode(
++                  RISCV::SFPSHFT2_G4_CG, DL, MVT::Untyped, MVT::Other,
++                  {G, Mode(IsPlain ? 3 : 4, Modes), Chain}));
+     return true;
+   }
+ 

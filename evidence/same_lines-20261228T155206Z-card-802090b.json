@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/same_lines/run.py --card --tries 200000 --only b084_1,b084_2,b084_4,b084_5,d083_4c,d083_4d,d083_7c,d083_7d,p083,p084",
+ "seed": 1,
+ "started": "2026-12-28T15:52:06Z",
+ "seconds": 34.6,
+ "counts": {
+  "pairs": 8,
+  "pairs_never_wrong": 8,
+  "cases": 128,
+  "cases_wrong": 0,
+  "planted_pairs": 4,
+  "planted_pairs_seen_wrong": 4,
+  "asked": 0,
+  "asked_wrong": 0,
+  "pairs_that_cannot_be_seen": 0,
+  "tries_for_each_case": 400000
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-083",
+  "HAZ-084"
+ ],
+ "repo": {
+  "commit": "802090b8766602776f029d3bee72cc97cddf81ab",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 24
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "never wrong: HAZ-084 0x45000039 0xb01c0018, HAZ-084 0x4500013c 0xb01e0019, HAZ-084 0x4555553a 0xb01d0015, HAZ-084 0x4555553b 0xb01d0015. Bits on the card: word 0x15 holds 0xffffffff, cfg_defines.h names 0xffffffff; word 0x18 holds 0x1ffffff, cfg_defines.h names 0x1ffffff; word 0x19 holds 0xffff, cfg_defines.h names 0xffff; word 0x4c holds 0xffffffff, cfg_defines.h names 0xffffffff; word 0x4d holds 0xffffffff, cfg_defines.h names 0xffffffff; word 0x7c holds 0xffffffff, cfg_defines.h names 0xffffffff; word 0x7d holds 0xffffffff, cfg_defines.h names 0xffffffff",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T155206Z-card-802090b.log",
+  "sha256": "5ff12617decf218b0ddb5b5b08a75341fd35ed625d59e39baecfc0ea0e8c8fd4",
+  "bytes": 8303
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

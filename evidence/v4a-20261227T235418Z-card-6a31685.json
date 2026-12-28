@@ -1,0 +1,56 @@
+{
+ "format": 1,
+ "check": "v4a",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/v4a_job.py work/out/HW/v4a/gcc-1 --card --full --files test_eltwise_binary.py,test_reduce.py,test_matmul_unpack_tilize.py",
+ "seed": null,
+ "started": "2026-12-27T23:54:18Z",
+ "seconds": 82.1,
+ "counts": {
+  "tests": 10472,
+  "passed": 10472
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "6a3168502944d0afef35968460a2ef8341064911",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {}
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 339
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "the reference results are those recorded in checks/v4/expected",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261227T235418Z-card-6a31685.log",
+  "sha256": "df3767839729f746e55ef494f69aa1eb533f980da3a5fb4fdc3995c92cec0463",
+  "bytes": 2506054
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "compilers.reference.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "format": 1,
+ "check": "s2.waits",
+ "result": "pass",
+ "target": "none",
+ "package": "S2",
+ "command": "python3 checks/S2/waits.py",
+ "seed": "",
+ "started": "2026-12-27T23:41:47Z",
+ "seconds": 16.2,
+ "counts": {
+  "programs": 309,
+  "as the spec says": 309
+ },
+ "failures": [],
+ "ids": [
+  "PAS-rtl_schedule",
+  "PAS-rtl_schedule_3",
+  "PAS-rtl_schedule_4"
+ ],
+ "repo": {
+  "commit": "f2e6f609d5c1b30ececea7a93cb1c6821db80c69",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "riscv-tt-elf-g++ (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 103
+   }
+  },
+  "sfpi_7.76.0": {
+   "program": "/ref/models/ttlab/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "3326ef063cd071aaf7086100cbafdc19e6a4d7747408e04407ac249cde43415d",
+   "named_in_binaries": {
+    "riscv-tt-elf-g++ (tenstorrent/sfpi:7.76.0[929]) 15.1.0": 103
+   }
+  },
+  "sfpi_7.67.0": {
+   "program": "/ref/models/inkling/runtime/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "f13c2418084b18b5a7cac7bc1d0bab3c1b43db2163f2a803b2f5487f55e28e7f",
+   "named_in_binaries": {
+    "riscv-tt-elf-g++ (tenstorrent/sfpi:7.67.0[761]) 15.1.0": 103
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "s2.waits-20261227T234147Z-none-f2e6f60.log",
+  "sha256": "26ffdcaf9dba89d49b22fca930b0c66b25b6377080830fa411a506f7ed7080f0",
+  "bytes": 116
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

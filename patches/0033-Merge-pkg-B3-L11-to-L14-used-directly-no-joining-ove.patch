@@ -1,0 +1,239 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 21:01:36 -0700
+Subject: [PATCH] Merge pkg/B3: L11 to L14 used directly, no joining over branches, lookups in groups
+
+- [B3] [CodeGen] The register coalescer asks the target before it moves a copy up
+- [B3] [RISCV] Vector operations on the two sides of a branch are not joined
+- [B3] [RISCV] Use L11 to L14 directly where the program cannot have changed them
+- [B3] [RISCV] What writes over an operand of a lookup gets the copy, not the operand
+---
+diff --git a/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td b/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td
+index e5cf524012d1..cdaf6dcb4e82 100644
+--- a/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td
++++ b/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td
+@@ -17,7 +17,7 @@
+ // still counts as writing inaccessible memory. Whether a multiply and an add
+ // become one instruction, which changes the rounding, depends on the block they
+ // are in and on the number of uses. So the optimiser must not join, sink or hoist
+-// them.
++// them. IntrNoMerge keeps two equal ones on the two sides of a branch apart.
+ //
+ // The old value is what the lanes that are off keep. poison means that nobody
+ // needs them.
+@@ -37,7 +37,7 @@ let TargetPrefix = "riscv" in {
+ class TTValue<list<LLVMType> ret, list<LLVMType> args>
+     : DefaultAttrsIntrinsic<ret, args,
+         [IntrRead<[TTLaneMask, InaccessibleMem]>,
+-                     IntrWrite<[InaccessibleMem]>]>;
++                     IntrWrite<[InaccessibleMem]>, IntrNoMerge]>;
+ class TTMask<list<LLVMType> ret, list<LLVMType> args>
+     : DefaultAttrsIntrinsic<ret, args,
+         [IntrRead<[TTLaneMask]>, IntrWrite<[TTLaneMask]>]>;
+diff --git a/llvm/lib/CodeGen/RegisterCoalescer.cpp b/llvm/lib/CodeGen/RegisterCoalescer.cpp
+index 3d6425455468..b0cf7ae11823 100644
+--- a/llvm/lib/CodeGen/RegisterCoalescer.cpp
++++ b/llvm/lib/CodeGen/RegisterCoalescer.cpp
+@@ -1157,6 +1157,11 @@ bool RegisterCoalescer::removePartialRedundancy(const CoalescerPair &CP,
+   if (CopyLeftBB && CopyLeftBB->succ_size() > 1)
+     return false;
+ 
++  // Moving the copy up can lengthen the live range of B. Some targets cannot
++  // spill every register class, so ask first.
++  if (CopyLeftBB && !TII->shouldHoist(CopyMI, nullptr))
++    return false;
++
+   // Now (almost sure it's) ok to move copy.
+   if (CopyLeftBB) {
+     // Position in CopyLeftBB where we should insert new copy.
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index d5d4315ce1ad..8088e42b236e 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -95,22 +95,64 @@ RISCVTargetLowering::getTensixLibcallPreservedMask(MachineFunction &MF,
+   return New;
+ }
+ 
+-// Reading L8, L9, L10 or L15 needs no copy where the instruction takes a
+-// constant register. Selection gives the value the class of an ordinary
+-// register, and the coalescer cannot join that with a register outside the
+-// class. So the copy would hold one of the eight registers for as long as the
+-// constant is in use, which is one too many in a program that needs them all.
++// Whether the program can change one of L11 to L14 with MI. The instructions of
++// the vector unit, inline assembly and calls name them as operands. A volatile
++// store can be a hand-written instruction on its way to the coprocessor, any of
++// them. Spec: ADR-015, MSK-062
++static bool canWriteConstantRegister(const MachineInstr &MI, MCRegister Reg,
++                                     const TargetRegisterInfo &TRI) {
++  return MI.modifiesRegister(Reg, &TRI) ||
++         (MI.mayStore() && MI.hasOrderedMemoryRef());
++}
++
++// Whether Reg still holds what Copy has read from it when Place in MBB is
++// reached, on every path. Copy dominates Place, so going back from there ends at
++// Copy everywhere.
++static bool isUnchangedSince(const MachineInstr &Copy, MCRegister Reg,
++                             MachineBasicBlock &MBB,
++                             MachineBasicBlock::iterator Place,
++                             const TargetRegisterInfo &TRI) {
++  if (TRI.isConstantPhysReg(Reg))
++    return true;
++  // Goes back to the beginning of the block, or to Copy.
++  SmallVector<MachineBasicBlock *> Worklist;
++  SmallPtrSet<MachineBasicBlock *, 8> Seen;
++  auto Scan = [&](MachineBasicBlock &B, MachineBasicBlock::iterator End) {
++    for (MachineInstr &MI : reverse(make_range(B.begin(), End))) {
++      if (&MI == &Copy)
++        return true;
++      if (canWriteConstantRegister(MI, Reg, TRI))
++        return false;
++    }
++    append_range(Worklist, B.predecessors());
++    return true;
++  };
++  if (!Scan(MBB, Place))
++    return false;
++  while (!Worklist.empty()) {
++    MachineBasicBlock *B = Worklist.pop_back_val();
++    if (Seen.insert(B).second && !Scan(*B, B->end()))
++      return false;
++  }
++  return true;
++}
++
++// Reading one of L8 to L15 needs no copy where the instruction takes a constant
++// register. Selection gives the value the class of an ordinary register, and the
++// coalescer cannot join that with a register outside the class. So the copy
++// would hold one of the eight registers for as long as the constant is in use,
++// which is one too many in a program that needs them all. The program can change
++// L11 to L14. A use that such a change can come before keeps the copy.
+ // Every other use gets a copy of its own as late as possible, for the same
+ // reason: an instruction that writes over the operand or cannot read that
+ // register, a member of a group, and the end of the block for a phi. A copy of
+ // the copy counts as the register too. Selection makes one for each value that
+ // is used in another block, and no ordinary register keeps it across a call.
++// Runs when assembly and calls have the operands for what they can change.
+ // Spec: ADR-007, PAS-unspec_prop
+ static void useConstantRegisters(MachineFunction &MF) {
+   MachineRegisterInfo &MRI = MF.getRegInfo();
+   const TargetInstrInfo &TII = *MF.getSubtarget().getInstrInfo();
+-  // Not MachineRegisterInfo's answer: that is also yes for L11 to L14 if nothing
+-  // is seen to write them, and inline assembly does not say so yet.
+   const TargetRegisterInfo &TRI = *MRI.getTargetRegisterInfo();
+   SmallVector<MachineInstr *> Copies;
+   for (MachineBasicBlock &MBB : MF)
+@@ -119,7 +161,8 @@ static void useConstantRegisters(MachineFunction &MF) {
+         continue;
+       Register Dst = MI.getOperand(0).getReg(), Src = MI.getOperand(1).getReg();
+       if (Dst.isVirtual() && Src.isPhysical() &&
+-          RISCV::SFPRCRegClass.contains(Src) && TRI.isConstantPhysReg(Src))
++          RISCV::SFPRCRegClass.contains(Src) &&
++          !RISCV::SFPRRegClass.contains(Src))
+         Copies.push_back(&MI);
+     }
+   while (!Copies.empty()) {
+@@ -127,6 +170,13 @@ static void useConstantRegisters(MachineFunction &MF) {
+     Register Dst = MI->getOperand(0).getReg(), Src = MI->getOperand(1).getReg();
+     for (MachineOperand &MO : make_early_inc_range(MRI.use_operands(Dst))) {
+       MachineInstr &Use = *MO.getParent();
++      MachineBasicBlock &MBB =
++          Use.isPHI() ? *Use.getOperand(MO.getOperandNo() + 1).getMBB()
++                      : *Use.getParent();
++      MachineBasicBlock::iterator Place =
++          Use.isPHI() ? MBB.getFirstTerminator() : Use.getIterator();
++      if (!isUnchangedSince(*MI, Src, MBB, Place, TRI))
++        continue;
+       const TargetRegisterClass *RC =
+           Use.isPHI() || Use.isCopyLike()
+               ? nullptr
+@@ -140,11 +190,6 @@ static void useConstantRegisters(MachineFunction &MF) {
+         Copies.push_back(&Use);
+         continue;
+       }
+-      MachineBasicBlock &MBB =
+-          Use.isPHI() ? *Use.getOperand(MO.getOperandNo() + 1).getMBB()
+-                      : *Use.getParent();
+-      MachineBasicBlock::iterator Place =
+-          Use.isPHI() ? MBB.getFirstTerminator() : Use.getIterator();
+       // Not COPY: PeepholeOptimizer joins two copies of one constant register.
+       Register Own = MRI.createVirtualRegister(
+           TRI.getCommonSubClass(MRI.getRegClass(Dst), &RISCV::SFPRRegClass));
+@@ -152,8 +197,12 @@ static void useConstantRegisters(MachineFunction &MF) {
+           .addReg(Src);
+       MO.setReg(Own);
+     }
+-    if (MRI.use_empty(Dst))
+-      MI->eraseFromParent();
++    if (!MRI.use_nodbg_empty(Dst))
++      continue;
++    // What is left is a debugger's variable behind a change.
++    for (MachineOperand &MO : make_early_inc_range(MRI.use_operands(Dst)))
++      MO.getParent()->setDebugValueUndef();
++    MI->eraseFromParent();
+   }
+ }
+ 
+@@ -164,12 +213,25 @@ static void useConstantRegisters(MachineFunction &MF) {
+ // instruction. The register assignment in RISCVTensixScheduler.cpp removes those
+ // that are not needed. It is no COPY, because RegisterCoalescer would remove it
+ // whether that fits or not.
++// An instruction in front that writes over the same value gets a move as well,
++// for the same reason. One of the two has to copy. If the value is a member of a
++// group, its place is fixed too, and the coalescer would put what is written
++// over it there.
+ // Spec: INS-SFPCONFIG, INS-SFPLUT, INS-SFPLUTFP32, ADR-007
+ void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
+   MachineRegisterInfo &MRI = MF.getRegInfo();
+   const TargetInstrInfo &TII = *Subtarget.getInstrInfo();
+-  for (MachineBasicBlock &MBB : MF)
+-    for (MachineInstr &MI : MBB)
++  auto MoveTo = [&](MachineInstr &MI, const TargetRegisterClass *RC,
++                    Register Reg) {
++    Register Own = MRI.createVirtualRegister(RC);
++    BuildMI(*MI.getParent(), MI, MI.getDebugLoc(),
++            TII.get(RISCV::SFPMOV_ALL), Own)
++        .addReg(Reg);
++    return Own;
++  };
++  for (MachineBasicBlock &MBB : MF) {
++    SmallPtrSet<const MachineInstr *, 32> InFront;
++    for (MachineInstr &MI : MBB) {
+       for (MachineOperand &MO : MI.explicit_uses()) {
+         if (!MO.isReg() || !MO.getReg().isVirtual())
+           continue;
+@@ -187,13 +249,17 @@ void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
+         }
+         if (MRI.getRegClass(Reg)->getNumRegs() == 1)
+           MRI.setRegClass(Reg, &RISCV::SFPRRegClass);
+-        Register Fixed = MRI.createVirtualRegister(RC);
+-        BuildMI(MBB, MI, MI.getDebugLoc(), TII.get(RISCV::SFPMOV_ALL), Fixed)
+-            .addReg(Reg);
+-        MO.setReg(Fixed);
++        for (MachineOperand &Other : make_early_inc_range(MRI.use_operands(Reg)))
++          if (Other.isTied() && InFront.contains(Other.getParent()))
++            Other.setReg(
++                MoveTo(*Other.getParent(), &RISCV::SFPRRegClass, Reg));
++        MO.setReg(MoveTo(MI, RC, Reg));
+         // The value can live on behind its last use of before.
+         MRI.clearKillFlags(Reg);
+       }
++      InFront.insert(&MI);
++    }
++  }
+ }
+ 
+ // Inline assembly can hold any Tensix instruction, and so can a function that
+@@ -202,7 +268,6 @@ void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
+ // The question is asked of the operands. The register mask of a call does not
+ // count. Spec: MSK-062
+ void RISCVTargetLowering::addTensixStateOperands(MachineFunction &MF) const {
+-  useConstantRegisters(MF);
+   for (MachineBasicBlock &MBB : MF)
+     for (MachineInstr &MI : MBB) {
+       // Selection sees no operand that uses a definition of the lane mask, and
+@@ -223,4 +288,5 @@ void RISCVTargetLowering::addTensixStateOperands(MachineFunction &MF) const {
+         MIB.addReg(Reg, RegState::ImplicitDefine)
+             .addReg(Reg, RegState::Implicit);
+     }
++  useConstantRegisters(MF);
+ }

@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "check": "hazards_kernels",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name kernels --first 240 --check hazards_kernels --ids HAZ-021 -- checks/hw/kernels/haz_021.py --rounds 100",
+ "seed": null,
+ "started": "2026-12-27T22:04:19Z",
+ "seconds": 29.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 62
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-021"
+ ],
+ "repo": {
+  "commit": "d14fdc67009f7fd2f3960c421bf1895f33bbc1b6",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/kernels/haz_021.py --rounds 100\nIts summary: === HAZ-021 in the kernels: PASS\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_kernels-20261227T220419Z-card-d14fdc6.log",
+  "sha256": "b512c9b717b1a8867a3d50df28e7137f0904ad2ea31956be1e74a71aedbb7750",
+  "bytes": 8145
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

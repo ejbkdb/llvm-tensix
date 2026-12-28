@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name word-bits --kind same-lines-few --check same_lines --first 60 -- checks/hw/same_lines/run.py --card --tries 200000 --only b084_7,b084_1,b084_2,p083,p084",
+ "seed": null,
+ "started": "2026-12-28T15:49:15Z",
+ "seconds": 29.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 14
+ },
+ "failures": [
+  "FAIL HAZ-084 SETDMAREG 0x0, 0x39 -> WRCFG 28, 0x19: the right and the old value are the same in the bits that the words hold (0xffff), so this program says nothing about the pair"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "2c2ed3a5c4b6232480692369962c896d56be98dd",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/same_lines/run.py --card --tries 200000 --only b084_7,b084_1,b084_2,p083,p084\nThe host before it: 127 GB of memory free, load 119.64 124.75 157.83\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T154915Z-card-2c2ed3a.log",
+  "sha256": "28d5b09c1028923d06539bd5ab3e27fd2b31839993f08a0779d08626d53a801c",
+  "bytes": 7434
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

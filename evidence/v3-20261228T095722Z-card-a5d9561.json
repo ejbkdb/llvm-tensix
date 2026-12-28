@@ -1,0 +1,55 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py --card --expect checks/v3/programs/expect.py --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T09:57:22Z",
+ "seconds": 1.5,
+ "counts": {
+  "programs": 20,
+  "agree": 20
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a5d95613b803a5e69a2d60da4ccfdb76496fba7c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 20
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 20
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T095722Z-card-a5d9561.log",
+  "sha256": "95e4ee7c3db4d27359570dc9390a0cff5a4f999dcca1cfdadcb3ab25245e34c7",
+  "bytes": 1459
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

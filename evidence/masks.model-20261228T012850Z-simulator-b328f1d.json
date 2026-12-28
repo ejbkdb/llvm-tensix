@@ -1,0 +1,142 @@
+{
+ "format": 1,
+ "check": "masks.model",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/masks/run.py --cc work/llvm/MAIN/build/bin/clang++ --count 5000 --seed 771201",
+ "seed": 771201,
+ "started": "2026-12-28T01:28:50Z",
+ "seconds": 145.1,
+ "counts": {
+  "programs": 5000,
+  "passed": 4993,
+  "inputs per program": 4
+ },
+ "failures": [
+  "mask_l7_d6_11c1fe9f649b: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l6_d6_9e15d73046e5: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l7_d6_4b206ef2e93e: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l8_d6_dad24d35f089: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l7_d6_db24a22890ac: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l6_d6_7f9b325e66a2: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l5_d6_fc876148f180: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th"
+ ],
+ "ids": [
+  "BLT-sfpabs",
+  "BLT-sfpabs_lv",
+  "BLT-sfpand",
+  "BLT-sfpand_lv",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcompc",
+  "BLT-sfpiadd_v",
+  "BLT-sfpiadd_v_lv",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfplz",
+  "BLT-sfplz_lv",
+  "BLT-sfpnot",
+  "BLT-sfpnot_lv",
+  "BLT-sfpor",
+  "BLT-sfpor_lv",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpshft_i",
+  "BLT-sfpshft_i_lv",
+  "BLT-sfpshft_v",
+  "BLT-sfpshft_v_lv",
+  "BLT-sfpstore",
+  "BLT-sfpxcmp",
+  "BLT-sfpxcond",
+  "BLT-sfpxlogic",
+  "BLT-sfpxor",
+  "BLT-sfpxor_lv",
+  "BLT-sfpxpred",
+  "INS-SFPABS",
+  "INS-SFPAND",
+  "INS-SFPCOMPC",
+  "INS-SFPIADD",
+  "INS-SFPLE",
+  "INS-SFPLOAD",
+  "INS-SFPLOADI",
+  "INS-SFPLZ",
+  "INS-SFPMOV",
+  "INS-SFPNOT",
+  "INS-SFPOR",
+  "INS-SFPPOPC",
+  "INS-SFPPUSHC",
+  "INS-SFPSETCC",
+  "INS-SFPSHFT",
+  "INS-SFPSTORE",
+  "INS-SFPXOR",
+  "MRG-024",
+  "MRG-025",
+  "MSK-001",
+  "MSK-002",
+  "MSK-010",
+  "MSK-011",
+  "MSK-012",
+  "MSK-013",
+  "MSK-014",
+  "MSK-015",
+  "MSK-016",
+  "MSK-022",
+  "MSK-023",
+  "MSK-024",
+  "MSK-025",
+  "MSK-026",
+  "MSK-027",
+  "MSK-030",
+  "MSK-031",
+  "MSK-032",
+  "MSK-040",
+  "MSK-041",
+  "MSK-042",
+  "MSK-043",
+  "MSK-044",
+  "MSK-045",
+  "MSK-046",
+  "MSK-047",
+  "MSK-050",
+  "MSK-051"
+ ],
+ "repo": {
+  "commit": "b328f1dd6fc6b98771d73186a5b9253b9b3de575",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "878431ed95333508b8dc9f4a724b7be66eeed297",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 5050
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "4344543ccd44ed8cf497becdde2464f81be81673c2ab67acb4ddfb8af86e3707",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 5133
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "masks.model-20261228T012850Z-simulator-b328f1d.log",
+  "sha256": "39ba3896326f45cc0265b5d2e933d990499f9faed77e925821d8c60273f753e7",
+  "bytes": 2209
+ },
+ "missing": {}
+}

@@ -1,0 +1,11 @@
+# Tests whose expected output holds a fault of GCC that spec/ lists. An LLVM build is judged by the spec there, not by GCC (ADR-012).
+# Only faults with an ID in spec/ may stand here. Test, function, instruction, right count, ID and reason.
+tensix/writeconfig-58308-bh _Z3foov sfpconfig->0 0 BLT-sfpwriteconfig_i: the test asks for register 6. GCC writes the one whose number is the mode, 0
+tensix/writeconfig-58308-bh _Z3foov sfpconfig->6 1 BLT-sfpwriteconfig_i: as above
+# Lanes that GCC computes wrongly: test, function, "lanes", the repair in lanes.py, the finding and its reason. LLVM is judged against GCC's code with the fault repaired.
+sfpi/setman-bh _Z3foov lanes mantissa FND-035 BLT-sfpsetman_i: a constant mantissa below 4096 goes into the immediate as it is, and the chip shifts that left by 11
+tensix/imm-combine-bh _Z3twov lanes mantissa FND-035 PAS-immload_combine: the same for a constant that was in a vector
+tensix/imm-combine-bh _Z4zerov lanes mantissa FND-035 BLT-sfpsetman_i: as in setman-bh
+tensix/setexpmansgn-bh _ZN6setman5set_iEv lanes mantissa FND-035 BLT-sfpsetman_i: as in setman-bh
+tensix/sfpstore-51345-bh _Z3foov lanes reload FND-041 PAS-schedule: GCC goes on with a register that it stored as F32. The store makes denormals zero, the register keeps them
+tensix/sfpstore-51345-bh _Z3barj lanes reload FND-041 PAS-schedule: as in foo. It also keeps the value over a call (FND-055), which the repair loads again too

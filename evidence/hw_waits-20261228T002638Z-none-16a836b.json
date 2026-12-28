@@ -1,0 +1,55 @@
+{
+ "format": 1,
+ "check": "hw_waits",
+ "result": "pass",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/hw/waits.py work/out/HW/k1/integ2 --cc work/out/HW/clang-k1/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T00:26:38Z",
+ "seconds": 2.9,
+ "counts": {
+  "programs": 2
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "16a836b61209fb576ac9be9d805d428e4a868346",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-k1/bin/clang++",
+   "sha256": "3df7cb1feed7d0eeb85f15f688baed43587ce109f6f1a9666ccdba0d5073339a",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "objects under test: asm_mask.test.o f304d77f0ce31ec4952ada719570ccdf3768a82fe7a3fa6d4ae32718d2f48905, loops.test.o e49d1391ee72fbae2633d780e4be59b5ca759f9b3b95eb9ccfd3f14138df9975",
+ "log": {
+  "name": "hw_waits-20261228T002638Z-none-16a836b.log",
+  "sha256": "fd3ead229d9371714866e76c34fd583432e4d1d429aa82490330dbaca6efc5a3",
+  "bytes": 316
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

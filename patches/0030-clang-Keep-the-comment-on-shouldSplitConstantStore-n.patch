@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 20:32:19 -0700
+Subject: [PATCH] [clang] Keep the comment on shouldSplitConstantStore next to it
+
+---
+diff --git a/clang/lib/CodeGen/CGDecl.cpp b/clang/lib/CodeGen/CGDecl.cpp
+index 13a696d47f10..396c621cbc84 100644
+--- a/clang/lib/CodeGen/CGDecl.cpp
++++ b/clang/lib/CodeGen/CGDecl.cpp
+@@ -1043,9 +1043,6 @@ static llvm::Value *shouldUseMemSetToInitialize(llvm::Constant *Init,
+   return llvm::isBytewiseValue(Init, DL);
+ }
+ 
+-/// Decide whether we want to split a constant structure or array store into a
+-/// sequence of its fields' stores. This may cost us code size and compilation
+-/// speed, but plays better with store optimizations.
+ /// True if \p C has the address of a function or of a label in it.
+ static bool holdsCodeAddress(const llvm::Constant *C) {
+   if (isa<llvm::Function, llvm::BlockAddress>(C))
+@@ -1070,6 +1067,9 @@ static bool mustSplitConstantStore(CodeGenModule &CGM,
+          holdsCodeAddress(C);
+ }
+ 
++/// Decide whether we want to split a constant structure or array store into a
++/// sequence of its fields' stores. This may cost us code size and compilation
++/// speed, but plays better with store optimizations.
+ static bool shouldSplitConstantStore(CodeGenModule &CGM,
+                                      uint64_t GlobalByteSize) {
+   // Don't break things that occupy more than one cacheline.

@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 03:03:15 -0700
+Subject: [PATCH] [RISCV][Tensix] A load of one half of a register keeps its old value
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index cf20ec77abcd..33fbddceeeb5 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -773,11 +773,12 @@ static int getOldOperand(const IntrinsicInst &II) {
+       return -1;
+     break;
+   }
+-  // Mode 10 ignores the mask.
++  // Mode 10 ignores the mask. Modes 14 and 15 load one half and keep the other
++  // one, like the two of SFPLOADI.
+   // Spec: INS-SFPLOAD
+   case Intrinsic::riscv_tt_sfpload: {
+     uint64_t Mode = getConstantArg(II, 3);
+-    if (Mode == 10 || Mode > 15)
++    if (Mode == 10 || Mode >= 14)
+       return -1;
+     break;
+   }

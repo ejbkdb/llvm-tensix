@@ -1,0 +1,104 @@
+Changes that clang needs in the headers of SFPI 7.94.0.
+Applied by checks/cc/setup with `patch -p1` in SFPI's include folder. GCC sees the same code as before, except for the order of some functions.
+
+- sfpi.h: the arithmetic of vInt with a scalar comes after all classes are complete. Clang looks for a matching `operator+` while it reads the
+  template, and that needs vUInt complete, the base of vMag.
+- sfpi_classes.h: the operators that move the Dst counter are not constexpr. Clang refuses a constexpr function that can never be constant.
+- sfpi.h: the conversion from vUInt to vInt is a template. vMag inherits it and has a constructor of vInt too. By the C++ standard
+  the two are equally good ([over.match.funcs], paragraph 4), so clang calls `vInt x = vMag` ambiguous. A constructor beats a template. Both give the
+  same bits.
+
+--- a/sfpi.h
++++ b/sfpi.h
+@@ -280,27 +280,6 @@
+ sfpi_inline vInt operator>> (vInt, unsigned);
+ #endif
+ 
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator+ (vInt a, T b) { return a + vInt (b); }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator- (vInt a, T b) { return a - vInt (b); }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator& (vInt a, T b) { return a & vInt (b); }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator| (vInt a, T b) { return a | vInt (b); }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator^ (vInt a, T b) { return a ^ vInt (b); }
+-
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator+ (T a, vInt b) { return b + a; }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator- (T a, vInt b) { return vInt (a) - b; }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator& (T a, vInt b) { return b & a; }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator| (T a, vInt b) { return b | a; }
+-template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
+-sfpi_inline vInt operator^ (T a, vInt b) { return b ^ a; }
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ class vUInt : public impl_::vVal {
+@@ -320,8 +299,15 @@
+   sfpi_inline vUInt (unsigned);
+ 
+ public:
++#ifdef __clang__
++  // As a template it gives way to the constructors of vInt. vMag inherits it, and else has two equally good ways to become a vInt.
++  template <typename T, typename = std::enable_if_t<std::is_same<T, vInt>::value>>
++  __SFPI_DEPRECATED("Implicit vUInt->vInt conversion deprecated, use an explicit cast or restructure")
++  sfpi_inline operator T () const = delete;
++#else
+   __SFPI_DEPRECATED("Implicit vUInt->vInt conversion deprecated, use an explicit cast or restructure")
+   sfpi_inline operator vInt () const = delete;
++#endif
+ 
+ public:
+   // Operations
+@@ -346,6 +332,28 @@
+ using vUInt8 = impl_::vUInt8;
+ using vMag = impl_::vMag;
+ 
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator+ (vInt a, T b) { return a + vInt (b); }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator- (vInt a, T b) { return a - vInt (b); }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator& (vInt a, T b) { return a & vInt (b); }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator| (vInt a, T b) { return a | vInt (b); }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator^ (vInt a, T b) { return a ^ vInt (b); }
++
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator+ (T a, vInt b) { return b + a; }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator- (T a, vInt b) { return vInt (a) - b; }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator& (T a, vInt b) { return b & a; }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator| (T a, vInt b) { return b | a; }
++template <typename T, typename std::enable_if_t<std::is_integral<T>::value>* = nullptr>
++sfpi_inline vInt operator^ (T a, vInt b) { return b ^ a; }
++
+ sfpi_inline vUInt operator+ (vUInt);
+ sfpi_inline vUInt operator- (vUInt);
+ sfpi_inline vUInt operator~ (vUInt);
+--- a/sfpi_classes.h
++++ b/sfpi_classes.h
+@@ -400,9 +400,16 @@
+   }
+ 
+   // Make these void - ugly as these aren't really inc/dec
++#ifdef __clang__
++  // An instruction is never a constant, and clang refuses to call it one.
++  sfpi_inline void operator++ () const { *this += 1; }
++  sfpi_inline void operator++ (int) const { *this += 1; }
++  sfpi_inline void operator+= (int ix) const {
++#else
+   sfpi_inline constexpr void operator++ () const { *this += 1; }
+   sfpi_inline constexpr void operator++ (int) const { *this += 1; }
+   sfpi_inline constexpr void operator+= (int ix) const {
++#endif
+     __builtin_rvtt_ttincrwc (0, SFP_DESTREG_STRIDE * ix, 0, 0);
+   }
+ };

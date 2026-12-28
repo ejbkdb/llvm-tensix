@@ -1,0 +1,55 @@
+--- a/./tt-metal/runtime/sfpi/include/sfpi_funcs.h
++++ b/./tt-metal/runtime/sfpi/include/sfpi_funcs.h
+@@ -626,9 +626,11 @@
+ sfpi::vUInt::vUInt (int val) : vUInt (int32_t (val)) {}
+ sfpi::vUInt::vUInt (unsigned val) : vUInt (uint32_t (val)) {}
+ 
++#ifndef __clang__
+ sfpi::vUInt::operator sfpi::vInt () const {
+   return vInt (*this);
+ }
++#endif
+ 
+ auto sfpi::vUInt::operator+= (vUInt a)-> vUInt & { return *this = *this + a; }
+ auto sfpi::vUInt::operator-= (vUInt a)-> vUInt & { return *this = *this - a; }
+--- a/./tt-metal/runtime/sfpi/include/sfpi.h
++++ b/./tt-metal/runtime/sfpi/include/sfpi.h
+@@ -241,7 +241,11 @@
+ public:
+   sfpi_inline vInt (impl_::sfpu_t);
+   sfpi_inline vInt (impl_::vMag);
++#ifdef __clang__
++  sfpi_inline vInt (vUInt);
++#else
+   sfpi_inline explicit vInt (vUInt);
++#endif
+   sfpi_inline vInt (impl_::vUInt16);
+   sfpi_inline vInt (int16_t);
+   sfpi_inline vInt (uint16_t);
+@@ -327,8 +331,10 @@
+   sfpi_inline vUInt (unsigned);
+ 
+ public:
++#ifndef __clang__
+   __SFPI_DEPRECATED("Implicit vUInt->vInt conversion deprecated, use an explicit cast or restructure")
+   sfpi_inline operator vInt () const;
++#endif
+ 
+ public:
+   // Operations
+--- a/./tt-metal/tt_metal/tt-llk/tt_llk_blackhole/common/inc/ckernel_ops.h
++++ b/./tt-metal/tt_metal/tt-llk/tt_llk_blackhole/common/inc/ckernel_ops.h
+@@ -9,7 +9,12 @@
+ #pragma once
+ 
+ #define TT_OP(opcode, params) ((opcode << 24) + params)
+-#define INSTRUCTION_WORD(x)   __asm__ __volatile__(".ttinsn %0" : : "n"((x))) // Swizzle 32 bits into the instruction stream.
++#ifdef __clang__
++#define INSTRUCTION_WORD(x)   __asm__ __volatile__(".word %0" : : "n"((int)((((unsigned)(x)) << 2) | (((unsigned)(x)) >> 30))))
++#else
++#define INSTRUCTION_WORD(x)   __asm__ __volatile__(".ttinsn %0" : : "n"((x)))
++#endif
++ // Swizzle 32 bits into the instruction stream.
+ 
+ #define TT_OP_ADDDMAREG(OpBisConst, ResultRegIndex, OpBRegIndex, OpARegIndex) \
+     TT_OP(0x58, (((OpBisConst) << 23) + ((ResultRegIndex) << 12) + ((OpBRegIndex) << 6) + ((OpARegIndex) << 0)))

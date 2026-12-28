@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 19:24:37 -0700
+Subject: [PATCH] [RISCV] Keep the comment on shouldInsertFencesForAtomic next to it
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.h b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+index 80077450d5fd..bade8530953c 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.h
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+@@ -250,11 +250,11 @@ public:
+   // Note that one specific case requires fence insertion for an
+   // AtomicCmpXchgInst but is handled via the RISCVZacasABIFix pass rather
+   // than this hook due to limitations in the interface here.
++  bool shouldInsertFencesForAtomic(const Instruction *I) const override;
++
+   unsigned
+   getMaxAtomicSizeInBitsSupportedFor(const Instruction *I) const override;
+ 
+-  bool shouldInsertFencesForAtomic(const Instruction *I) const override;
+-
+   Instruction *emitLeadingFence(IRBuilderBase &Builder, Instruction *Inst,
+                                 AtomicOrdering Ord) const override;
+   Instruction *emitTrailingFence(IRBuilderBase &Builder, Instruction *Inst,

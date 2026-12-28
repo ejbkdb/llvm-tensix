@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "check": "lasting",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name lasting --kind v3 -- checks/hw/hazards/lasting.py --card --case 065a-0 --expect-wrong",
+ "seed": null,
+ "started": "2026-12-28T00:16:14Z",
+ "seconds": 63.6,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 1
+ },
+ "failures": [
+  "stalled after \"v3 1 p\", no progress for 60 s",
+  "exit code 124"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "bada32561d31845117b43e8313cb53cb0e0470f7",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/hazards/lasting.py --card --case 065a-0 --expect-wrong\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "lasting-20261228T001614Z-card-bada325.log",
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "bytes": 0
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

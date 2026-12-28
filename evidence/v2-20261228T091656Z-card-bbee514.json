@@ -1,0 +1,99 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v2/run.py --cc work/out/HW/v2-gate-tests-3/clang++ --mode llvm --part lanes --card --seed 3 --tests sfpi/setman-bh tensix/gtle-bh tensix/synth-1-bh",
+ "seed": 3,
+ "started": "2026-12-28T09:16:56Z",
+ "seconds": 3.8,
+ "counts": {
+  "tests judged by effect": 3,
+  "accepted or rejected as they say": 3,
+  "accepted by decision": 0,
+  "functions run": 14,
+  "functions that agree": 13,
+  "programs": 27,
+  "functions not run": 2,
+  "planted differences": 3,
+  "planted differences seen": 3
+ },
+ "failures": [
+  "lanes: tensix/synth-1-bh: _Z3twov: tensix_synth_1_bh___Z3twov__1 (seed 3): 32 lanes differ, first dst_reg[34] lane 0: GCC 4015accd (2.33867), under test 3ec02c11 (0.375336) [BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_cse PAS-synth_opcode PAS-synth_renumber]"
+ ],
+ "ids": [
+  "BLT-sfpgt",
+  "BLT-sfpiadd_v",
+  "BLT-sfple",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfploadi_lv",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpsetman_i",
+  "BLT-sfpsetman_v",
+  "BLT-sfpwritelreg",
+  "BLT-synth_opcode",
+  "PAS-cc",
+  "PAS-dce",
+  "PAS-immvar_expand",
+  "PAS-synth_cse",
+  "PAS-synth_opcode",
+  "PAS-synth_renumber",
+  "PAS-synth_split",
+  "PAS-vif"
+ ],
+ "repo": {
+  "commit": "bbee51473de601a2b94e392bd0a4561055893b73",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "587a783c0d27cb2492a0c0aee5a6d71ebc7c552d",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3
+   }
+  },
+  "test": {
+   "program": "work/out/HW/v2-gate-tests-3/clang++",
+   "sha256": "989df2f320f279337299f390041640812496c8436bbf8cf129fb0e6644ace23e",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 3
+   },
+   "stands_before": "work/out/HW/clang-tensix-587a783c0/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "failed_ids": [
+  "BLT-sfpload",
+  "BLT-sfpwritelreg",
+  "BLT-synth_opcode",
+  "PAS-synth_cse",
+  "PAS-synth_opcode",
+  "PAS-synth_renumber"
+ ],
+ "notes": "mode llvm, parts lanes, tests sfpi/setman-bh tensix/gtle-bh tensix/synth-1-bh",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T091656Z-card-bbee514.log",
+  "sha256": "ca5c93e05de1578153e5630c27a0045e613701d8781fb9057bd000d3ea9a8cdb",
+  "bytes": 890
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

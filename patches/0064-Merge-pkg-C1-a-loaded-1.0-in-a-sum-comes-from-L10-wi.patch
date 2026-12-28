@@ -1,0 +1,134 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 08:10:01 -0700
+Subject: [PATCH] Merge pkg/C1: a loaded -1.0 in a sum comes from L10 with the sign bit
+
+- [C1] Take -1.0 in a sum from L10 with the sign bit, not from a load
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp b/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
+index 865ba5adf05f..6b433add44a5 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
+@@ -121,26 +121,31 @@ static bool isNegation(const IntrinsicInst &II) {
+ // Constants
+ //===----------------------------------------------------------------------===//
+ 
++/// The 32 bits that constant register \p Reg has in every lane, whatever the
++/// program does.
++static std::optional<uint32_t> getRegisterBits(uint32_t Reg) {
++  switch (Reg) {
++  case 8:
++    return 0x3f56594b; // 0.8373
++  case 9:
++    return 0;
++  case 10:
++    return 0x3f800000; // 1.0
++  // L11 to L14 are not constants. L11 holds -1.0 unless a program writes it,
++  // which can be in another function. Tenstorrent's compiler trusts it.
++  // Spec: MRG-005, FND-058
++  default:
++    return std::nullopt;
++  }
++}
++
+ /// The 32 bits that every lane has if \p V is a register with a constant or a
+ /// single load of one. The load may stand anywhere, but it must not keep old
+ /// lanes: then it is not a constant.
+ /// Spec: MRG-104, BLT-sfploadi
+ static std::optional<uint32_t> getConstantBits(Value *V) {
+-  if (IntrinsicInst *Read = getCall(V, Intrinsic::riscv_tt_sfpreadlreg)) {
+-    switch (getImm(*Read, 0).value_or(~0u)) {
+-    case 8:
+-      return 0x3f56594b; // 0.8373
+-    case 9:
+-      return 0;
+-    case 10:
+-      return 0x3f800000; // 1.0
+-    // L11 to L14 are not constants. L11 holds -1.0 unless a program writes it,
+-    // which can be in another function. Tenstorrent's compiler trusts it.
+-    // Spec: MRG-005, FND-058
+-    default:
+-      return std::nullopt;
+-    }
+-  }
++  if (IntrinsicInst *Read = getCall(V, Intrinsic::riscv_tt_sfpreadlreg))
++    return getRegisterBits(getImm(*Read, 0).value_or(~0u));
+   IntrinsicInst *Load = getCall(V, Intrinsic::riscv_tt_sfploadi);
+   if (!Load || !isa<PoisonValue>(Load->getArgOperand(1)) || !getImm(*Load, 2))
+     return std::nullopt;
+@@ -927,6 +932,65 @@ static bool useImmediate(IntrinsicInst &II) {
+   return false;
+ }
+ 
++/// The constant register whose value is that of \p V with the other sign. \p V
++/// is a loaded constant or, if it has other uses, the change of sign of one.
++static std::optional<unsigned> getRegisterOfNegative(Value *V) {
++  uint32_t Sign = 0x80000000;
++  if (auto *Neg = dyn_cast<IntrinsicInst>(strip(V));
++      Neg && isNegation(*Neg) && isa<PoisonValue>(Neg->getArgOperand(0))) {
++    V = Neg->getArgOperand(1);
++    Sign = 0;
++  }
++  std::optional<uint32_t> Bits = getConstantBits(V);
++  for (unsigned Reg : {8, 9, 10})
++    if (Bits && (*Bits ^ Sign) == *getRegisterBits(Reg))
++      return Reg;
++  return std::nullopt;
++}
++
++/// Takes a constant in a sum or a multiply-add, such as -1.0, from the register
++/// that has it with the other sign, and changes the sign in the instruction. No
++/// bit of the result changes: the sign of an operand is changed before anything
++/// is calculated, and a product knows only whether its factors' signs differ.
++/// So it needs no permission to merge. A plain product has rules of its own.
++///
++/// Tenstorrent's compiler takes -1.0 from L11, which a program can change.
++/// Spec: MRG-027, FND-058
++static bool useRegisterOfNegative(IntrinsicInst &II) {
++  bool IsAdd = II.getIntrinsicID() == Intrinsic::riscv_tt_sfpadd;
++  if (!IsAdd && II.getIntrinsicID() != Intrinsic::riscv_tt_sfpmad)
++    return false;
++  unsigned ModeArg = II.arg_size() - 1;
++  std::optional<uint32_t> Mode = getImm(II, ModeArg);
++  if (!Mode)
++    return false;
++  bool Changed = false;
++  for (unsigned Arg = 1; Arg != ModeArg; ++Arg) {
++    Value *V = II.getArgOperand(Arg);
++    std::optional<unsigned> Reg = getRegisterOfNegative(V);
++    if (!Reg)
++      continue;
++    IRBuilder<> B(&II);
++    Value *K = B.CreateIntrinsic(Intrinsic::riscv_tt_sfpreadlreg,
++                                 {B.getInt32(*Reg)});
++    II.setArgOperand(Arg, castTo(B, K, B.getFloatTy()));
++    // Bit 0 is the sign of the first summand or of the product, bit 1 that of
++    // the last summand.
++    *Mode ^= Arg == ModeArg - 1 ? 2 : 1;
++    auto *Made = cast<IntrinsicInst>(strip(V));
++    auto *Load = isNegation(*Made)
++                     ? cast<IntrinsicInst>(strip(Made->getArgOperand(1)))
++                     : nullptr;
++    eraseUnused(Made);
++    if (Load)
++      eraseUnused(Load);
++    Changed = true;
++  }
++  II.setArgOperand(
++      ModeArg, ConstantInt::get(II.getArgOperand(ModeArg)->getType(), *Mode));
++  return Changed;
++}
++
+ namespace {
+ /// Whether a vector is still needed after an instruction.
+ class Liveness {
+@@ -1128,7 +1192,8 @@ static bool runCombine(Function &F, const RISCVSubtarget &ST) {
+   // Only now: a merged product or sum keeps its constant in a register.
+   // Spec: MRG-108
+   Changed |= visitAll(getIntrinsics(depth_first(&F)), [](IntrinsicInst &II) {
+-    return useImmediate(II) || compareWithComplement(II);
++    return useImmediate(II) || useRegisterOfNegative(II) ||
++           compareWithComplement(II);
+   });
+   RISCVTensix::LaneMasks Masks(F);
+   Changed |= visitAll(getIntrinsics(depth_first(&F)), [&](IntrinsicInst &II) {

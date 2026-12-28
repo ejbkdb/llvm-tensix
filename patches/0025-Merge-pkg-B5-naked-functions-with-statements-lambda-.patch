@@ -1,0 +1,333 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 19:46:24 -0700
+Subject: [PATCH] Merge pkg/B5: naked functions with statements, lambda attributes, unknown references in constant expressions
+
+- [B5] tt-bh: accept statements in a naked function
+- [B5] clang: accept GNU attributes between a lambda's captures and parameters
+- [B5] tt-bh: unknown references in constant expressions before C++23
+---
+diff --git a/clang/include/clang/Basic/DiagnosticFrontendKinds.td b/clang/include/clang/Basic/DiagnosticFrontendKinds.td
+index a4516a655404..471276392541 100644
+--- a/clang/include/clang/Basic/DiagnosticFrontendKinds.td
++++ b/clang/include/clang/Basic/DiagnosticFrontendKinds.td
+@@ -315,6 +315,9 @@ def warn_option_invalid_ocl_version : Warning<
+   "%0 does not support the option '%1'">, InGroup<Deprecated>;
+ 
+ def err_builtin_needs_feature : Error<"%0 needs target feature %1">;
++def err_naked_reaches_end : Error<
++  "control can reach the end of naked function %0, which does not return by "
++  "itself; end it with assembly or a loop, or declare it 'noreturn'">;
+ def err_function_needs_feature : Error<
+   "always_inline function %1 requires target feature '%2', but would "
+   "be inlined into function %0 that is compiled without support for '%2'">;
+diff --git a/clang/include/clang/Basic/DiagnosticSemaKinds.td b/clang/include/clang/Basic/DiagnosticSemaKinds.td
+index cf44b03807a2..5e4f8326d6b2 100644
+--- a/clang/include/clang/Basic/DiagnosticSemaKinds.td
++++ b/clang/include/clang/Basic/DiagnosticSemaKinds.td
+@@ -11966,6 +11966,9 @@ def err_filter_expression_integral : Error<
+ 
+ def err_non_asm_stmt_in_naked_function : Error<
+   "non-ASM statement in naked function is not supported">;
++def err_naked_param_in_code : Error<
++  "naked function %0 can use %select{'this'|its parameter %2}1 in assembly only, "
++  "from the register it is passed in">;
+ def err_asm_naked_this_ref : Error<
+   "'this' pointer references not allowed in naked functions">;
+ def err_asm_naked_parm_ref : Error<
+diff --git a/clang/include/clang/Basic/TargetInfo.h b/clang/include/clang/Basic/TargetInfo.h
+index 5e8b17dd4fd2..2916e30c2736 100644
+--- a/clang/include/clang/Basic/TargetInfo.h
++++ b/clang/include/clang/Basic/TargetInfo.h
+@@ -1331,6 +1331,16 @@ public:
+     return true;
+   }
+ 
++  /// Whether a function with the attribute 'naked' can hold other statements
++  /// than assembly, as in GCC. The backend then has to reject a function that
++  /// would need a prologue.
++  virtual bool allowsStatementsInNakedFunctions() const { return false; }
++
++  /// Whether a constant expression can name a reference whose object is unknown
++  /// (P2280R4) in C++11 to C++20 too. GCC treats that paper as a defect report
++  /// against all of them, clang has it from C++23 on.
++  virtual bool allowsUnknownReferencesBeforeCXX23() const { return false; }
++
+   /// Returns the target triple of the primary target.
+   const llvm::Triple &getTriple() const {
+     return Triple;
+diff --git a/clang/include/clang/Parse/Parser.h b/clang/include/clang/Parse/Parser.h
+index a1e4e73ba1bb..c32cad953151 100644
+--- a/clang/include/clang/Parse/Parser.h
++++ b/clang/include/clang/Parse/Parser.h
+@@ -4770,6 +4770,9 @@ private:
+   /// expression.
+   ExprResult ParseLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro);
+ 
++  /// Whether GNU attributes and then a parenthesis follow. Consumes nothing.
++  bool isGNUAttributeBeforeParen();
++
+   /// Whether the current token can begin a lambda specifier sequence.
+   bool isLambdaSpecifier();
+ 
+diff --git a/clang/lib/AST/ExprConstant.cpp b/clang/lib/AST/ExprConstant.cpp
+index bb29c0b4b948..c13a68995405 100644
+--- a/clang/lib/AST/ExprConstant.cpp
++++ b/clang/lib/AST/ExprConstant.cpp
+@@ -3479,7 +3479,10 @@ static bool evaluateVarDeclInit(EvalInfo &Info, const Expr *E,
+   // C++23 [expr.const]p8 If we have a reference type allow unknown references
+   // and pointers.
+   bool AllowConstexprUnknown =
+-      Info.getLangOpts().CPlusPlus23 && VD->getType()->isReferenceType();
++      (Info.getLangOpts().CPlusPlus23 ||
++       (Info.getLangOpts().CPlusPlus11 &&
++        Info.Ctx.getTargetInfo().allowsUnknownReferencesBeforeCXX23())) &&
++      VD->getType()->isReferenceType();
+ 
+   APValue::LValueBase Base(VD, Frame ? Frame->Index : 0, Version);
+ 
+diff --git a/clang/lib/Basic/Targets/RISCV.h b/clang/lib/Basic/Targets/RISCV.h
+index 822d208f13c2..7ec3c6c9f44f 100644
+--- a/clang/lib/Basic/Targets/RISCV.h
++++ b/clang/lib/Basic/Targets/RISCV.h
+@@ -169,6 +169,16 @@ class LLVM_LIBRARY_VISIBILITY RISCV32TargetInfo : public RISCVTargetInfo {
+   }
+ 
+ public:
++  // The start-up code of their firmware is written like that.
++  bool allowsStatementsInNakedFunctions() const override {
++    return isTenstorrentBlackhole(getTargetOpts().CPU);
++  }
++
++  // Their print macros count the arguments of a generic lambda like that.
++  bool allowsUnknownReferencesBeforeCXX23() const override {
++    return isTenstorrentBlackhole(getTargetOpts().CPU);
++  }
++
+   RISCV32TargetInfo(const llvm::Triple &Triple, const TargetOptions &Opts)
+       : RISCVTargetInfo(Triple, Opts) {
+     IntPtrType = SignedInt;
+diff --git a/clang/lib/CodeGen/CGCall.cpp b/clang/lib/CodeGen/CGCall.cpp
+index 69ca7c203e78..3160f3026585 100644
+--- a/clang/lib/CodeGen/CGCall.cpp
++++ b/clang/lib/CodeGen/CGCall.cpp
+@@ -4445,6 +4445,34 @@ llvm::Value *CodeGenFunction::EmitCMSEClearRecord(llvm::Value *Src,
+   return R;
+ }
+ 
++/// Whether assembly is the last thing to run on every way through \p BB to its
++/// current end. True also if nothing ever gets there or if there is no code.
++/// \p Placeholder is an instruction that will be removed.
++static bool endsInAssembly(const llvm::BasicBlock *BB,
++                           const llvm::Instruction *Placeholder) {
++  llvm::SmallPtrSet<const llvm::BasicBlock *, 8> Seen;
++  SmallVector<const llvm::BasicBlock *, 8> Blocks = {BB};
++  while (!Blocks.empty()) {
++    BB = Blocks.pop_back_val();
++    if (!Seen.insert(BB).second)
++      continue;
++    const llvm::Instruction *Last = nullptr;
++    for (const llvm::Instruction &I : *BB)
++      if (&I != Placeholder && !I.isTerminator() &&
++          !I.isLifetimeStartOrEnd() && !isa<llvm::AllocaInst>(I))
++        Last = &I;
++    if (const auto *Call = dyn_cast_or_null<llvm::CallBase>(Last);
++        Call && Call->isInlineAsm())
++      continue;
++    // Also after a condition there is other code than assembly.
++    if (Last ||
++        (BB->hasTerminator() && BB->getTerminator()->getNumSuccessors() > 1))
++      return false;
++    append_range(Blocks, predecessors(BB));
++  }
++  return true;
++}
++
+ void CodeGenFunction::EmitFunctionEpilog(
+     const CGFunctionInfo &FI, bool EmitRetDbgLoc, SourceLocation EndLoc,
+     uint64_t RetKeyInstructionsSourceAtom) {
+@@ -4455,7 +4483,12 @@ void CodeGenFunction::EmitFunctionEpilog(
+   }
+ 
+   if (CurCodeDecl && CurCodeDecl->hasAttr<NakedAttr>()) {
+-    // Naked functions don't have epilogues.
++    // Naked functions don't have epilogues. Only assembly can return from one.
++    if (getTarget().allowsStatementsInNakedFunctions() &&
++        !endsInAssembly(Builder.GetInsertBlock(), AllocaInsertPt))
++      CGM.getDiags().Report(CurCodeDecl->getLocation(),
++                            diag::err_naked_reaches_end)
++          << cast<NamedDecl>(CurCodeDecl);
+     Builder.CreateUnreachable();
+     return;
+   }
+diff --git a/clang/lib/Parse/ParseExprCXX.cpp b/clang/lib/Parse/ParseExprCXX.cpp
+index e91ec45de40f..a513fdb887b8 100644
+--- a/clang/lib/Parse/ParseExprCXX.cpp
++++ b/clang/lib/Parse/ParseExprCXX.cpp
+@@ -1231,6 +1231,18 @@ bool Parser::isLambdaSpecifier() {
+          (Tok.is(tok::l_square) && NextToken().is(tok::l_square));
+ }
+ 
++bool Parser::isGNUAttributeBeforeParen() {
++  RevertingTentativeParsingAction PA(*this);
++  while (TryConsumeToken(tok::kw___attribute)) {
++    if (Tok.isNot(tok::l_paren))
++      return false;
++    ConsumeParen();
++    if (!SkipUntil(tok::r_paren, StopAtSemi))
++      return false;
++  }
++  return Tok.is(tok::l_paren);
++}
++
+ ExprResult Parser::ParseLambdaExpressionAfterIntroducer(
+                      LambdaIntroducer &Intro) {
+   SourceLocation LambdaBeginLoc = Intro.Range.getBegin();
+@@ -1337,6 +1349,14 @@ ExprResult Parser::ParseLambdaExpressionAfterIntroducer(
+     MaybeParseCXX11Attributes(D);
+   }
+ 
++  // GCC accepts its own attributes in this place too, with the same meaning.
++  // Without a parameter list they are parsed below.
++  if (Tok.is(tok::kw___attribute) && isGNUAttributeBeforeParen()) {
++    ParsedAttributes GNUAttributes(AttrFactory);
++    ParseGNUAttributes(GNUAttributes, /*LateParsedAttrList=*/nullptr, &D);
++    D.takeAttributesAppending(GNUAttributes);
++  }
++
+   TypeResult TrailingReturnType;
+   SourceLocation TrailingReturnTypeLoc;
+   SourceLocation LParenLoc, RParenLoc;
+diff --git a/clang/lib/Sema/SemaDecl.cpp b/clang/lib/Sema/SemaDecl.cpp
+index b48cca1e7a4d..fba30fa16310 100644
+--- a/clang/lib/Sema/SemaDecl.cpp
++++ b/clang/lib/Sema/SemaDecl.cpp
+@@ -20,6 +20,7 @@
+ #include "clang/AST/DeclCXX.h"
+ #include "clang/AST/DeclObjC.h"
+ #include "clang/AST/DeclTemplate.h"
++#include "clang/AST/DynamicRecursiveASTVisitor.h"
+ #include "clang/AST/EvaluatedExprVisitor.h"
+ #include "clang/AST/Expr.h"
+ #include "clang/AST/ExprCXX.h"
+@@ -16962,6 +16963,38 @@ void Sema::CheckCoroutineWrapper(FunctionDecl *FD) {
+     Diag(FD->getLocation(), diag::err_coroutine_return_type) << RD;
+ }
+ 
++namespace {
++/// Reports where a naked function uses its parameters or `this`. There is no
++/// prologue that would keep them: assembly can change the registers they came in
++/// before the compiler reads them. References in assembly are found elsewhere.
++class NakedParamFinder : public DynamicRecursiveASTVisitor {
++  Sema &S;
++  const FunctionDecl *FD;
++
++public:
++  NakedParamFinder(Sema &S, const FunctionDecl *FD) : S(S), FD(FD) {}
++
++  // Nothing here is evaluated, or belongs to another function.
++  bool TraverseUnaryExprOrTypeTraitExpr(UnaryExprOrTypeTraitExpr *) override {
++    return true;
++  }
++  bool TraverseCXXRecordDecl(CXXRecordDecl *) override { return true; }
++  bool TraverseGCCAsmStmt(GCCAsmStmt *) override { return true; }
++
++  bool VisitDeclRefExpr(DeclRefExpr *E) override {
++    if (const auto *Param = dyn_cast<ParmVarDecl>(E->getDecl());
++        Param && Param->getDeclContext() == FD)
++      S.Diag(E->getBeginLoc(), diag::err_naked_param_in_code)
++          << FD << 1 << Param << E->getSourceRange();
++    return true;
++  }
++  bool VisitCXXThisExpr(CXXThisExpr *E) override {
++    S.Diag(E->getBeginLoc(), diag::err_naked_param_in_code) << FD << 0;
++    return true;
++  }
++};
++} // namespace
++
+ Decl *Sema::ActOnFinishFunctionBody(Decl *dcl, Stmt *Body, bool IsInstantiation,
+                                     bool RetainFunctionScopeInfo) {
+   FunctionScopeInfo *FSI = getCurFunction();
+@@ -17409,7 +17442,10 @@ Decl *Sema::ActOnFinishFunctionBody(Decl *dcl, Stmt *Body, bool IsInstantiation,
+           !CheckConstexprFunctionDefinition(FD, CheckConstexprKind::Diagnose))
+         FD->setInvalidDecl();
+ 
+-      if (FD && FD->hasAttr<NakedAttr>()) {
++      if (FD && FD->hasAttr<NakedAttr>() &&
++          Context.getTargetInfo().allowsStatementsInNakedFunctions()) {
++        NakedParamFinder(*this, FD).TraverseStmt(Body);
++      } else if (FD && FD->hasAttr<NakedAttr>()) {
+         for (const Stmt *S : Body->children()) {
+           // Allow local register variables without initializer as they don't
+           // require prologue.
+diff --git a/llvm/lib/Target/RISCV/RISCVFrameLowering.cpp b/llvm/lib/Target/RISCV/RISCVFrameLowering.cpp
+index 518789fdd938..f348ec43243a 100644
+--- a/llvm/lib/Target/RISCV/RISCVFrameLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVFrameLowering.cpp
+@@ -2621,8 +2621,44 @@ static unsigned estimateFunctionSizeInBytes(const MachineFunction &MF,
+   return FnSize;
+ }
+ 
++/// Clang lets the naked functions of Tenstorrent's cores hold ordinary code, as
++/// GCC does. Nobody sets the stack pointer up for them, so a use of the stack
++/// would overwrite memory of others. GCC compiles that without a message.
++static void rejectStackInNakedFunction(const MachineFunction &MF) {
++  const MachineFrameInfo &MFI = MF.getFrameInfo();
++  const char *Why = nullptr;
++  DebugLoc DL;
++  // A call with arguments on the stack.
++  if (MFI.isMaxCallFrameSizeComputed() && MFI.getMaxCallFrameSize() > 0)
++    Why = "calls a function with arguments on the stack";
++  if (MFI.hasVarSizedObjects() || MFI.isFrameAddressTaken())
++    Why = "uses the stack";
++  for (const MachineBasicBlock &MBB : MF)
++    for (const MachineInstr &MI : MBB) {
++      if (Why || MI.isDebugInstr())
++        continue;
++      for (const MachineOperand &MO : MI.operands())
++        if (MO.isFI()) {
++          Why = MFI.isSpillSlotObjectIndex(MO.getIndex())
++                    ? "has more values than registers"
++                    : "has a variable on the stack";
++          DL = MI.getDebugLoc();
++        }
++    }
++  if (Why)
++    MF.getFunction().getContext().diagnose(DiagnosticInfoUnsupported(
++        MF.getFunction(),
++        Twine("a naked function has no stack frame, but '") + MF.getName() +
++            "' " + Why,
++        DL));
++}
++
+ void RISCVFrameLowering::processFunctionBeforeFrameFinalized(
+     MachineFunction &MF, RegScavenger *RS) const {
++  if (STI.hasVendorXTTZbkb() &&
++      MF.getFunction().hasFnAttribute(Attribute::Naked))
++    rejectStackInNakedFunction(MF);
++
+   const RISCVRegisterInfo *RegInfo =
+       MF.getSubtarget<RISCVSubtarget>().getRegisterInfo();
+   const RISCVInstrInfo *TII = MF.getSubtarget<RISCVSubtarget>().getInstrInfo();
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+index dfac592281a7..5fd6d50618b8 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+@@ -91,6 +91,16 @@ public:
+       : BaseT(TM, F.getDataLayout()), ST(TM->getSubtargetImpl(F)),
+         TLI(ST->getTargetLowering()) {}
+ 
++  /// A naked function of Tenstorrent's cores can hold ordinary code, but has no
++  /// stack frame. Code from other functions would only add a need for one.
++  bool areInlineCompatible(const Function *Caller,
++                           const Function *Callee) const override {
++    if (ST->hasVendorXTTZbkb() && Caller->hasFnAttribute(Attribute::Naked) &&
++        !Callee->hasFnAttribute(Attribute::AlwaysInline))
++      return false;
++    return BaseT::areInlineCompatible(Caller, Callee);
++  }
++
+   /// Return the cost of materializing an immediate for a value operand of
+   /// a store instruction.
+   InstructionCost getStoreImmCost(Type *VecTy, TTI::OperandValueInfo OpInfo,

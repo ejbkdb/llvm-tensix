@@ -1,0 +1,49 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/v5/run.py --cc work/out/HW/ink-gcc/clang++ --exact --sets inkling --full",
+ "seed": null,
+ "started": "2026-12-28T12:32:32Z",
+ "seconds": 3228.1,
+ "counts": {
+  "inkling": 4158
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "942be789d824e67998cb470ba7545ce8adb613d5",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "81d19e4bbc13c118e6e6e79c9996a6cfd3511a22",
+  "branch": "trial/HW-l1-latency",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/ink-gcc/clang++",
+   "sha256": "f13c2418084b18b5a7cac7bc1d0bab3c1b43db2163f2a803b2f5487f55e28e7f",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.67.0[761]) 15.1.0": 4158
+   },
+   "stands_before": "/ref/models/inkling/runtime/sfpi/compiler/bin/riscv-tt-elf-g++"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; size: 16435740 bytes, GCC 16435740 (1.000); compilers: 4158 by GCC: (tenstorrent/sfpi:7.67.0[761]) 15.1.0",
+ "log": {
+  "name": "v5-20261228T123232Z-none-942be78.log",
+  "sha256": "84bf927271eb47005e2d2cf1c0eeab2ff5e9be10f956a04b9e9052e7d8c4021d",
+  "bytes": 194
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

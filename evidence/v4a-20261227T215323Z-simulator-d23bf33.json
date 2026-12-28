@@ -1,0 +1,61 @@
+{
+ "format": 1,
+ "check": "v4a",
+ "result": "pass",
+ "target": "simulator",
+ "package": "H0",
+ "command": "python3 checks/v4/llk.py --full",
+ "seed": null,
+ "started": "2026-12-27T21:53:23Z",
+ "seconds": 863.7,
+ "counts": {
+  "tests": 144965,
+  "passed": 125454,
+  "skipped": 4250,
+  "failed": 15261
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "d23bf33f153932aca65219542aa80d731fa7542e",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {}
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 21170
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "the reference results are those recorded in checks/v4/expected",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v4a-20261227T215323Z-simulator-d23bf33.log",
+  "sha256": "f333f7722c4458f704fc790dcbea61e7b42825b2600d62f4d18409133c8549fe",
+  "bytes": 10076
+ },
+ "missing": {
+  "compilers.reference.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

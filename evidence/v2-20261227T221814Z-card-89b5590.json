@@ -1,0 +1,126 @@
+{
+ "format": 1,
+ "check": "v2",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v2/run.py --mode llvm --part lanes --not-run only --card --seed 5",
+ "seed": 5,
+ "started": "2026-12-27T22:18:14Z",
+ "seconds": 5.1,
+ "counts": {
+  "tests judged by effect": 116,
+  "accepted or rejected as they say": 116,
+  "functions run": 37,
+  "functions that agree": 37,
+  "programs": 74,
+  "functions not run": 16,
+  "planted differences": 18,
+  "planted differences seen": 18
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfparecip",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcast",
+  "BLT-sfpcompc",
+  "BLT-sfpconcat2",
+  "BLT-sfpiadd_v",
+  "BLT-sfple",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfploadi_lv",
+  "BLT-sfplut",
+  "BLT-sfplutfp32_3r",
+  "BLT-sfplutfp32_6r",
+  "BLT-sfpmad",
+  "BLT-sfpnovalue",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpselect2",
+  "BLT-sfpselect4",
+  "BLT-sfpsetman_i",
+  "BLT-sfpsetman_v",
+  "BLT-sfpsetsgn_i",
+  "BLT-sfpshft2_copy4",
+  "BLT-sfpshft2_subvec_copy4",
+  "BLT-sfpshft2_subvec_shfl1_copy4",
+  "BLT-sfpstochrnd",
+  "BLT-sfpstochrnd_descale_i",
+  "BLT-sfpstochrnd_descale_v",
+  "BLT-sfpstore",
+  "BLT-sfpswap",
+  "BLT-sfpwriteconfig_v",
+  "BLT-sfpwritelreg",
+  "BLT-sfpxcmp",
+  "BLT-sfpxcond",
+  "BLT-sfpxloadi",
+  "BLT-sfpxpred",
+  "BLT-synth_opcode",
+  "BLT-ttinsn",
+  "MRG-024",
+  "MSK-010",
+  "MSK-012",
+  "MSK-020",
+  "MSK-022",
+  "MSK-042",
+  "MSK-060",
+  "PAS-cc",
+  "PAS-check_early",
+  "PAS-check_late",
+  "PAS-combine",
+  "PAS-dce",
+  "PAS-immload_combine",
+  "PAS-immload_shorten",
+  "PAS-immvar_expand",
+  "PAS-live",
+  "PAS-noval_elide",
+  "PAS-replay",
+  "PAS-rtl_schedule",
+  "PAS-rtl_unspec_prop",
+  "PAS-synth_cse",
+  "PAS-synth_opcode",
+  "PAS-synth_renumber",
+  "PAS-synth_split",
+  "PAS-vif"
+ ],
+ "repo": {
+  "commit": "89b559034bdb778da09acafae2cc365c905ddebb",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 106
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 106
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "mode llvm, parts lanes, tests *",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261227T221814Z-card-89b5590.log",
+  "sha256": "b252a1682ba051e513bacfe9b907df3b8c6dfb3c5789e68e8ed272dd1ac57962",
+  "bytes": 584
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

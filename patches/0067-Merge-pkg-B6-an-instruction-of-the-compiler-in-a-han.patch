@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 12:15:41 -0700
+Subject: [PATCH] Merge pkg/B6: an instruction of the compiler in a hand-written recording is an error
+
+- [B6] An instruction of the compiler in a recording by a REPLAY word is an error
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index abf15c2eecc2..16ee4aca0814 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -855,6 +855,9 @@ struct Flow {
+     // Replay: the smallest length that the word can have. Least is 0 instead
+     // if that is not the only one.
+     unsigned Smallest = 0;
++    // Replay: written as a word, in assembly or as a store, and not with the
++    // builtin. Then its author writes what it records as words too.
++    bool Raw = false;
+     // Wait: the instruction that needs it, and on which side of it it stands.
+     std::string Name;
+     bool Behind = false;
+@@ -2580,6 +2583,7 @@ Flow::Item Hazards::getItem(ArrayRef<unsigned> Alternatives) const {
+       I.Most = X.MaybeOne ? 1 : ReplayBuffer::Size;
+     }
+     if (X.Op == OpREPLAY) {
++      I.Raw |= X.MI->getOpcode() != RISCV::REPLAY;
+       std::optional<unsigned> Load = X.field(0, 1), Count = X.field(4, 6);
+       Any = true;
+       if (!Load || *Load)
+@@ -2836,7 +2840,9 @@ class Recordings {
+   Span measure(const Flow &F) const;
+   void measureAll();
+   void follow(const Point &Start);
+-  void explain(const Point &Start, const std::map<Point, Rest> &Inside);
++  std::set<Point> getOver(const Point &Start, SmallVector<Point, 8> Work) const;
++  void explain(const Point &Start, const std::map<Point, Rest> &Inside,
++               const std::set<Point> &Over);
+   void say(const Point &P, bool Error, const Twine &Text);
+   static std::string getPlace(DebugLoc DL);
+ 
+@@ -2917,11 +2923,38 @@ void Recordings::measureAll() {
+     }
+ }
+ 
++// Where the function of the REPLAY at Start can be when the recording is over.
++// Work: the points where it ends.
++std::set<Recordings::Point>
++Recordings::getOver(const Point &Start, SmallVector<Point, 8> Work) const {
++  std::set<Point> Over;
++  while (!Work.empty()) {
++    Point P = Work.pop_back_val();
++    if (!P.Outside || P.Function != Start.Function)
++      continue;
++    const Flow::Block &B = Flows[P.Function].Blocks[P.Block];
++    // Behind the last instruction as well, so that an empty block is visited
++    // once.
++    for (; Over.insert(P).second; ++P.Item) {
++      if (P.Item == B.Items.size()) {
++        for (unsigned Succ : B.Successors)
++          Work.push_back({P.Function, Succ, 0, true});
++        break;
++      }
++      Flow::Item::KindTy Kind = B.Items[P.Item].Kind;
++      if (Kind == Flow::Item::Replay || Kind == Flow::Item::Leave)
++        break;
++    }
++  }
++  return Over;
++}
++
+ // Start is the REPLAY that records.
+ void Recordings::follow(const Point &Start) {
+   // What is left at the points where control arrives, and at each instruction.
+   std::map<Point, Rest> At, Inside;
+   SetVector<Point, std::vector<Point>, std::set<Point>> Work;
++  SmallVector<Point, 8> Ends;
+   auto Reach = [&](const Point &P, const Rest &R) {
+     if (!R.Most)
+       return;
+@@ -2964,8 +2997,10 @@ void Recordings::follow(const Point &Start) {
+     if (R.Most && P.Item == B.Items.size())
+       for (unsigned Succ : B.Successors)
+         Reach({P.Function, Succ, 0, P.Outside}, R);
++    if (!R.Most)
++      Ends.push_back(P);
+   }
+-  explain(Start, Inside);
++  explain(Start, Inside, getOver(Start, std::move(Ends)));
+ }
+ 
+ // Of an inlined REPLAY the line itself says little: it is in a header that all
+@@ -2992,7 +3027,8 @@ void Recordings::say(const Point &P, bool Error, const Twine &Text) {
+ }
+ 
+ void Recordings::explain(const Point &Start,
+-                         const std::map<Point, Rest> &Inside) {
++                         const std::map<Point, Rest> &Inside,
++                         const std::set<Point> &Over) {
+   using Item = Flow::Item;
+   const Item &Record = getItem(Start);
+   std::string Replay = "'ttreplay'" + getPlace(Record.DL);
+@@ -3005,6 +3041,25 @@ void Recordings::explain(const Point &Start,
+   bool Constant = Record.Least == Record.Most;
+   auto IsRecorded = [&](const Rest &R) { return Constant || R.Sure; };
+ 
++  // In a recording that is written in words an instruction of the compiler is
++  // not one of them: a copy for sfpwritelreg, say, that landed behind the
++  // REPLAY. It is recorded, the last word of the program is not, and every play
++  // of it is wrong. If the recording can be over by then, this is a warning
++  // like the others: the program may record with a loop, and a way that leaves
++  // the loop early may be none that it takes.
++  // Spec: PAS-replay_8
++  if (Record.Raw)
++    for (const auto &[P, R] : Inside)
++      if (const Item &I = getItem(P);
++          I.Kind == Item::Chosen && R.Least && !Over.count(P))
++        return say(Start, true,
++                   "the recording made by the REPLAY word" +
++                       getPlace(Record.DL) + " takes '" + I.Name + "'" +
++                       getPlace(I.DL) +
++                       ", an instruction of the compiler, in place of one of "
++                       "the program's; " +
++                       Advice + ", or begin it with 'ttreplay'");
++
+   // A recording gets one message. One about a wait says what to do, and that is
+   // the same as here, so also one that only may be recorded is enough.
+   bool Quiet = Flows[Start.Function].Failed;

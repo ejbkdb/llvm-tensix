@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "check": "hw_gate",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/again-gcc --gate work/out/HW/gate-v4b-seven --target card --notes 'the seven programs of 02:05Z again, behind B6'\"'\"'s newer checker' -- checks/v4/metal.py --card --only add,mul_f32,add_int,add_bcast,exp,relu,sigmoid_f32",
+ "seed": null,
+ "started": "2026-12-28T02:33:53Z",
+ "seconds": 15.1,
+ "counts": {
+  "programs": 5,
+  "certain_findings": 0,
+  "possible_findings": 15,
+  "programs_of_gcc": 95,
+  "certain_findings_in_gccs": 73,
+  "possible_findings_in_gccs": 749
+ },
+ "failures": [
+  "the check ended with 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "86b368c32023263de282d0b454dbd8df013cbb5a",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "85e6ca596",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-85e6ca596/bin/clang++",
+   "sha256": "291d5081582c8dc8785727d4e5ea26e700cdd9f9bb7b882b959d0c9746dccc1a",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The check: checks/v4/metal.py --card --only add,mul_f32,add_int,add_bcast,exp,relu,sigmoid_f32. the seven programs of 02:05Z again, behind B6's newer checker",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hw_gate-20261228T023353Z-card-86b368c.log",
+  "sha256": "a80e4e6a3ee7ae4a3e82d07ccb976928ea66b18cdcc806f008977091da45bcee",
+  "bytes": 1804
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

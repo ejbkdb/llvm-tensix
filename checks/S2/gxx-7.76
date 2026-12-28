@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SFPI 7.76.0's compiler with its own headers, as a compiler for check V3 (--cc). V3 points every compiler at the 7.94.0 headers.
+# The kernel library V3 includes is newer and uses __builtin_rvtt_ttinsn, which 7.76.0 lacks. A store to the instruction buffer does the same.
+# TTI_ words come with a null pointer, which means that buffer.
+S=/ref/models/ttlab/sfpi
+a=(); for x in "$@"; do case $x in -I*/sfpi/include) a+=("-I$S/include");; *) a+=("$x");; esac; done
+exec "$S/compiler/bin/riscv-tt-elf-g++" '-D__builtin_rvtt_ttinsn(P,W,A,B,C)=((void)(*((P)?(volatile unsigned *)(P):(volatile unsigned *)0xFFE40000)=(W)))' "${a[@]}"

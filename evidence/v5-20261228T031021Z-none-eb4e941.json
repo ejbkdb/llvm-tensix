@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "check": "v5",
+ "result": "fail",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --full --keep work/out/MAIN/b34/elf",
+ "seed": null,
+ "started": "2026-12-28T03:10:21Z",
+ "seconds": 152.8,
+ "counts": {
+  "inkling": 4158,
+  "qwen": 6808,
+  "recursive_tbd": 5,
+  "ttlab": 17
+ },
+ "failures": [
+  "inkling/cq_dispatch/17633793045763835194/brisc: loader: TT_THROW @ /project/tt_metal/llrt/tt_memory.cpp:88: tt::exception info: <segments>: unexpected dynamic relocations backtrace:  --- void tt::assert::detail::tt_throw_impl<fmt::v11::fstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(char const*, int, char const*, char const",
+  "inkling/cq_dispatch_subordinate/11546007380879086712/ncrisc: loader: TT_THROW @ /project/tt_metal/llrt/tt_memory.cpp:88: tt::exception info: <segments>: unexpected dynamic relocations backtrace:  --- void tt::assert::detail::tt_throw_impl<fmt::v11::fstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(char const*, int, char const*, char const",
+  "inkling/cq_prefetch/17240560566206043812/brisc: loader: TT_THROW @ /project/tt_metal/llrt/tt_memory.cpp:88: tt::exception info: <segments>: unexpected dynamic relocations backtrace:  --- void tt::assert::detail::tt_throw_impl<fmt::v11::fstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(char const*, int, char const*, char const",
+  "qwen/cq_dispatch/17633793045763835194/brisc: loader: TT_THROW @ /project/tt_metal/llrt/tt_memory.cpp:88: tt::exception info: <segments>: unexpected dynamic relocations backtrace:  --- void tt::assert::detail::tt_throw_impl<fmt::v11::fstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(char const*, int, char const*, char const",
+  "qwen/cq_dispatch_subordinate/11546007380879086712/ncrisc: loader: TT_THROW @ /project/tt_metal/llrt/tt_memory.cpp:88: tt::exception info: <segments>: unexpected dynamic relocations backtrace:  --- void tt::assert::detail::tt_throw_impl<fmt::v11::fstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(char const*, int, char const*, char const",
+  "qwen/cq_prefetch/17240560566206043812/brisc: loader: TT_THROW @ /project/tt_metal/llrt/tt_memory.cpp:88: tt::exception info: <segments>: unexpected dynamic relocations backtrace:  --- void tt::assert::detail::tt_throw_impl<fmt::v11::fstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&>, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(char const*, int, char const*, char const"
+ ],
+ "ids": [
+  "REQ-008",
+  "REQ-014"
+ ],
+ "repo": {
+  "commit": "eb4e941548851ee841606af96b2ea3a29a7801c6",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "bb30de700b85a3e2a455348ea26b1ab9c7628058",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "a641a46d0f39af84ea8237148a364b13aad0214682a55200ac312e388c7ba468",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 10988
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; qwen: 6809 programs, 6809 selected, 6808 built, 1 exact duplicates; recursive_tbd: 5 programs built; size: 31244920 bytes, GCC 29195512 (1.070); compilers: 10971 by clang version 24.0.0git; ttlab: 17 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T031021Z-none-eb4e941.log",
+  "sha256": "4a31de788bc708b47bbbf7522024daea9b0dadc9c42d5ae4ffc0466f19e55078",
+  "bytes": 3245
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

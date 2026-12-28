@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name increment-repro --kind v3 --check v3 --first 300 -- checks/v3/run.py docs/repro/gcc-faults/increment-no-wait --card --expect docs/repro/gcc-faults/increment-no-wait/expect.py",
+ "seed": null,
+ "started": "2026-12-28T05:19:08Z",
+ "seconds": 4.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL increment: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 42a00000 (80), want 444a0000 (808)",
+  "FAIL increment: under test: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 42a00000 (80), want 444a0000 (808)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "aedbf8471c1bb0c4a0763796f09cce61bfeaf73e",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py docs/repro/gcc-faults/increment-no-wait --card --expect docs/repro/gcc-faults/increment-no-wait/expect.py\nIts summary: V3: 0 of 1 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0 | V3 FAIL in 2 s (1 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T051908Z-card-aedbf84.log",
+  "sha256": "88a434bd4877582b6eb1496b93372bc49a0fcb4d192d4dbe6e633f9921cf1829",
+  "bytes": 694
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

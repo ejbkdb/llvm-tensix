@@ -1,0 +1,56 @@
+{
+ "format": 2,
+ "check": "v3.repeat",
+ "result": "pass",
+ "target": "none",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/test_repeat.py --cc work/llvm/T1/build/bin/clang++",
+ "seed": 1,
+ "started": "2026-12-28T07:37:41Z",
+ "seconds": 44.6,
+ "counts": {
+  "builds of each": 5,
+  "cond, GCC: programs": 100,
+  "cond, GCC: always refused": 25,
+  "cond, GCC: an object or an error": 0,
+  "cond, GCC: two objects": 0,
+  "cond, under test: programs": 100,
+  "cond, under test: always refused": 10,
+  "cond, under test: an object or an error": 0,
+  "cond, under test: two objects": 0,
+  "ircond, GCC: programs": 100,
+  "ircond, GCC: always refused": 23,
+  "ircond, GCC: an object or an error": 0,
+  "ircond, GCC: two objects": 0,
+  "ircond, under test: programs": 100,
+  "ircond, under test: always refused": 22,
+  "ircond, under test: an object or an error": 0,
+  "ircond, under test: two objects": 0
+ },
+ "failures": [],
+ "ids": [
+  "FND-048"
+ ],
+ "repo": {
+  "commit": "fa33da6c8a9db8cc62a533c566fdbcaf34daeb15",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "26334d34871f632dbdee120201d5b1202b908ed8",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v3.repeat-20261228T073741Z-none-fa33da6.log",
+  "sha256": "493246d3256148ae46c2188b0808125992e63cbbdeda1ae58c526aec66c8541c",
+  "bytes": 610
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

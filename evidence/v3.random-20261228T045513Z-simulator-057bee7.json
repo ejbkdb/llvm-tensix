@@ -1,0 +1,105 @@
+{
+ "format": 2,
+ "check": "v3.random",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/run.py --name arith_l1_d0_000000000001",
+ "seed": 1,
+ "started": "2026-12-28T04:55:13Z",
+ "seconds": 2.9,
+ "counts": {
+  "programs": 1,
+  "passed": 1,
+  "inputs per program": 4,
+  "explained by merging": 0,
+  "GCC wrong by a listed fault": 0,
+  "reference not repeatable": 0,
+  "refused by GCC or not in the simulator": 0,
+  "mask model agrees": 1,
+  "with a condition": 0,
+  "greatest depth of conditions": 0,
+  "with an operation under a condition": 0,
+  "with a float multiply or add under a condition": 0,
+  "with a product of two constants in a sum": 0,
+  "with vFloat x = a * b; x = x + c": 0
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfpadd",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcast",
+  "BLT-sfpdivp2",
+  "BLT-sfpiadd_v",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfpmov",
+  "BLT-sfpmul",
+  "BLT-sfpnot",
+  "BLT-sfpor",
+  "BLT-sfpselect2",
+  "BLT-sfpsetsgn_i",
+  "BLT-sfpshft_i",
+  "BLT-sfpstochrnd",
+  "BLT-sfpstore",
+  "BLT-sfpswap",
+  "BLT-sfpxor",
+  "INS-SFPCAST",
+  "INS-SFPDIVP2",
+  "INS-SFPENCC",
+  "INS-SFPIADD",
+  "INS-SFPLOAD",
+  "INS-SFPLOADI",
+  "INS-SFPMAD",
+  "INS-SFPMUL",
+  "INS-SFPOR",
+  "INS-SFPSETCC",
+  "INS-SFPSETSGN",
+  "INS-SFPSHFT",
+  "INS-SFPSTOCHRND",
+  "INS-SFPSTORE",
+  "INS-SFPSWAP",
+  "MRG-016",
+  "MRG-017",
+  "MSK-040"
+ ],
+ "repo": {
+  "commit": "057bee7cd9e38e8873f7a48bf5ddbd35b47b2aee",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d2b923d7cb05d4e2bef766e45e5b4a0597cc5d0f",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.random-20261228T045513Z-simulator-057bee7.log",
+  "sha256": "6c992c0c15e6842196637c47f5bb5811abbee293ca61dfeb33203ffdf0775428",
+  "bytes": 3781
+ },
+ "missing": {}
+}

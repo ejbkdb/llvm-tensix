@@ -1,0 +1,2727 @@
+
+./work/out/HW/v6-gcc/found/dcaa4cacf3346e38d3894f255ccc53b447b53364fa87c2586ab5fcb1291f0001.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00007650 <_start>:
+    7650:	f1010113          	addi	sp,sp,-240
+    7654:	0e112623          	sw	ra,236(sp)
+    7658:	0e812423          	sw	s0,232(sp)
+    765c:	0d312e23          	sw	s3,220(sp)
+
+00007660 <.LBB3368>:
+    7660:	ffb007b7          	lui	a5,0xffb00
+
+00007664 <.LM27>:
+    7664:	03c78793          	addi	a5,a5,60 # ffb0003c <__stack_base+0xc>
+
+00007668 <.LM28>:
+    7668:	83c18713          	addi	a4,gp,-1988 # ffb0002c <__ldm_bss_end>
+    766c:	00f76e63          	bltu	a4,a5,7688 <.L5>
+
+00007670 <.L6>:
+    7670:	fe07ae23          	sw	zero,-4(a5)
+
+00007674 <.LM30>:
+    7674:	fe07ac23          	sw	zero,-8(a5)
+
+00007678 <.LM31>:
+    7678:	fe07aa23          	sw	zero,-12(a5)
+
+0000767c <.LM32>:
+    767c:	fe07a823          	sw	zero,-16(a5)
+
+00007680 <.LM33>:
+    7680:	01078793          	addi	a5,a5,16
+
+00007684 <.LM34>:
+    7684:	fef776e3          	bgeu	a4,a5,7670 <.L6>
+
+00007688 <.L5>:
+    7688:	ff878693          	addi	a3,a5,-8
+
+0000768c <.LM36>:
+    768c:	00d77463          	bgeu	a4,a3,7694 <.LM37>
+    7690:	0d00106f          	j	8760 <.L28>
+
+00007694 <.LM37>:
+    7694:	fe07aa23          	sw	zero,-12(a5)
+
+00007698 <.LM38>:
+    7698:	fe07a823          	sw	zero,-16(a5)
+
+0000769c <.L7>:
+    769c:	ffc78693          	addi	a3,a5,-4
+
+000076a0 <.LM40>:
+    76a0:	00d76463          	bltu	a4,a3,76a8 <.L8>
+
+000076a4 <.LM41>:
+    76a4:	fe07ac23          	sw	zero,-8(a5)
+
+000076a8 <.L8>:
+    76a8:	00008737          	lui	a4,0x8
+    76ac:	79870713          	addi	a4,a4,1944 # 8798 <__kernel_data_lma>
+    76b0:	83018793          	addi	a5,gp,-2000 # ffb00020 <_ZN7ckernel4mathL22src_zero_flag_srcb_fmtE>
+    76b4:	06f70e63          	beq	a4,a5,7730 <.L12>
+
+000076b8 <.LBB3373>:
+    76b8:	ffb00637          	lui	a2,0xffb00
+    76bc:	02c60613          	addi	a2,a2,44 # ffb0002c <__ldm_bss_end>
+    76c0:	40f60633          	sub	a2,a2,a5
+
+000076c4 <.LBB3376>:
+    76c4:	00800593          	li	a1,8
+
+000076c8 <.LBB3380>:
+    76c8:	40265693          	srai	a3,a2,0x2
+
+000076cc <.LBB3381>:
+    76cc:	04c5d463          	bge	a1,a2,7714 <.L10>
+    76d0:	00078613          	mv	a2,a5
+    76d4:	00200813          	li	a6,2
+    76d8:	00070793          	mv	a5,a4
+    76dc:	00060713          	mv	a4,a2
+
+000076e0 <.L11>:
+    76e0:	0007a503          	lw	a0,0(a5)
+    76e4:	0047a583          	lw	a1,4(a5)
+    76e8:	0087a603          	lw	a2,8(a5)
+
+000076ec <.LM50>:
+    76ec:	00c78793          	addi	a5,a5,12
+    76f0:	00c70713          	addi	a4,a4,12
+    76f4:	ffd68693          	addi	a3,a3,-3
+
+000076f8 <.LM51>:
+    76f8:	fea72a23          	sw	a0,-12(a4)
+    76fc:	feb72c23          	sw	a1,-8(a4)
+    7700:	fec72e23          	sw	a2,-4(a4)
+
+00007704 <.LBE3378>:
+    7704:	fcd84ee3          	blt	a6,a3,76e0 <.L11>
+    7708:	00070613          	mv	a2,a4
+    770c:	00078713          	mv	a4,a5
+    7710:	00060793          	mv	a5,a2
+
+00007714 <.L10>:
+    7714:	00d05e63          	blez	a3,7730 <.L12>
+
+00007718 <.LM54>:
+    7718:	00072583          	lw	a1,0(a4)
+
+0000771c <.LM55>:
+    771c:	00200613          	li	a2,2
+
+00007720 <.LM56>:
+    7720:	00b7a023          	sw	a1,0(a5)
+
+00007724 <.LM57>:
+    7724:	00c69663          	bne	a3,a2,7730 <.L12>
+
+00007728 <.LM58>:
+    7728:	00472703          	lw	a4,4(a4)
+    772c:	00e7a223          	sw	a4,4(a5)
+
+00007730 <.L12>:
+    7730:	62002783          	lw	a5,1568(zero) # 620 <.LLST154+0x4>
+
+00007734 <.LBE3386>:
+    7734:	08000693          	li	a3,128
+
+00007738 <.LBB3390>:
+    7738:	06c02703          	lw	a4,108(zero) # 6c <.LLST13+0x1>
+    773c:	0100006f          	j	774c <.L43>
+
+00007740 <.L13>:
+    7740:	0ff0000f          	fence
+
+00007744 <.LBB3393>:
+    7744:	62002783          	lw	a5,1568(zero) # 620 <.LLST154+0x4>
+
+00007748 <.LM74>:
+    7748:	06c02703          	lw	a4,108(zero) # 6c <.LLST13+0x1>
+
+0000774c <.L43>:
+    774c:	00777713          	andi	a4,a4,7
+
+00007750 <.LBE3393>:
+    7750:	20e7e7b3          	sh3add	a5,a5,a4
+    7754:	00279793          	slli	a5,a5,0x2
+    7758:	4f37c783          	lbu	a5,1267(a5)
+
+0000775c <.LM78>:
+    775c:	fed792e3          	bne	a5,a3,7740 <.L13>
+
+00007760 <.LBB3394>:
+    7760:	c8340002          	ttsetc16	13,0
+
+00007764 <.LM91>:
+    7764:	c8740002          	ttsetc16	29,0
+
+00007768 <.LM93>:
+    7768:	c8c00002          	ttsetc16	48,0
+
+0000776c <.LBE3397>:
+    776c:	40610000          	ttzeroacc	3,0,0,1,0
+
+00007770 <.LBB3399>:
+    7770:	8201a783          	lw	a5,-2016(gp) # ffb00010 <rta_l1_base>
+
+00007774 <.LBB3407>:
+    7774:	ffe80737          	lui	a4,0xffe80
+
+00007778 <.LBB3456>:
+    7778:	0007a603          	lw	a2,0(a5)
+
+0000777c <.LBB3457>:
+    777c:	0087a403          	lw	s0,8(a5)
+
+00007780 <.LBB3459>:
+    7780:	0ac12223          	sw	a2,164(sp)
+
+00007784 <.LBB3460>:
+    7784:	0047a603          	lw	a2,4(a5)
+
+00007788 <.LM110>:
+    7788:	0ac12423          	sw	a2,168(sp)
+
+0000778c <.LBB3462>:
+    778c:	00c7a603          	lw	a2,12(a5)
+
+00007790 <.LBB3466>:
+    7790:	0107a783          	lw	a5,16(a5)
+
+00007794 <.LBB3469>:
+    7794:	0ac12023          	sw	a2,160(sp)
+
+00007798 <.LBB3470>:
+    7798:	0af12623          	sw	a5,172(sp)
+
+0000779c <.LBB3417>:
+    779c:	00470613          	addi	a2,a4,4 # ffe80004 <__instrn_buffer+0x40004>
+
+000077a0 <.LM130>:
+    77a0:	00000793          	li	a5,0
+
+000077a4 <.LM131>:
+    77a4:	00f62023          	sw	a5,0(a2)
+    77a8:	00062783          	lw	a5,0(a2)
+    77ac:	00f07033          	and	zero,zero,a5
+
+000077b0 <.L14>:
+    77b0:	02472783          	lw	a5,36(a4)
+
+000077b4 <.LBE3420>:
+    77b4:	0ff7f793          	zext.b	a5,a5
+    77b8:	fe079ce3          	bnez	a5,77b0 <.L14>
+
+000077bc <.LM140>:
+    77bc:	8c800022          	ttseminit	2,0,2
+
+000077c0 <.LBB3422>:
+    77c0:	8001a823          	sw	zero,-2032(gp) # ffb00000 <_ZN7ckernel14dest_offset_idE>
+
+000077c4 <.LBB3424>:
+    77c4:	c8040002          	ttsetc16	1,0
+
+000077c8 <.LBB3429>:
+    77c8:	89002042          	ttstallwait	128,2064
+
+000077cc <.LBB3433>:
+    77cc:	cc200372          	ttrmwcib0	8,0,220
+
+000077d0 <.LBB3436>:
+    77d0:	da000006          	ttrmwcib3	128,0,1
+
+000077d4 <.LBB3439>:
+    77d4:	d8808006          	ttrmwcib3	32,32,1
+
+000077d8 <.LBB3442>:
+    77d8:	d9010006          	ttrmwcib3	64,64,1
+
+000077dc <.LBB3445>:
+    77dc:	cffc0002          	ttrmwcib0	255,0,0
+
+000077e0 <.LBB3448>:
+    77e0:	d00c0002          	ttrmwcib1	3,0,0
+
+000077e4 <.LBB3449>:
+    77e4:	8381a703          	lw	a4,-1992(gp) # ffb00028 <_ZN7ckernel4mathL16src_zero_flag_hwE>
+
+000077e8 <.LBE3453>:
+    77e8:	00500793          	li	a5,5
+    77ec:	82f1aa23          	sw	a5,-1996(gp) # ffb00024 <_ZN7ckernel4mathL22src_zero_flag_srca_fmtE>
+
+000077f0 <.LM165>:
+    77f0:	82f1a823          	sw	a5,-2000(gp) # ffb00020 <_ZN7ckernel4mathL22src_zero_flag_srcb_fmtE>
+
+000077f4 <.LBB3454>:
+    77f4:	00070663          	beqz	a4,7800 <.L16>
+
+000077f8 <.LM169>:
+    77f8:	00000513          	li	a0,0
+    77fc:	76d000ef          	jal	8768 <_ZN7ckernel4math21_apply_src_zero_flag_Em>
+
+00007800 <.L16>:
+    7800:	c8302002          	ttsetc16	12,2048
+
+00007804 <.LM181>:
+    7804:	c8700022          	ttsetc16	28,8
+
+00007808 <.LM182>:
+    7808:	c8bc0002          	ttsetc16	47,0
+
+0000780c <.LBB3481>:
+    780c:	c8470302          	ttsetc16	17,49344
+
+00007810 <.LM185>:
+    7810:	c884b002          	ttsetc16	33,11264
+
+00007814 <.LM186>:
+    7814:	c8d00002          	ttsetc16	52,0
+
+00007818 <.LBB3483>:
+    7818:	c8350042          	ttsetc16	13,16400
+
+0000781c <.LM189>:
+    781c:	c8740022          	ttsetc16	29,8
+
+00007820 <.LM190>:
+    7820:	c8c00002          	ttsetc16	48,0
+
+00007824 <.LBB3485>:
+    7824:	c8398102          	ttsetc16	14,24640
+
+00007828 <.LM193>:
+    7828:	c8780022          	ttsetc16	30,8
+
+0000782c <.LM194>:
+    782c:	c8c40002          	ttsetc16	49,0
+
+00007830 <.LBB3487>:
+    7830:	c841c182          	ttsetc16	16,28768
+
+00007834 <.LM198>:
+    7834:	c8801002          	ttsetc16	32,1024
+
+00007838 <.LM199>:
+    7838:	c8cc0002          	ttsetc16	51,0
+
+0000783c <.LBB3491>:
+    783c:	10100404          	ttreplay	16,16,0,1
+
+00007840 <.LBB3496>:
+    7840:	98000000          	ttmvmul	0,0,0,0
+
+00007844 <.LM205>:
+    7844:	98010000          	ttmvmul	0,0,1,0
+
+00007848 <.LM206>:
+    7848:	98000000          	ttmvmul	0,0,0,0
+
+0000784c <.LM207>:
+    784c:	98020000          	ttmvmul	0,0,2,0
+
+00007850 <.LM208>:
+    7850:	98000000          	ttmvmul	0,0,0,0
+
+00007854 <.LM209>:
+    7854:	98010000          	ttmvmul	0,0,1,0
+
+00007858 <.LM210>:
+    7858:	98000000          	ttmvmul	0,0,0,0
+
+0000785c <.LM211>:
+    785c:	98040000          	ttmvmul	0,0,4,0
+
+00007860 <.LM212>:
+    7860:	98000000          	ttmvmul	0,0,0,0
+
+00007864 <.LM213>:
+    7864:	98010000          	ttmvmul	0,0,1,0
+
+00007868 <.LM214>:
+    7868:	98000000          	ttmvmul	0,0,0,0
+
+0000786c <.LM215>:
+    786c:	98020000          	ttmvmul	0,0,2,0
+
+00007870 <.LM216>:
+    7870:	98000000          	ttmvmul	0,0,0,0
+
+00007874 <.LM217>:
+    7874:	98010000          	ttmvmul	0,0,1,0
+
+00007878 <.LM218>:
+    7878:	98000000          	ttmvmul	0,0,0,0
+
+0000787c <.LM219>:
+    787c:	98050000          	ttmvmul	0,0,5,0
+
+00007880 <.LBB3498>:
+    7880:	ffe80737          	lui	a4,0xffe80
+    7884:	00000793          	li	a5,0
+    7888:	00870713          	addi	a4,a4,8 # ffe80008 <__instrn_buffer+0x40008>
+    788c:	00f72023          	sw	a5,0(a4)
+    7890:	00072783          	lw	a5,0(a4)
+    7894:	00f07033          	and	zero,zero,a5
+
+00007898 <.LBE3500>:
+    7898:	ffb807b7          	lui	a5,0xffb80
+    789c:	00100713          	li	a4,1
+    78a0:	00e7a023          	sw	a4,0(a5) # ffb80000 <__global_pointer$+0x7f810>
+
+000078a4 <.LM231>:
+    78a4:	00300713          	li	a4,3
+    78a8:	00e7a223          	sw	a4,4(a5)
+
+000078ac <.LM233>:
+    78ac:	020006b7          	lui	a3,0x2000
+
+000078b0 <.LM235>:
+    78b0:	37400737          	lui	a4,0x37400
+
+000078b4 <.LM236>:
+    78b4:	00d7a423          	sw	a3,8(a5)
+
+000078b8 <.LM237>:
+    78b8:	00f70713          	addi	a4,a4,15 # 3740000f <__tt_event_descriptor_meta_end+0x30d0000f>
+    78bc:	00e7a623          	sw	a4,12(a5)
+
+000078c0 <.LM239>:
+    78c0:	04040737          	lui	a4,0x4040
+
+000078c4 <.LM241>:
+    78c4:	00d7a823          	sw	a3,16(a5)
+
+000078c8 <.LM242>:
+    78c8:	10070713          	addi	a4,a4,256 # 4040100 <trisck.cc.affc4ace+0x402b409>
+    78cc:	00e7aa23          	sw	a4,20(a5)
+
+000078d0 <.LM244>:
+    78d0:	00d7ac23          	sw	a3,24(a5)
+
+000078d4 <.LM246>:
+    78d4:	00e7ae23          	sw	a4,28(a5)
+
+000078d8 <.LM248>:
+    78d8:	02e7a023          	sw	a4,32(a5)
+
+000078dc <.LBB3503>:
+    78dc:	dc00003c          	ttsetrwc	0,0,0,0,0,15
+
+000078e0 <.LBB3505>:
+    78e0:	8341a503          	lw	a0,-1996(gp) # ffb00024 <_ZN7ckernel4mathL22src_zero_flag_srca_fmtE>
+
+000078e4 <.LM258>:
+    78e4:	8301a783          	lw	a5,-2000(gp) # ffb00020 <_ZN7ckernel4mathL22src_zero_flag_srcb_fmtE>
+
+000078e8 <.LM259>:
+    78e8:	ff750513          	addi	a0,a0,-9
+
+000078ec <.LM260>:
+    78ec:	ff778793          	addi	a5,a5,-9
+
+000078f0 <.LBB3510>:
+    78f0:	00153513          	seqz	a0,a0
+
+000078f4 <.LM263>:
+    78f4:	0017b793          	seqz	a5,a5
+
+000078f8 <.LBE3510>:
+    78f8:	8381a703          	lw	a4,-1992(gp) # ffb00028 <_ZN7ckernel4mathL16src_zero_flag_hwE>
+
+000078fc <.LM265>:
+    78fc:	00f56533          	or	a0,a0,a5
+
+00007900 <.LM266>:
+    7900:	00a70463          	beq	a4,a0,7908 <.L17>
+
+00007904 <.LM267>:
+    7904:	665000ef          	jal	8768 <_ZN7ckernel4math21_apply_src_zero_flag_Em>
+
+00007908 <.L17>:
+    7908:	ffec17b7          	lui	a5,0xffec1
+    790c:	0007a783          	lw	a5,0(a5) # ffec1000 <__instrn_buffer+0x81000>
+    7910:	00f07033          	and	zero,zero,a5
+
+00007914 <.LBE3512>:
+    7914:	0ff7f593          	zext.b	a1,a5
+
+00007918 <.LM304>:
+    7918:	6207c8e3          	bltz	a5,8748 <.L31>
+
+0000791c <.LBB3517>:
+    791c:	01045693          	srli	a3,s0,0x10
+    7920:	08044433          	zext.h	s0,s0
+
+00007924 <.LM306>:
+    7924:	710807b7          	lui	a5,0x71080
+
+00007928 <.LM307>:
+    7928:	0d412c23          	sw	s4,216(sp)
+
+0000792c <.LBB3575>:
+    792c:	00f68a33          	add	s4,a3,a5
+    7930:	0a012783          	lw	a5,160(sp)
+    7934:	71020737          	lui	a4,0x71020
+    7938:	0107d793          	srli	a5,a5,0x10
+    793c:	0f212023          	sw	s2,224(sp)
+    7940:	0e912223          	sw	s1,228(sp)
+    7944:	0d512a23          	sw	s5,212(sp)
+    7948:	0d612823          	sw	s6,208(sp)
+    794c:	0d712623          	sw	s7,204(sp)
+    7950:	0d812423          	sw	s8,200(sp)
+    7954:	0d912223          	sw	s9,196(sp)
+    7958:	0da12023          	sw	s10,192(sp)
+    795c:	0bb12e23          	sw	s11,188(sp)
+
+00007960 <.LM308>:
+    7960:	08f12e23          	sw	a5,156(sp)
+    7964:	00e40933          	add	s2,s0,a4
+    7968:	00058393          	mv	t2,a1
+
+0000796c <.L21>:
+    796c:	5a0380e3          	beqz	t2,870c <.L26>
+
+00007970 <.LBB3596>:
+    7970:	0a015783          	lhu	a5,160(sp)
+
+00007974 <.LBB5974>:
+    7974:	0ac12703          	lw	a4,172(sp)
+
+00007978 <.LBB5989>:
+    7978:	0a412683          	lw	a3,164(sp)
+
+0000797c <.LBB6002>:
+    797c:	0a812603          	lw	a2,168(sp)
+
+00007980 <.LBB3597>:
+    7980:	02f12423          	sw	a5,40(sp)
+
+00007984 <.LBB5983>:
+    7984:	080747b3          	zext.h	a5,a4
+    7988:	02f12223          	sw	a5,36(sp)
+
+0000798c <.LBB5996>:
+    798c:	0806c7b3          	zext.h	a5,a3
+    7990:	02f12c23          	sw	a5,56(sp)
+
+00007994 <.LBB6009>:
+    7994:	080647b3          	zext.h	a5,a2
+    7998:	02f12823          	sw	a5,48(sp)
+
+0000799c <.LBB8407>:
+    799c:	ffe807b7          	lui	a5,0xffe80
+    79a0:	00878793          	addi	a5,a5,8 # ffe80008 <__instrn_buffer+0x40008>
+    79a4:	00f12a23          	sw	a5,20(sp)
+
+000079a8 <.LBB5984>:
+    79a8:	01075793          	srli	a5,a4,0x10
+    79ac:	02f12023          	sw	a5,32(sp)
+
+000079b0 <.LBB5997>:
+    79b0:	0106d793          	srli	a5,a3,0x10
+    79b4:	02f12a23          	sw	a5,52(sp)
+
+000079b8 <.LBB6010>:
+    79b8:	01065793          	srli	a5,a2,0x10
+    79bc:	02f12623          	sw	a5,44(sp)
+    79c0:	712207b7          	lui	a5,0x71220
+    79c4:	02f12e23          	sw	a5,60(sp)
+    79c8:	712807b7          	lui	a5,0x71280
+    79cc:	04f12023          	sw	a5,64(sp)
+    79d0:	711207b7          	lui	a5,0x71120
+    79d4:	04f12223          	sw	a5,68(sp)
+    79d8:	711807b7          	lui	a5,0x71180
+    79dc:	04f12423          	sw	a5,72(sp)
+    79e0:	711207b7          	lui	a5,0x71120
+    79e4:	04f12623          	sw	a5,76(sp)
+    79e8:	711807b7          	lui	a5,0x71180
+    79ec:	04f12823          	sw	a5,80(sp)
+    79f0:	711207b7          	lui	a5,0x71120
+    79f4:	04f12a23          	sw	a5,84(sp)
+    79f8:	711807b7          	lui	a5,0x71180
+    79fc:	04f12c23          	sw	a5,88(sp)
+    7a00:	711207b7          	lui	a5,0x71120
+    7a04:	04f12e23          	sw	a5,92(sp)
+    7a08:	711807b7          	lui	a5,0x71180
+    7a0c:	06f12023          	sw	a5,96(sp)
+    7a10:	711207b7          	lui	a5,0x71120
+    7a14:	06f12223          	sw	a5,100(sp)
+    7a18:	711807b7          	lui	a5,0x71180
+    7a1c:	06f12423          	sw	a5,104(sp)
+    7a20:	711207b7          	lui	a5,0x71120
+    7a24:	06f12623          	sw	a5,108(sp)
+    7a28:	711807b7          	lui	a5,0x71180
+    7a2c:	06f12823          	sw	a5,112(sp)
+    7a30:	7010e7b7          	lui	a5,0x7010e
+    7a34:	00f12823          	sw	a5,16(sp)
+    7a38:	7210e7b7          	lui	a5,0x7210e
+    7a3c:	00f12423          	sw	a5,8(sp)
+    7a40:	7010e7b7          	lui	a5,0x7010e
+    7a44:	00f12623          	sw	a5,12(sp)
+    7a48:	7200e7b7          	lui	a5,0x7200e
+    7a4c:	7000edb7          	lui	s11,0x7000e
+    7a50:	7010ed37          	lui	s10,0x7010e
+    7a54:	7010ec37          	lui	s8,0x7010e
+    7a58:	ffe40437          	lui	s0,0xffe40
+    7a5c:	7000e2b7          	lui	t0,0x7000e
+    7a60:	7010efb7          	lui	t6,0x7010e
+    7a64:	7210ef37          	lui	t5,0x7210e
+    7a68:	7010eeb7          	lui	t4,0x7010e
+    7a6c:	7010e337          	lui	t1,0x7010e
+    7a70:	7010e837          	lui	a6,0x7010e
+    7a74:	00f12223          	sw	a5,4(sp)
+
+00007a78 <.LBB8424>:
+    7a78:	06712a23          	sw	t2,116(sp)
+    7a7c:	00012c23          	sw	zero,24(sp)
+    7a80:	07e12c23          	sw	t5,120(sp)
+    7a84:	00040413          	mv	s0,s0
+    7a88:	07812e23          	sw	s8,124(sp)
+    7a8c:	09a12023          	sw	s10,128(sp)
+    7a90:	09b12a23          	sw	s11,148(sp)
+    7a94:	7210ecb7          	lui	s9,0x7210e
+    7a98:	7210ebb7          	lui	s7,0x7210e
+
+00007a9c <.LM315>:
+    7a9c:	ffb804b7          	lui	s1,0xffb80
+    7aa0:	00100b13          	li	s6,1
+
+00007aa4 <.LM316>:
+    7aa4:	02000ab7          	lui	s5,0x2000
+    7aa8:	7200ec37          	lui	s8,0x7200e
+    7aac:	7210ed37          	lui	s10,0x7210e
+    7ab0:	09012223          	sw	a6,132(sp)
+    7ab4:	08612423          	sw	t1,136(sp)
+    7ab8:	09d12623          	sw	t4,140(sp)
+    7abc:	09f12823          	sw	t6,144(sp)
+    7ac0:	7210edb7          	lui	s11,0x7210e
+    7ac4:	08512c23          	sw	t0,152(sp)
+
+00007ac8 <.L25>:
+    7ac8:	9a84002a          	ttsemwait	322,2,2
+
+00007acc <.LBB8434>:
+    7acc:	c8302002          	ttsetc16	12,2048
+
+00007ad0 <.LM329>:
+    7ad0:	c8700022          	ttsetc16	28,8
+
+00007ad4 <.LM330>:
+    7ad4:	c8bc0002          	ttsetc16	47,0
+
+00007ad8 <.LBB8438>:
+    7ad8:	c8470302          	ttsetc16	17,49344
+
+00007adc <.LM333>:
+    7adc:	c884b002          	ttsetc16	33,11264
+
+00007ae0 <.LM334>:
+    7ae0:	c8d00002          	ttsetc16	52,0
+
+00007ae4 <.LBB8440>:
+    7ae4:	c8350042          	ttsetc16	13,16400
+
+00007ae8 <.LM337>:
+    7ae8:	c8740022          	ttsetc16	29,8
+
+00007aec <.LM338>:
+    7aec:	c8c00002          	ttsetc16	48,0
+
+00007af0 <.LBB8442>:
+    7af0:	c8398102          	ttsetc16	14,24640
+
+00007af4 <.LM341>:
+    7af4:	c8780022          	ttsetc16	30,8
+
+00007af8 <.LM342>:
+    7af8:	c8c40002          	ttsetc16	49,0
+
+00007afc <.LBB8444>:
+    7afc:	c841c182          	ttsetc16	16,28768
+
+00007b00 <.LM346>:
+    7b00:	c8801002          	ttsetc16	32,1024
+
+00007b04 <.LM347>:
+    7b04:	c8cc0002          	ttsetc16	51,0
+
+00007b08 <.LBB8425>:
+    7b08:	10100404          	ttreplay	16,16,0,1
+
+00007b0c <.LBB8428>:
+    7b0c:	98000000          	ttmvmul	0,0,0,0
+
+00007b10 <.LM353>:
+    7b10:	98010000          	ttmvmul	0,0,1,0
+
+00007b14 <.LM354>:
+    7b14:	98000000          	ttmvmul	0,0,0,0
+
+00007b18 <.LM355>:
+    7b18:	98020000          	ttmvmul	0,0,2,0
+
+00007b1c <.LM356>:
+    7b1c:	98000000          	ttmvmul	0,0,0,0
+
+00007b20 <.LM357>:
+    7b20:	98010000          	ttmvmul	0,0,1,0
+
+00007b24 <.LM358>:
+    7b24:	98000000          	ttmvmul	0,0,0,0
+
+00007b28 <.LM359>:
+    7b28:	98040000          	ttmvmul	0,0,4,0
+
+00007b2c <.LM360>:
+    7b2c:	98000000          	ttmvmul	0,0,0,0
+
+00007b30 <.LM361>:
+    7b30:	98010000          	ttmvmul	0,0,1,0
+
+00007b34 <.LM362>:
+    7b34:	98000000          	ttmvmul	0,0,0,0
+
+00007b38 <.LM363>:
+    7b38:	98020000          	ttmvmul	0,0,2,0
+
+00007b3c <.LM364>:
+    7b3c:	98000000          	ttmvmul	0,0,0,0
+
+00007b40 <.LM365>:
+    7b40:	98010000          	ttmvmul	0,0,1,0
+
+00007b44 <.LM366>:
+    7b44:	98000000          	ttmvmul	0,0,0,0
+
+00007b48 <.LM367>:
+    7b48:	98050000          	ttmvmul	0,0,5,0
+
+00007b4c <.LBB8421>:
+    7b4c:	01412703          	lw	a4,20(sp)
+    7b50:	00000793          	li	a5,0
+    7b54:	00f72023          	sw	a5,0(a4) # 71020000 <__tt_event_descriptor_meta_end+0x6a920000>
+    7b58:	00072783          	lw	a5,0(a4)
+    7b5c:	00f07033          	and	zero,zero,a5
+
+00007b60 <.LBE8421>:
+    7b60:	00200793          	li	a5,2
+
+00007b64 <.LM379>:
+    7b64:	0164a023          	sw	s6,0(s1) # ffb80000 <__global_pointer$+0x7f810>
+
+00007b68 <.LM380>:
+    7b68:	00f4a223          	sw	a5,4(s1)
+
+00007b6c <.LM382>:
+    7b6c:	374007b7          	lui	a5,0x37400
+
+00007b70 <.LM384>:
+    7b70:	0154a423          	sw	s5,8(s1)
+
+00007b74 <.LM385>:
+    7b74:	00f78793          	addi	a5,a5,15 # 3740000f <__tt_event_descriptor_meta_end+0x30d0000f>
+    7b78:	00f4a623          	sw	a5,12(s1)
+
+00007b7c <.LM387>:
+    7b7c:	040407b7          	lui	a5,0x4040
+
+00007b80 <.LM389>:
+    7b80:	0154a823          	sw	s5,16(s1)
+
+00007b84 <.LM390>:
+    7b84:	10078713          	addi	a4,a5,256 # 4040100 <trisck.cc.affc4ace+0x402b409>
+    7b88:	00e4aa23          	sw	a4,20(s1)
+
+00007b8c <.LM392>:
+    7b8c:	0154ac23          	sw	s5,24(s1)
+
+00007b90 <.LM394>:
+    7b90:	00e4ae23          	sw	a4,28(s1)
+
+00007b94 <.LM396>:
+    7b94:	02e4a023          	sw	a4,32(s1)
+
+00007b98 <.LBB8449>:
+    7b98:	dc00003c          	ttsetrwc	0,0,0,0,0,15
+
+00007b9c <.LBB8451>:
+    7b9c:	8341a783          	lw	a5,-1996(gp) # ffb00024 <_ZN7ckernel4mathL22src_zero_flag_srca_fmtE>
+
+00007ba0 <.LM408>:
+    7ba0:	8301a703          	lw	a4,-2000(gp) # ffb00020 <_ZN7ckernel4mathL22src_zero_flag_srcb_fmtE>
+
+00007ba4 <.LM409>:
+    7ba4:	ff778793          	addi	a5,a5,-9
+
+00007ba8 <.LM410>:
+    7ba8:	ff770513          	addi	a0,a4,-9
+
+00007bac <.LM411>:
+    7bac:	0017b793          	seqz	a5,a5
+
+00007bb0 <.LM412>:
+    7bb0:	00153513          	seqz	a0,a0
+
+00007bb4 <.LBE8453>:
+    7bb4:	00a7e533          	or	a0,a5,a0
+
+00007bb8 <.LM414>:
+    7bb8:	8381a783          	lw	a5,-1992(gp) # ffb00028 <_ZN7ckernel4mathL16src_zero_flag_hwE>
+    7bbc:	00a78463          	beq	a5,a0,7bc4 <.L22>
+
+00007bc0 <.LM415>:
+    7bc0:	3a9000ef          	jal	8768 <_ZN7ckernel4math21_apply_src_zero_flag_Em>
+
+00007bc4 <.L22>:
+    7bc4:	8101a783          	lw	a5,-2032(gp) # ffb00000 <_ZN7ckernel14dest_offset_idE>
+
+00007bc8 <.LBE8480>:
+    7bc8:	b20106b7          	lui	a3,0xb2010
+
+00007bcc <.LBB8483>:
+    7bcc:	00f037b3          	snez	a5,a5
+    7bd0:	00979793          	slli	a5,a5,0x9
+
+00007bd4 <.LBE8483>:
+    7bd4:	04068713          	addi	a4,a3,64 # b2010040 <__tt_event_descriptor_meta_end+0xab910040>
+    7bd8:	00e78733          	add	a4,a5,a4
+    7bdc:	00e42023          	sw	a4,0(s0) # ffe40000 <__instrn_buffer>
+
+00007be0 <.LBB8485>:
+    7be0:	06000000          	ttmop	1,0,0
+
+00007be4 <.LBE8485>:
+    7be4:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007be8 <.LBB8488>:
+    7be8:	00e42023          	sw	a4,0(s0)
+
+00007bec <.LBB8489>:
+    7bec:	06000000          	ttmop	1,0,0
+
+00007bf0 <.LBE8489>:
+    7bf0:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007bf4 <.LBB8490>:
+    7bf4:	00d787b3          	add	a5,a5,a3
+
+00007bf8 <.LM432>:
+    7bf8:	00f42023          	sw	a5,0(s0)
+
+00007bfc <.LBB8498>:
+    7bfc:	06000000          	ttmop	1,0,0
+
+00007c00 <.LBE8498>:
+    7c00:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c04 <.LBB8500>:
+    7c04:	00f42023          	sw	a5,0(s0)
+
+00007c08 <.LBB8524>:
+    7c08:	06000000          	ttmop	1,0,0
+
+00007c0c <.LBE8524>:
+    7c0c:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c10 <.LBB8540>:
+    7c10:	00f42023          	sw	a5,0(s0)
+
+00007c14 <.LBB8541>:
+    7c14:	06000000          	ttmop	1,0,0
+
+00007c18 <.LBE8541>:
+    7c18:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c1c <.LBB8542>:
+    7c1c:	00f42023          	sw	a5,0(s0)
+
+00007c20 <.LBB8543>:
+    7c20:	06000000          	ttmop	1,0,0
+
+00007c24 <.LBE8543>:
+    7c24:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c28 <.LBB8544>:
+    7c28:	00f42023          	sw	a5,0(s0)
+
+00007c2c <.LBB8545>:
+    7c2c:	06000000          	ttmop	1,0,0
+
+00007c30 <.LBE8545>:
+    7c30:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c34 <.LBB8546>:
+    7c34:	00f42023          	sw	a5,0(s0)
+
+00007c38 <.LBB8547>:
+    7c38:	06000000          	ttmop	1,0,0
+
+00007c3c <.LBE8547>:
+    7c3c:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c40 <.LBB8548>:
+    7c40:	00f42023          	sw	a5,0(s0)
+
+00007c44 <.LBB8549>:
+    7c44:	06000000          	ttmop	1,0,0
+
+00007c48 <.LBE8549>:
+    7c48:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c4c <.LBB8550>:
+    7c4c:	00f42023          	sw	a5,0(s0)
+
+00007c50 <.LBB8551>:
+    7c50:	06000000          	ttmop	1,0,0
+
+00007c54 <.LBE8551>:
+    7c54:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c58 <.LBB8552>:
+    7c58:	00f42023          	sw	a5,0(s0)
+
+00007c5c <.LBB8553>:
+    7c5c:	06000000          	ttmop	1,0,0
+
+00007c60 <.LBE8553>:
+    7c60:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c64 <.LBB8554>:
+    7c64:	00f42023          	sw	a5,0(s0)
+
+00007c68 <.LBB8555>:
+    7c68:	06000000          	ttmop	1,0,0
+
+00007c6c <.LBE8555>:
+    7c6c:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c70 <.LBB8556>:
+    7c70:	00f42023          	sw	a5,0(s0)
+
+00007c74 <.LBB8557>:
+    7c74:	06000000          	ttmop	1,0,0
+
+00007c78 <.LBE8557>:
+    7c78:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c7c <.LBB8558>:
+    7c7c:	00f42023          	sw	a5,0(s0)
+
+00007c80 <.LBB8559>:
+    7c80:	06000000          	ttmop	1,0,0
+
+00007c84 <.LBE8559>:
+    7c84:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c88 <.LBB8560>:
+    7c88:	00f42023          	sw	a5,0(s0)
+
+00007c8c <.LBB8561>:
+    7c8c:	06000000          	ttmop	1,0,0
+
+00007c90 <.LBE8561>:
+    7c90:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007c94 <.LBB8562>:
+    7c94:	00f42023          	sw	a5,0(s0)
+
+00007c98 <.LBB8563>:
+    7c98:	06000000          	ttmop	1,0,0
+
+00007c9c <.LBE8563>:
+    7c9c:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007ca0 <.LBB8564>:
+    7ca0:	00f42023          	sw	a5,0(s0)
+
+00007ca4 <.LBB8565>:
+    7ca4:	06000000          	ttmop	1,0,0
+
+00007ca8 <.LBE8565>:
+    7ca8:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007cac <.LBB8566>:
+    7cac:	00f42023          	sw	a5,0(s0)
+
+00007cb0 <.LBB8567>:
+    7cb0:	06000000          	ttmop	1,0,0
+
+00007cb4 <.LBE8567>:
+    7cb4:	de00003c          	ttsetrwc	2,0,0,0,0,15
+
+00007cb8 <.LBB8568>:
+    7cb8:	440003c6          	sfpconfig	15,0,1
+
+00007cbc <.LBB8573>:
+    7cbc:	c84c0002          	ttsetc16	19,0
+
+00007cc0 <.LM501>:
+    7cc0:	c88c0002          	ttsetc16	35,0
+
+00007cc4 <.LM502>:
+    7cc4:	c8d80002          	ttsetc16	54,0
+
+00007cc8 <.LBB8575>:
+    7cc8:	dc00003c          	ttsetrwc	0,0,0,0,0,15
+
+00007ccc <.LBB6255>:
+    7ccc:	00f42023          	sw	a5,0(s0)
+
+00007cd0 <.LBE6257>:
+    7cd0:	8a000042          	ttstallwait	256,16
+
+00007cd4 <.LBB3632>:
+    7cd4:	c0438101          	sfpload	L1,64,0,7
+
+00007cd8 <.LBB3543>:
+    7cd8:	01242023          	sw	s2,0(s0)
+    7cdc:	01442023          	sw	s4,0(s0)
+
+00007ce0 <.LBB3527>:
+    7ce0:	02812783          	lw	a5,40(sp)
+    7ce4:	03c12703          	lw	a4,60(sp)
+    7ce8:	00e78733          	add	a4,a5,a4
+    7cec:	00e42023          	sw	a4,0(s0)
+    7cf0:	09c12783          	lw	a5,156(sp)
+    7cf4:	04012683          	lw	a3,64(sp)
+    7cf8:	00d787b3          	add	a5,a5,a3
+    7cfc:	1000040c          	ttreplay	0,16,1,1
+    7d00:	00f42023          	sw	a5,0(s0)
+
+00007d04 <.LBB3578>:
+    7d04:	1004084a          	sfpmad	L1,L1,L0,L2,2
+
+00007d08 <.LBB3776>:
+    7d08:	c4caa8ed          	sfploadi	L3,-21957,2
+    7d0c:	c4e0fee1          	sfploadi	L3,16312,8
+
+00007d10 <.LBB3949>:
+    7d10:	1804e4c2          	sfpmul	L3,L1,L3,0
+
+00007d14 <.LBB3981>:
+    7d14:	c4045695          	sfploadi	L0,5541,1
+
+00007d18 <.LBB4046>:
+    7d18:	38024cde          	sfpstochrnd	L3,L9,L3,0,7,0
+
+00007d1c <.LBB4087>:
+    7d1c:	40000c82          	sfpcast	L2,L3,0
+
+00007d20 <.LBB4145>:
+    7d20:	c509c801          	sfploadi	L4,29184,2
+    7d24:	c522fcc5          	sfploadi	L4,-16591,8
+
+00007d28 <.LBB4196>:
+    7d28:	10090502          	sfpmad	L4,L2,L4,L1,0
+
+00007d2c <.LBB4261>:
+    7d2c:	c44afa39          	sfploadi	L1,-16754,2
+    7d30:	c462d6fd          	sfploadi	L1,-19009,8
+
+00007d34 <.LBB4312>:
+    7d34:	10085042          	sfpmad	L1,L2,L1,L4,0
+
+00007d38 <.LBB4377>:
+    7d38:	c508bdb9          	sfploadi	L4,12142,2
+    7d3c:	c520f025          	sfploadi	L4,15369,8
+
+00007d40 <.LBB4461>:
+    7d40:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007d44 <.LBB4493>:
+    7d44:	c50ab6b5          	sfploadi	L4,-21075,2
+    7d48:	c520f4a9          	sfploadi	L4,15658,8
+
+00007d4c <.LBB4577>:
+    7d4c:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007d50 <.LBB4609>:
+    7d50:	c50aa8a1          	sfploadi	L4,-21976,2
+    7d54:	c520f8a9          	sfploadi	L4,15914,8
+
+00007d58 <.LBB4693>:
+    7d58:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007d5c <.LBB4725>:
+    7d5c:	c50bffed          	sfploadi	L4,-5,2
+    7d60:	c520fbfd          	sfploadi	L4,16127,8
+
+00007d64 <.LBB4809>:
+    7d64:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007d68 <.LBB4841>:
+    7d68:	f4000cc1          	sfpabs	L3,L3,0
+
+00007d6c <.LBB4900>:
+    7d6c:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007d70 <.LBB5049>:
+    7d70:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007d74 <.LBB5108>:
+    7d74:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007d78 <.LBB5241>:
+    7d78:	dc000045          	sfpexexp	L1,L0,1
+
+00007d7c <.LBB5283>:
+    7d7c:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007d80 <.LBB5316>:
+    7d80:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007d84 <.LBB5358>:
+    7d84:	c8438101          	sfpstore	L1,64,0,7
+
+00007d88 <.LBB3662>:
+    7d88:	c0438109          	sfpload	L1,66,0,7
+
+00007d8c <.LBB3561>:
+    7d8c:	01242023          	sw	s2,0(s0)
+    7d90:	01442023          	sw	s4,0(s0)
+
+00007d94 <.LBB3528>:
+    7d94:	00e42023          	sw	a4,0(s0)
+
+00007d98 <.LBB3579>:
+    7d98:	10000400          	ttreplay	0,16,0,0
+
+00007d9c <.LBB4463>:
+    7d9c:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007da0 <.LBB4503>:
+    7da0:	c50ab6b5          	sfploadi	L4,-21075,2
+    7da4:	c520f4a9          	sfploadi	L4,15658,8
+
+00007da8 <.LBB4579>:
+    7da8:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007dac <.LBB4619>:
+    7dac:	c50aa8a1          	sfploadi	L4,-21976,2
+    7db0:	c520f8a9          	sfploadi	L4,15914,8
+
+00007db4 <.LBB4695>:
+    7db4:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007db8 <.LBB4735>:
+    7db8:	c50bffed          	sfploadi	L4,-5,2
+    7dbc:	c520fbfd          	sfploadi	L4,16127,8
+
+00007dc0 <.LBB4811>:
+    7dc0:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007dc4 <.LBB4851>:
+    7dc4:	f4000cc1          	sfpabs	L3,L3,0
+
+00007dc8 <.LBB4917>:
+    7dc8:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007dcc <.LBB5059>:
+    7dcc:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007dd0 <.LBB5117>:
+    7dd0:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007dd4 <.LBB5251>:
+    7dd4:	dc000045          	sfpexexp	L1,L0,1
+
+00007dd8 <.LBB5292>:
+    7dd8:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007ddc <.LBB5326>:
+    7ddc:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007de0 <.LBB5367>:
+    7de0:	c8438109          	sfpstore	L1,66,0,7
+
+00007de4 <.LBB3663>:
+    7de4:	c0438111          	sfpload	L1,68,0,7
+
+00007de8 <.LBB3563>:
+    7de8:	01242023          	sw	s2,0(s0)
+    7dec:	01442023          	sw	s4,0(s0)
+
+00007df0 <.LBB3529>:
+    7df0:	00e42023          	sw	a4,0(s0)
+
+00007df4 <.LBB3580>:
+    7df4:	10000400          	ttreplay	0,16,0,0
+
+00007df8 <.LBB4465>:
+    7df8:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007dfc <.LBB4505>:
+    7dfc:	c50ab6b5          	sfploadi	L4,-21075,2
+    7e00:	c520f4a9          	sfploadi	L4,15658,8
+
+00007e04 <.LBB4581>:
+    7e04:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e08 <.LBB4621>:
+    7e08:	c50aa8a1          	sfploadi	L4,-21976,2
+    7e0c:	c520f8a9          	sfploadi	L4,15914,8
+
+00007e10 <.LBB4697>:
+    7e10:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e14 <.LBB4737>:
+    7e14:	c50bffed          	sfploadi	L4,-5,2
+    7e18:	c520fbfd          	sfploadi	L4,16127,8
+
+00007e1c <.LBB4813>:
+    7e1c:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e20 <.LBB4853>:
+    7e20:	f4000cc1          	sfpabs	L3,L3,0
+
+00007e24 <.LBB4918>:
+    7e24:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007e28 <.LBB5061>:
+    7e28:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007e2c <.LBB5118>:
+    7e2c:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007e30 <.LBB5253>:
+    7e30:	dc000045          	sfpexexp	L1,L0,1
+
+00007e34 <.LBB5293>:
+    7e34:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007e38 <.LBB5328>:
+    7e38:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007e3c <.LBB5368>:
+    7e3c:	c8438111          	sfpstore	L1,68,0,7
+
+00007e40 <.LBB3664>:
+    7e40:	c0438119          	sfpload	L1,70,0,7
+
+00007e44 <.LBB3565>:
+    7e44:	01242023          	sw	s2,0(s0)
+    7e48:	01442023          	sw	s4,0(s0)
+
+00007e4c <.LBB3530>:
+    7e4c:	00e42023          	sw	a4,0(s0)
+
+00007e50 <.LBB3581>:
+    7e50:	10000400          	ttreplay	0,16,0,0
+
+00007e54 <.LBB4467>:
+    7e54:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e58 <.LBB4507>:
+    7e58:	c50ab6b5          	sfploadi	L4,-21075,2
+    7e5c:	c520f4a9          	sfploadi	L4,15658,8
+
+00007e60 <.LBB4583>:
+    7e60:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e64 <.LBB4623>:
+    7e64:	c50aa8a1          	sfploadi	L4,-21976,2
+    7e68:	c520f8a9          	sfploadi	L4,15914,8
+
+00007e6c <.LBB4699>:
+    7e6c:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e70 <.LBB4739>:
+    7e70:	c50bffed          	sfploadi	L4,-5,2
+    7e74:	c520fbfd          	sfploadi	L4,16127,8
+
+00007e78 <.LBB4815>:
+    7e78:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007e7c <.LBB4855>:
+    7e7c:	f4000cc1          	sfpabs	L3,L3,0
+
+00007e80 <.LBB4919>:
+    7e80:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007e84 <.LBB5063>:
+    7e84:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007e88 <.LBB5119>:
+    7e88:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007e8c <.LBB5255>:
+    7e8c:	dc000045          	sfpexexp	L1,L0,1
+
+00007e90 <.LBB5294>:
+    7e90:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007e94 <.LBB5330>:
+    7e94:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007e98 <.LBB5369>:
+    7e98:	c8438119          	sfpstore	L1,70,0,7
+
+00007e9c <.LBB3665>:
+    7e9c:	c0438141          	sfpload	L1,80,0,7
+
+00007ea0 <.LBB3567>:
+    7ea0:	01242023          	sw	s2,0(s0)
+    7ea4:	01442023          	sw	s4,0(s0)
+
+00007ea8 <.LBB3531>:
+    7ea8:	00e42023          	sw	a4,0(s0)
+
+00007eac <.LBB3582>:
+    7eac:	10000400          	ttreplay	0,16,0,0
+
+00007eb0 <.LBB4469>:
+    7eb0:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007eb4 <.LBB4509>:
+    7eb4:	c50ab6b5          	sfploadi	L4,-21075,2
+    7eb8:	c520f4a9          	sfploadi	L4,15658,8
+
+00007ebc <.LBB4585>:
+    7ebc:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007ec0 <.LBB4625>:
+    7ec0:	c50aa8a1          	sfploadi	L4,-21976,2
+    7ec4:	c520f8a9          	sfploadi	L4,15914,8
+
+00007ec8 <.LBB4701>:
+    7ec8:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007ecc <.LBB4741>:
+    7ecc:	c50bffed          	sfploadi	L4,-5,2
+    7ed0:	c520fbfd          	sfploadi	L4,16127,8
+
+00007ed4 <.LBB4817>:
+    7ed4:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007ed8 <.LBB4857>:
+    7ed8:	f4000cc1          	sfpabs	L3,L3,0
+
+00007edc <.LBB4920>:
+    7edc:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007ee0 <.LBB5065>:
+    7ee0:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007ee4 <.LBB5120>:
+    7ee4:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007ee8 <.LBB5257>:
+    7ee8:	dc000045          	sfpexexp	L1,L0,1
+
+00007eec <.LBB5295>:
+    7eec:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007ef0 <.LBB5332>:
+    7ef0:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007ef4 <.LBB5370>:
+    7ef4:	c8438141          	sfpstore	L1,80,0,7
+
+00007ef8 <.LBB3666>:
+    7ef8:	c0438149          	sfpload	L1,82,0,7
+
+00007efc <.LBB3569>:
+    7efc:	01242023          	sw	s2,0(s0)
+    7f00:	01442023          	sw	s4,0(s0)
+
+00007f04 <.LBB3532>:
+    7f04:	00e42023          	sw	a4,0(s0)
+
+00007f08 <.LBB3583>:
+    7f08:	10000400          	ttreplay	0,16,0,0
+
+00007f0c <.LBB4471>:
+    7f0c:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f10 <.LBB4511>:
+    7f10:	c50ab6b5          	sfploadi	L4,-21075,2
+    7f14:	c520f4a9          	sfploadi	L4,15658,8
+
+00007f18 <.LBB4587>:
+    7f18:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f1c <.LBB4627>:
+    7f1c:	c50aa8a1          	sfploadi	L4,-21976,2
+    7f20:	c520f8a9          	sfploadi	L4,15914,8
+
+00007f24 <.LBB4703>:
+    7f24:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f28 <.LBB4743>:
+    7f28:	c50bffed          	sfploadi	L4,-5,2
+    7f2c:	c520fbfd          	sfploadi	L4,16127,8
+
+00007f30 <.LBB4819>:
+    7f30:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f34 <.LBB4859>:
+    7f34:	f4000cc1          	sfpabs	L3,L3,0
+
+00007f38 <.LBB4921>:
+    7f38:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007f3c <.LBB5067>:
+    7f3c:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007f40 <.LBB5121>:
+    7f40:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007f44 <.LBB5259>:
+    7f44:	dc000045          	sfpexexp	L1,L0,1
+
+00007f48 <.LBB5296>:
+    7f48:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007f4c <.LBB5334>:
+    7f4c:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007f50 <.LBB5371>:
+    7f50:	c8438149          	sfpstore	L1,82,0,7
+
+00007f54 <.LBB3667>:
+    7f54:	c0438151          	sfpload	L1,84,0,7
+
+00007f58 <.LBB3571>:
+    7f58:	01242023          	sw	s2,0(s0)
+    7f5c:	01442023          	sw	s4,0(s0)
+
+00007f60 <.LBB3533>:
+    7f60:	00e42023          	sw	a4,0(s0)
+
+00007f64 <.LBB3584>:
+    7f64:	10000400          	ttreplay	0,16,0,0
+
+00007f68 <.LBB4473>:
+    7f68:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f6c <.LBB4513>:
+    7f6c:	c50ab6b5          	sfploadi	L4,-21075,2
+    7f70:	c520f4a9          	sfploadi	L4,15658,8
+
+00007f74 <.LBB4589>:
+    7f74:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f78 <.LBB4629>:
+    7f78:	c50aa8a1          	sfploadi	L4,-21976,2
+    7f7c:	c520f8a9          	sfploadi	L4,15914,8
+
+00007f80 <.LBB4705>:
+    7f80:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f84 <.LBB4745>:
+    7f84:	c50bffed          	sfploadi	L4,-5,2
+    7f88:	c520fbfd          	sfploadi	L4,16127,8
+
+00007f8c <.LBB4821>:
+    7f8c:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007f90 <.LBB4861>:
+    7f90:	f4000cc1          	sfpabs	L3,L3,0
+
+00007f94 <.LBB4922>:
+    7f94:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007f98 <.LBB5069>:
+    7f98:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007f9c <.LBB5122>:
+    7f9c:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007fa0 <.LBB5261>:
+    7fa0:	dc000045          	sfpexexp	L1,L0,1
+
+00007fa4 <.LBB5297>:
+    7fa4:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00007fa8 <.LBB5336>:
+    7fa8:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00007fac <.LBB5372>:
+    7fac:	c8438151          	sfpstore	L1,84,0,7
+
+00007fb0 <.LBB3668>:
+    7fb0:	c0438159          	sfpload	L1,86,0,7
+
+00007fb4 <.LBB3573>:
+    7fb4:	01242023          	sw	s2,0(s0)
+    7fb8:	01442023          	sw	s4,0(s0)
+
+00007fbc <.LBB3534>:
+    7fbc:	00e42023          	sw	a4,0(s0)
+
+00007fc0 <.LBB3585>:
+    7fc0:	10000400          	ttreplay	0,16,0,0
+
+00007fc4 <.LBB4475>:
+    7fc4:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007fc8 <.LBB4515>:
+    7fc8:	c50ab6b5          	sfploadi	L4,-21075,2
+    7fcc:	c520f4a9          	sfploadi	L4,15658,8
+
+00007fd0 <.LBB4591>:
+    7fd0:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007fd4 <.LBB4631>:
+    7fd4:	c50aa8a1          	sfploadi	L4,-21976,2
+    7fd8:	c520f8a9          	sfploadi	L4,15914,8
+
+00007fdc <.LBB4707>:
+    7fdc:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007fe0 <.LBB4747>:
+    7fe0:	c50bffed          	sfploadi	L4,-5,2
+    7fe4:	c520fbfd          	sfploadi	L4,16127,8
+
+00007fe8 <.LBB4823>:
+    7fe8:	10005002          	sfpmad	L0,L0,L1,L4,0
+
+00007fec <.LBB4863>:
+    7fec:	f4000cc1          	sfpabs	L3,L3,0
+
+00007ff0 <.LBB4923>:
+    7ff0:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007ff4 <.LBB5071>:
+    7ff4:	24000c82          	sfpsetsgn	L2,L3,0x000,0
+
+00007ff8 <.LBB5123>:
+    7ff8:	10006802          	sfpmad	L0,L0,L1,L10,0
+
+00007ffc <.LBB5263>:
+    7ffc:	dc000045          	sfpexexp	L1,L0,1
+
+00008000 <.LBB5298>:
+    8000:	e4000851          	sfpiadd	L1,L2,0x000,4
+
+00008004 <.LBB5338>:
+    8004:	08000042          	sfpsetexp	L1,L0,0x000,0
+
+00008008 <.LBB5373>:
+    8008:	c8438159          	sfpstore	L1,86,0,7
+
+0000800c <.LBB6021>:
+    800c:	c0038101          	sfpload	L0,64,0,7
+
+00008010 <.LBB6027>:
+    8010:	c0438109          	sfpload	L1,66,0,7
+
+00008014 <.LBB6035>:
+    8014:	c0838141          	sfpload	L2,80,0,7
+
+00008018 <.LBB6043>:
+    8018:	c0c38149          	sfpload	L3,82,0,7
+
+0000801c <.LBB6051>:
+    801c:	c1038001          	sfpload	L4,0,0,7
+
+00008020 <.LBB6059>:
+    8020:	c1438009          	sfpload	L5,2,0,7
+
+00008024 <.LBB6067>:
+    8024:	c1838041          	sfpload	L6,16,0,7
+
+00008028 <.LBB6075>:
+    8028:	c1c38049          	sfpload	L7,18,0,7
+
+0000802c <.LBB6083>:
+    802c:	30000002          	sfptransp
+
+00008030 <.LBB6087>:
+    8030:	14280402          	sfpadd	L0,L0,L1,0
+
+00008034 <.LBB6130>:
+    8034:	14280802          	sfpadd	L0,L0,L2,0
+
+00008038 <.LBB6135>:
+    8038:	14280c02          	sfpadd	L0,L0,L3,0
+
+0000803c <.LBB6140>:
+    803c:	d0fa0001          	sfpmuli	L0,16000,0
+
+00008040 <.LBB5985>:
+    8040:	02412703          	lw	a4,36(sp)
+    8044:	04412783          	lw	a5,68(sp)
+    8048:	00f707b3          	add	a5,a4,a5
+    804c:	00f42023          	sw	a5,0(s0)
+    8050:	02012683          	lw	a3,32(sp)
+    8054:	04812783          	lw	a5,72(sp)
+    8058:	00f687b3          	add	a5,a3,a5
+    805c:	00f42023          	sw	a5,0(s0)
+
+00008060 <.LBB5979>:
+    8060:	18106502          	sfpmul	L4,L4,L1,0
+
+00008064 <.LBB5998>:
+    8064:	03812603          	lw	a2,56(sp)
+    8068:	04c12783          	lw	a5,76(sp)
+    806c:	00f607b3          	add	a5,a2,a5
+    8070:	00f42023          	sw	a5,0(s0)
+    8074:	03412583          	lw	a1,52(sp)
+    8078:	05012783          	lw	a5,80(sp)
+    807c:	00f587b3          	add	a5,a1,a5
+    8080:	00f42023          	sw	a5,0(s0)
+
+00008084 <.LBB5992>:
+    8084:	5c001046          	sfpgt	L1,L4,0,1
+
+00008088 <.LBB6170>:
+    8088:	f0000501          	sfpmov	L4,L1,0
+
+0000808c <.LBB6175>:
+    808c:	2800c02a          	sfpencc	0x003,10
+
+00008090 <.LBB6177>:
+    8090:	f0001049          	sfpmov	L1,L4,2
+    8094:	d1160041          	sfpmuli	L1,17792,0
+
+00008098 <.LBB6185>:
+    8098:	c8438301          	sfpstore	L1,192,0,7
+
+0000809c <.LBB6011>:
+    809c:	03012503          	lw	a0,48(sp)
+    80a0:	05412783          	lw	a5,84(sp)
+    80a4:	00f507b3          	add	a5,a0,a5
+    80a8:	00f42023          	sw	a5,0(s0)
+    80ac:	02c12803          	lw	a6,44(sp)
+    80b0:	05812783          	lw	a5,88(sp)
+    80b4:	00f807b3          	add	a5,a6,a5
+    80b8:	00f42023          	sw	a5,0(s0)
+
+000080bc <.LBB6005>:
+    80bc:	5c000506          	sfpgt	L4,L1,0,1
+
+000080c0 <.LBB6208>:
+    80c0:	f0000501          	sfpmov	L4,L1,0
+
+000080c4 <.LBB6213>:
+    80c4:	2800c02a          	sfpencc	0x003,10
+
+000080c8 <.LBB6215>:
+    80c8:	14292846          	sfpadd	L1,L4,L10,1
+
+000080cc <.LBB6227>:
+    80cc:	c8438311          	sfpstore	L1,196,0,7
+
+000080d0 <.LBB6238>:
+    80d0:	18102502          	sfpmul	L4,L4,L0,0
+
+000080d4 <.LBB6241>:
+    80d4:	c9038321          	sfpstore	L4,200,0,7
+
+000080d8 <.LBB6261>:
+    80d8:	c0038111          	sfpload	L0,68,0,7
+
+000080dc <.LBB6269>:
+    80dc:	c0438119          	sfpload	L1,70,0,7
+
+000080e0 <.LBB6277>:
+    80e0:	c0838151          	sfpload	L2,84,0,7
+
+000080e4 <.LBB6285>:
+    80e4:	c0c38159          	sfpload	L3,86,0,7
+
+000080e8 <.LBB6293>:
+    80e8:	c1038081          	sfpload	L4,32,0,7
+
+000080ec <.LBB6301>:
+    80ec:	c1438089          	sfpload	L5,34,0,7
+
+000080f0 <.LBB6309>:
+    80f0:	c18380c1          	sfpload	L6,48,0,7
+
+000080f4 <.LBB6317>:
+    80f4:	c1c380c9          	sfpload	L7,50,0,7
+
+000080f8 <.LBB6325>:
+    80f8:	30000002          	sfptransp
+
+000080fc <.LBB6329>:
+    80fc:	14280402          	sfpadd	L0,L0,L1,0
+
+00008100 <.LBB6372>:
+    8100:	14280802          	sfpadd	L0,L0,L2,0
+
+00008104 <.LBB6377>:
+    8104:	14280c02          	sfpadd	L0,L0,L3,0
+
+00008108 <.LBB6382>:
+    8108:	d0fa0001          	sfpmuli	L0,16000,0
+
+0000810c <.LBB6392>:
+    810c:	05c12783          	lw	a5,92(sp)
+    8110:	00f707b3          	add	a5,a4,a5
+    8114:	00f42023          	sw	a5,0(s0)
+    8118:	06012783          	lw	a5,96(sp)
+    811c:	00f687b3          	add	a5,a3,a5
+    8120:	00f42023          	sw	a5,0(s0)
+
+00008124 <.LBB6397>:
+    8124:	18106502          	sfpmul	L4,L4,L1,0
+
+00008128 <.LBB6404>:
+    8128:	06412783          	lw	a5,100(sp)
+    812c:	00f607b3          	add	a5,a2,a5
+    8130:	00f42023          	sw	a5,0(s0)
+    8134:	06812783          	lw	a5,104(sp)
+    8138:	00f587b3          	add	a5,a1,a5
+    813c:	00f42023          	sw	a5,0(s0)
+
+00008140 <.LBB6409>:
+    8140:	5c001046          	sfpgt	L1,L4,0,1
+
+00008144 <.LBB6424>:
+    8144:	f0000501          	sfpmov	L4,L1,0
+
+00008148 <.LBB6429>:
+    8148:	2800c02a          	sfpencc	0x003,10
+
+0000814c <.LBB6431>:
+    814c:	f0001049          	sfpmov	L1,L4,2
+    8150:	d1160041          	sfpmuli	L1,17792,0
+
+00008154 <.LBB6439>:
+    8154:	c8438309          	sfpstore	L1,194,0,7
+
+00008158 <.LBB6447>:
+    8158:	06c12783          	lw	a5,108(sp)
+    815c:	00f507b3          	add	a5,a0,a5
+    8160:	00f42023          	sw	a5,0(s0)
+    8164:	07012783          	lw	a5,112(sp)
+    8168:	00f807b3          	add	a5,a6,a5
+    816c:	00f42023          	sw	a5,0(s0)
+
+00008170 <.LBB6450>:
+    8170:	5c000506          	sfpgt	L4,L1,0,1
+
+00008174 <.LBB6468>:
+    8174:	f0000501          	sfpmov	L4,L1,0
+
+00008178 <.LBB6473>:
+    8178:	2800c02a          	sfpencc	0x003,10
+
+0000817c <.LBB6475>:
+    817c:	14292846          	sfpadd	L1,L4,L10,1
+
+00008180 <.LBB6487>:
+    8180:	c8438319          	sfpstore	L1,198,0,7
+
+00008184 <.LBB6498>:
+    8184:	18102502          	sfpmul	L4,L4,L0,0
+
+00008188 <.LBB6501>:
+    8188:	c9038329          	sfpstore	L4,202,0,7
+
+0000818c <.LBB6509>:
+    818c:	c4010001          	sfploadi	L0,16384,0
+
+00008190 <.LBB6515>:
+    8190:	44000302          	sfpconfig	12,0,0
+
+00008194 <.LBB6518>:
+    8194:	c0438321          	sfpload	L1,200,0,7
+
+00008198 <.LBB6525>:
+    8198:	64000402          	sfparecip	L0,L1,0
+
+0000819c <.LBB6532>:
+    819c:	100430ca          	sfpmad	L3,L1,L0,L12,2
+
+000081a0 <.LBB6553>:
+    81a0:	c4820001          	sfploadi	L2,-32768,0
+
+000081a4 <.LBB6570>:
+    81a4:	100c0886          	sfpmad	L2,L3,L0,L2,1
+
+000081a8 <.LBB6574>:
+    81a8:	5c000e46          	sfpgt	L9,L3,0,1
+
+000081ac <.LBB6592>:
+    81ac:	1004b046          	sfpmad	L1,L1,L2,L12,1
+
+000081b0 <.LBB6619>:
+    81b0:	c4c20001          	sfploadi	L3,-32768,0
+
+000081b4 <.LBB6631>:
+    81b4:	10084c02          	sfpmad	L0,L2,L1,L3,0
+
+000081b8 <.LBB6635>:
+    81b8:	2800c02a          	sfpencc	0x003,10
+
+000081bc <.LBB6642>:
+    81bc:	c0438311          	sfpload	L1,196,0,7
+
+000081c0 <.LBB6648>:
+    81c0:	18006402          	sfpmul	L0,L0,L1,0
+
+000081c4 <.LBB6653>:
+    81c4:	c8038311          	sfpstore	L0,196,0,7
+
+000081c8 <.LBB6661>:
+    81c8:	c0438329          	sfpload	L1,202,0,7
+
+000081cc <.LBB6668>:
+    81cc:	64000402          	sfparecip	L0,L1,0
+
+000081d0 <.LBB6675>:
+    81d0:	100430ca          	sfpmad	L3,L1,L0,L12,2
+
+000081d4 <.LBB6696>:
+    81d4:	c4820001          	sfploadi	L2,-32768,0
+
+000081d8 <.LBB6713>:
+    81d8:	100c0886          	sfpmad	L2,L3,L0,L2,1
+
+000081dc <.LBB6717>:
+    81dc:	5c000e46          	sfpgt	L9,L3,0,1
+
+000081e0 <.LBB6735>:
+    81e0:	1004b046          	sfpmad	L1,L1,L2,L12,1
+
+000081e4 <.LBB6762>:
+    81e4:	c4c20001          	sfploadi	L3,-32768,0
+
+000081e8 <.LBB6774>:
+    81e8:	10084c02          	sfpmad	L0,L2,L1,L3,0
+
+000081ec <.LBB6778>:
+    81ec:	2800c02a          	sfpencc	0x003,10
+
+000081f0 <.LBB6785>:
+    81f0:	c0438319          	sfpload	L1,198,0,7
+
+000081f4 <.LBB6791>:
+    81f4:	18006402          	sfpmul	L0,L0,L1,0
+
+000081f8 <.LBB6796>:
+    81f8:	c8038319          	sfpstore	L0,198,0,7
+
+000081fc <.LBB6804>:
+    81fc:	dc00003c          	ttsetrwc	0,0,0,0,0,15
+
+00008200 <.LBB6808>:
+    8200:	c409c861          	sfploadi	L0,29208,2
+    8204:	c420cec5          	sfploadi	L0,13233,8
+
+00008208 <.LBB6813>:
+    8208:	44000302          	sfpconfig	12,0,0
+
+0000820c <.LBB6816>:
+    820c:	c4080035          	sfploadi	L0,13,2
+    8210:	c422fa01          	sfploadi	L0,-16768,8
+
+00008214 <.LBB6821>:
+    8214:	44000342          	sfpconfig	13,0,0
+
+00008218 <.LBB6824>:
+    8218:	c40aaae5          	sfploadi	L0,-21831,2
+    821c:	c420faa9          	sfploadi	L0,16042,8
+
+00008220 <.LBB6829>:
+    8220:	44000382          	sfpconfig	14,0,0
+
+00008224 <.LBB6832>:
+    8224:	c0838311          	sfpload	L2,196,0,7
+
+00008228 <.LBB6839>:
+    8228:	1428a482          	sfpadd	L2,L2,L9,0
+
+0000822c <.LBB6861>:
+    822c:	c4c0fd01          	sfploadi	L3,16192,0
+
+00008230 <.LBB6870>:
+    8230:	e40008d9          	sfpiadd	L3,L2,0x000,6
+
+00008234 <.LBB6880>:
+    8234:	0c000cc6          	sfpsetman	L3,L3,0x000,1
+
+00008238 <.LBB6887>:
+    8238:	f0000c49          	sfpmov	L1,L3,2
+
+0000823c <.LM5537>:
+    823c:	e4000859          	sfpiadd	L1,L2,0x000,6
+
+00008240 <.LBB6901>:
+    8240:	c501ff01          	sfploadi	L4,32704,0
+
+00008244 <.LBB6910>:
+    8244:	14286c42          	sfpadd	L1,L1,L11,0
+
+00008248 <.LBB6924>:
+    8248:	58000a46          	sfple	L9,L2,0,1
+
+0000824c <.LBB6945>:
+    824c:	18046582          	sfpmul	L6,L1,L1,0
+
+00008250 <.LBB6954>:
+    8250:	c406a92d          	sfploadi	L0,-21941,1
+
+00008254 <.LBB6964>:
+    8254:	c544bb85          	sfploadi	L5,12001,1
+
+00008258 <.LBB6977>:
+    8258:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+0000825c <.LBB6981>:
+    825c:	c546c0c5          	sfploadi	L5,-20431,1
+
+00008260 <.LBB6995>:
+    8260:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+00008264 <.LBB6999>:
+    8264:	c544c275          	sfploadi	L5,12445,1
+
+00008268 <.LBB7013>:
+    8268:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+0000826c <.LBB7017>:
+    826c:	c546c551          	sfploadi	L5,-20140,1
+
+00008270 <.LBB7031>:
+    8270:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+00008274 <.LBB7035>:
+    8274:	c544c999          	sfploadi	L5,12902,1
+
+00008278 <.LBB7049>:
+    8278:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+0000827c <.LBB7053>:
+    827c:	f4000d41          	sfpabs	L5,L3,0
+
+00008280 <.LBB7060>:
+    8280:	10007402          	sfpmad	L0,L0,L1,L13,0
+
+00008284 <.LBB7077>:
+    8284:	40001542          	sfpcast	L5,L5,0
+
+00008288 <.LBB7088>:
+    8288:	10007802          	sfpmad	L0,L0,L1,L14,0
+
+0000828c <.LBB7107>:
+    828c:	c5c2fc01          	sfploadi	L7,-16640,0
+
+00008290 <.LBB7116>:
+    8290:	10005c02          	sfpmad	L0,L0,L1,L7,0
+
+00008294 <.LBB7117>:
+    8294:	dbffc885          	sfpdivp2	L2,L2,0xFFF,1
+
+00008298 <.LBB7124>:
+    8298:	10018402          	sfpmad	L0,L0,L6,L1,0
+
+0000829c <.LBB7137>:
+    829c:	240014c2          	sfpsetsgn	L3,L5,0x000,0
+
+000082a0 <.LBB7147>:
+    82a0:	100f0102          	sfpmad	L4,L3,L12,L0,0
+
+000082a4 <.LBB7166>:
+    82a4:	dc000805          	sfpexexp	L0,L2,1
+
+000082a8 <.LBB7177>:
+    82a8:	e7c04025          	sfpiadd	L0,L0,0xF01,9
+
+000082ac <.LBB7191>:
+    82ac:	1810a502          	sfpmul	L4,L4,L2,0
+
+000082b0 <.LBB7207>:
+    82b0:	2800c02a          	sfpencc	0x003,10
+
+000082b4 <.LBB7216>:
+    82b4:	f0001105          	sfpmov	L4,L4,1
+
+000082b8 <.LBB7218>:
+    82b8:	c9038201          	sfpstore	L4,128,0,7
+
+000082bc <.LBB7226>:
+    82bc:	c0838319          	sfpload	L2,198,0,7
+
+000082c0 <.LBB7233>:
+    82c0:	1428a482          	sfpadd	L2,L2,L9,0
+
+000082c4 <.LBB7255>:
+    82c4:	c4c0fd01          	sfploadi	L3,16192,0
+
+000082c8 <.LBB7264>:
+    82c8:	e40008d9          	sfpiadd	L3,L2,0x000,6
+
+000082cc <.LBB7274>:
+    82cc:	0c000cc6          	sfpsetman	L3,L3,0x000,1
+
+000082d0 <.LBB7281>:
+    82d0:	f0000c49          	sfpmov	L1,L3,2
+    82d4:	e4000859          	sfpiadd	L1,L2,0x000,6
+
+000082d8 <.LBB7295>:
+    82d8:	c501ff01          	sfploadi	L4,32704,0
+
+000082dc <.LBB7304>:
+    82dc:	14286c42          	sfpadd	L1,L1,L11,0
+
+000082e0 <.LBB7318>:
+    82e0:	58000a46          	sfple	L9,L2,0,1
+
+000082e4 <.LBB7339>:
+    82e4:	18046582          	sfpmul	L6,L1,L1,0
+
+000082e8 <.LBB7348>:
+    82e8:	c406a92d          	sfploadi	L0,-21941,1
+
+000082ec <.LBB7358>:
+    82ec:	c544bb85          	sfploadi	L5,12001,1
+
+000082f0 <.LBB7371>:
+    82f0:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+000082f4 <.LBB7375>:
+    82f4:	c546c0c5          	sfploadi	L5,-20431,1
+
+000082f8 <.LBB7389>:
+    82f8:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+000082fc <.LBB7393>:
+    82fc:	c544c275          	sfploadi	L5,12445,1
+
+00008300 <.LBB7407>:
+    8300:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+00008304 <.LBB7411>:
+    8304:	c546c551          	sfploadi	L5,-20140,1
+
+00008308 <.LBB7425>:
+    8308:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+0000830c <.LBB7429>:
+    830c:	c544c999          	sfploadi	L5,12902,1
+
+00008310 <.LBB7443>:
+    8310:	10005402          	sfpmad	L0,L0,L1,L5,0
+
+00008314 <.LBB7447>:
+    8314:	f4000d41          	sfpabs	L5,L3,0
+
+00008318 <.LBB7454>:
+    8318:	10007402          	sfpmad	L0,L0,L1,L13,0
+
+0000831c <.LBB7471>:
+    831c:	40001542          	sfpcast	L5,L5,0
+
+00008320 <.LBB7482>:
+    8320:	10007802          	sfpmad	L0,L0,L1,L14,0
+
+00008324 <.LBB7501>:
+    8324:	c5c2fc01          	sfploadi	L7,-16640,0
+
+00008328 <.LBB7510>:
+    8328:	10005c02          	sfpmad	L0,L0,L1,L7,0
+
+0000832c <.LBB7511>:
+    832c:	dbffc885          	sfpdivp2	L2,L2,0xFFF,1
+
+00008330 <.LBB7518>:
+    8330:	10018402          	sfpmad	L0,L0,L6,L1,0
+
+00008334 <.LBB7531>:
+    8334:	240014c2          	sfpsetsgn	L3,L5,0x000,0
+
+00008338 <.LBB7541>:
+    8338:	100f0102          	sfpmad	L4,L3,L12,L0,0
+
+0000833c <.LBB7560>:
+    833c:	dc000805          	sfpexexp	L0,L2,1
+
+00008340 <.LBB7571>:
+    8340:	e7c04025          	sfpiadd	L0,L0,0xF01,9
+
+00008344 <.LBB7585>:
+    8344:	1810a502          	sfpmul	L4,L4,L2,0
+
+00008348 <.LBB7601>:
+    8348:	2800c02a          	sfpencc	0x003,10
+
+0000834c <.LBB7610>:
+    834c:	f0001105          	sfpmov	L4,L4,1
+
+00008350 <.LBB7612>:
+    8350:	c9038209          	sfpstore	L4,130,0,7
+
+00008354 <.LBB7620>:
+    8354:	c4010001          	sfploadi	L0,16384,0
+
+00008358 <.LBB7626>:
+    8358:	44000302          	sfpconfig	12,0,0
+
+0000835c <.LBB7629>:
+    835c:	c0038311          	sfpload	L0,196,0,7
+
+00008360 <.LBB7637>:
+    8360:	14282802          	sfpadd	L0,L0,L10,0
+
+00008364 <.LBB7647>:
+    8364:	c0438301          	sfpload	L1,192,0,7
+
+00008368 <.LBB7655>:
+    8368:	18006402          	sfpmul	L0,L0,L1,0
+
+0000836c <.LBB7660>:
+    836c:	64000042          	sfparecip	L1,L0,0
+
+00008370 <.LBB7667>:
+    8370:	100070ca          	sfpmad	L3,L0,L1,L12,2
+
+00008374 <.LBB7688>:
+    8374:	c4820001          	sfploadi	L2,-32768,0
+
+00008378 <.LBB7705>:
+    8378:	100c4886          	sfpmad	L2,L3,L1,L2,1
+
+0000837c <.LBB7709>:
+    837c:	5c000e46          	sfpgt	L9,L3,0,1
+
+00008380 <.LBB7727>:
+    8380:	1000b006          	sfpmad	L0,L0,L2,L12,1
+
+00008384 <.LBB7754>:
+    8384:	c4c20001          	sfploadi	L3,-32768,0
+
+00008388 <.LBB7766>:
+    8388:	10080c42          	sfpmad	L1,L2,L0,L3,0
+
+0000838c <.LBB7770>:
+    838c:	2800c02a          	sfpencc	0x003,10
+
+00008390 <.LBB7777>:
+    8390:	c8438331          	sfpstore	L1,204,0,7
+
+00008394 <.LBB7783>:
+    8394:	c0038331          	sfpload	L0,204,0,7
+
+00008398 <.LBB7789>:
+    8398:	c0438331          	sfpload	L1,204,0,7
+
+0000839c <.LBB7797>:
+    839c:	c0838331          	sfpload	L2,204,0,7
+
+000083a0 <.LBB7805>:
+    83a0:	c0c38331          	sfpload	L3,204,0,7
+
+000083a4 <.LBB7813>:
+    83a4:	f0000109          	sfpmov	L4,L0,2
+    83a8:	f0000149          	sfpmov	L5,L0,2
+    83ac:	f0000189          	sfpmov	L6,L0,2
+    83b0:	f00001c9          	sfpmov	L7,L0,2
+    83b4:	30000002          	sfptransp
+
+000083b8 <.LBB7817>:
+    83b8:	c8038341          	sfpstore	L0,208,0,7
+
+000083bc <.LBB7863>:
+    83bc:	c8438349          	sfpstore	L1,210,0,7
+
+000083c0 <.LBB7869>:
+    83c0:	c8838351          	sfpstore	L2,212,0,7
+
+000083c4 <.LBB7875>:
+    83c4:	c8c38359          	sfpstore	L3,214,0,7
+
+000083c8 <.LBB7881>:
+    83c8:	c0038319          	sfpload	L0,198,0,7
+
+000083cc <.LBB7889>:
+    83cc:	14282802          	sfpadd	L0,L0,L10,0
+
+000083d0 <.LBB7899>:
+    83d0:	c0438309          	sfpload	L1,194,0,7
+
+000083d4 <.LBB7907>:
+    83d4:	18006402          	sfpmul	L0,L0,L1,0
+
+000083d8 <.LBB7912>:
+    83d8:	64000042          	sfparecip	L1,L0,0
+
+000083dc <.LBB7919>:
+    83dc:	100070ca          	sfpmad	L3,L0,L1,L12,2
+
+000083e0 <.LBB7940>:
+    83e0:	c4820001          	sfploadi	L2,-32768,0
+
+000083e4 <.LBB7957>:
+    83e4:	100c4886          	sfpmad	L2,L3,L1,L2,1
+
+000083e8 <.LBB7961>:
+    83e8:	5c000e46          	sfpgt	L9,L3,0,1
+
+000083ec <.LBB7979>:
+    83ec:	1000b006          	sfpmad	L0,L0,L2,L12,1
+
+000083f0 <.LBB8006>:
+    83f0:	c4c20001          	sfploadi	L3,-32768,0
+
+000083f4 <.LBB8018>:
+    83f4:	10080c42          	sfpmad	L1,L2,L0,L3,0
+
+000083f8 <.LBB8022>:
+    83f8:	2800c02a          	sfpencc	0x003,10
+
+000083fc <.LBB8029>:
+    83fc:	c8438339          	sfpstore	L1,206,0,7
+
+00008400 <.LBB8035>:
+    8400:	c0038339          	sfpload	L0,206,0,7
+
+00008404 <.LBB8041>:
+    8404:	c0438339          	sfpload	L1,206,0,7
+
+00008408 <.LBB8049>:
+    8408:	c0838339          	sfpload	L2,206,0,7
+
+0000840c <.LBB8057>:
+    840c:	c0c38339          	sfpload	L3,206,0,7
+
+00008410 <.LBB8065>:
+    8410:	f0000109          	sfpmov	L4,L0,2
+    8414:	f0000149          	sfpmov	L5,L0,2
+    8418:	f0000189          	sfpmov	L6,L0,2
+    841c:	f00001c9          	sfpmov	L7,L0,2
+    8420:	30000002          	sfptransp
+
+00008424 <.LBB8069>:
+    8424:	c8038361          	sfpstore	L0,216,0,7
+
+00008428 <.LBB8115>:
+    8428:	c8438369          	sfpstore	L1,218,0,7
+
+0000842c <.LBB8121>:
+    842c:	c8838371          	sfpstore	L2,220,0,7
+
+00008430 <.LBB8127>:
+    8430:	c8c38379          	sfpstore	L3,222,0,7
+
+00008434 <.LBB8140>:
+    8434:	07812f03          	lw	t5,120(sp)
+    8438:	07c12603          	lw	a2,124(sp)
+    843c:	08012883          	lw	a7,128(sp)
+    8440:	08412803          	lw	a6,132(sp)
+    8444:	08812303          	lw	t1,136(sp)
+    8448:	08c12e83          	lw	t4,140(sp)
+    844c:	09012f83          	lw	t6,144(sp)
+    8450:	09412e03          	lw	t3,148(sp)
+    8454:	09812283          	lw	t0,152(sp)
+
+00008458 <.LBB8134>:
+    8458:	00000793          	li	a5,0
+
+0000845c <.LBB8399>:
+    845c:	00000693          	li	a3,0
+
+00008460 <.LM7474>:
+    8460:	00400513          	li	a0,4
+    8464:	01212e23          	sw	s2,28(sp)
+
+00008468 <.L23>:
+    8468:	ffe6f713          	andi	a4,a3,-2
+
+0000846c <.LM7478>:
+    846c:	03470713          	addi	a4,a4,52
+
+00008470 <.LM7479>:
+    8470:	0016f593          	andi	a1,a3,1
+
+00008474 <.LM7480>:
+    8474:	00b705b3          	add	a1,a4,a1
+    8478:	00159713          	slli	a4,a1,0x1
+
+0000847c <.LBB8144>:
+    847c:	2055c5b3          	sh2add	a1,a1,t0
+    8480:	00b42023          	sw	a1,0(s0)
+
+00008484 <.LBB8161>:
+    8484:	00ff85b3          	add	a1,t6,a5
+    8488:	00b42023          	sw	a1,0(s0)
+
+0000848c <.LBB8228>:
+    848c:	18042442          	sfpmul	L1,L1,L0,0
+
+00008490 <.LBB8272>:
+    8490:	00ff05b3          	add	a1,t5,a5
+    8494:	00b42023          	sw	a1,0(s0)
+
+00008498 <.LBB8353>:
+    8498:	00478593          	addi	a1,a5,4
+
+0000849c <.LBB8179>:
+    849c:	00be83b3          	add	t2,t4,a1
+    84a0:	00742023          	sw	t2,0(s0)
+
+000084a4 <.LBB8238>:
+    84a4:	18042442          	sfpmul	L1,L1,L0,0
+
+000084a8 <.LBB8282>:
+    84a8:	00bd85b3          	add	a1,s11,a1
+    84ac:	00b42023          	sw	a1,0(s0)
+
+000084b0 <.LBB8358>:
+    84b0:	00878593          	addi	a1,a5,8
+
+000084b4 <.LBB8180>:
+    84b4:	00b303b3          	add	t2,t1,a1
+    84b8:	00742023          	sw	t2,0(s0)
+
+000084bc <.LBB8240>:
+    84bc:	18042442          	sfpmul	L1,L1,L0,0
+
+000084c0 <.LBB8284>:
+    84c0:	00bd05b3          	add	a1,s10,a1
+    84c4:	00b42023          	sw	a1,0(s0)
+
+000084c8 <.LBB8363>:
+    84c8:	00c78593          	addi	a1,a5,12
+
+000084cc <.LBB8181>:
+    84cc:	00b803b3          	add	t2,a6,a1
+    84d0:	00742023          	sw	t2,0(s0)
+
+000084d4 <.LBB8242>:
+    84d4:	18042402          	sfpmul	L0,L1,L0,0
+
+000084d8 <.LBB8286>:
+    84d8:	00bc05b3          	add	a1,s8,a1
+    84dc:	00b42023          	sw	a1,0(s0)
+
+000084e0 <.LBB8392>:
+    84e0:	00170713          	addi	a4,a4,1
+
+000084e4 <.LBB8149>:
+    84e4:	21c72733          	sh1add	a4,a4,t3
+    84e8:	00e42023          	sw	a4,0(s0)
+
+000084ec <.LBB8165>:
+    84ec:	00278713          	addi	a4,a5,2
+
+000084f0 <.LBB8182>:
+    84f0:	00e885b3          	add	a1,a7,a4
+    84f4:	00b42023          	sw	a1,0(s0)
+
+000084f8 <.LBB8244>:
+    84f8:	18042442          	sfpmul	L1,L1,L0,0
+
+000084fc <.LBB8288>:
+    84fc:	00ec8733          	add	a4,s9,a4
+    8500:	00e42023          	sw	a4,0(s0)
+
+00008504 <.LBB8373>:
+    8504:	00678713          	addi	a4,a5,6
+
+00008508 <.LBB8183>:
+    8508:	00e605b3          	add	a1,a2,a4
+    850c:	00b42023          	sw	a1,0(s0)
+
+00008510 <.LBB8246>:
+    8510:	18042442          	sfpmul	L1,L1,L0,0
+
+00008514 <.LBB8290>:
+    8514:	00eb8733          	add	a4,s7,a4
+    8518:	00e42023          	sw	a4,0(s0)
+
+0000851c <.LBB8215>:
+    851c:	01012583          	lw	a1,16(sp)
+
+00008520 <.LBB8380>:
+    8520:	00a78713          	addi	a4,a5,10
+
+00008524 <.LBB8184>:
+    8524:	00e585b3          	add	a1,a1,a4
+    8528:	00b42023          	sw	a1,0(s0)
+
+0000852c <.LBB8249>:
+    852c:	18042442          	sfpmul	L1,L1,L0,0
+
+00008530 <.LBB8292>:
+    8530:	00812583          	lw	a1,8(sp)
+    8534:	00e58733          	add	a4,a1,a4
+    8538:	00e42023          	sw	a4,0(s0)
+
+0000853c <.LBB8217>:
+    853c:	00c12583          	lw	a1,12(sp)
+
+00008540 <.LBB8387>:
+    8540:	00e78713          	addi	a4,a5,14
+
+00008544 <.LBB8185>:
+    8544:	00e585b3          	add	a1,a1,a4
+    8548:	00b42023          	sw	a1,0(s0)
+
+0000854c <.LBB8252>:
+    854c:	18042402          	sfpmul	L0,L1,L0,0
+
+00008550 <.LBB8294>:
+    8550:	00412583          	lw	a1,4(sp)
+    8554:	00e58733          	add	a4,a1,a4
+    8558:	00e42023          	sw	a4,0(s0)
+
+0000855c <.LBE8142>:
+    855c:	00168693          	addi	a3,a3,1
+
+00008560 <.LM7807>:
+    8560:	01078793          	addi	a5,a5,16
+    8564:	f0a692e3          	bne	a3,a0,8468 <.L23>
+
+00008568 <.LBB8400>:
+    8568:	01c12903          	lw	s2,28(sp)
+
+0000856c <.LBB8405>:
+    856c:	dc000010          	ttsetrwc	0,0,0,0,0,4
+
+00008570 <.LBB8579>:
+    8570:	c8300002          	ttsetc16	12,0
+
+00008574 <.LM7822>:
+    8574:	c8700042          	ttsetc16	28,16
+
+00008578 <.LM7824>:
+    8578:	c8bc0002          	ttsetc16	47,0
+
+0000857c <.LBB8586>:
+    857c:	c8340002          	ttsetc16	13,0
+
+00008580 <.LM7830>:
+    8580:	c8740002          	ttsetc16	29,0
+
+00008584 <.LM7832>:
+    8584:	c8c00002          	ttsetc16	48,0
+
+00008588 <.LBB8588>:
+    8588:	c8380042          	ttsetc16	14,16
+
+0000858c <.LM7838>:
+    858c:	c8780042          	ttsetc16	30,16
+
+00008590 <.LM7840>:
+    8590:	c8c40002          	ttsetc16	49,0
+
+00008594 <.LBB8590>:
+    8594:	c83c0202          	ttsetc16	15,128
+
+00008598 <.LM7846>:
+    8598:	c87c2002          	ttsetc16	31,2048
+
+0000859c <.LM7848>:
+    859c:	c8c80002          	ttsetc16	50,0
+
+000085a0 <.LBB8592>:
+    85a0:	10100404          	ttreplay	16,16,0,1
+
+000085a4 <.LBB8597>:
+    85a4:	2a818000          	ttmovd2b	1,16,1,2,0
+
+000085a8 <.LM7858>:
+    85a8:	2aa18010          	ttmovd2b	1,20,1,2,4
+
+000085ac <.LM7859>:
+    85ac:	2ac18020          	ttmovd2b	1,24,1,2,8
+
+000085b0 <.LM7860>:
+    85b0:	2ae18030          	ttmovd2b	1,28,1,2,12
+
+000085b4 <.LM7861>:
+    85b4:	58000000          	tttrnspsrcb
+
+000085b8 <.LM7862>:
+    85b8:	2c018040          	ttmovb2a	0,1,2,16
+
+000085bc <.LM7863>:
+    85bc:	2c218050          	ttmovb2a	4,1,2,20
+
+000085c0 <.LM7864>:
+    85c0:	2c418060          	ttmovb2a	8,1,2,24
+
+000085c4 <.LM7865>:
+    85c4:	28818000          	ttmovd2b	0,16,1,2,0
+
+000085c8 <.LM7866>:
+    85c8:	28a18010          	ttmovd2b	0,20,1,2,4
+
+000085cc <.LM7867>:
+    85cc:	28c18020          	ttmovd2b	0,24,1,2,8
+
+000085d0 <.LM7868>:
+    85d0:	28e18030          	ttmovd2b	0,28,1,2,12
+
+000085d4 <.LM7869>:
+    85d4:	58000000          	tttrnspsrcb
+
+000085d8 <.LM7870>:
+    85d8:	4c818000          	ttmovb2d	0,16,1,4,0
+
+000085dc <.LM7871>:
+    85dc:	4ca18010          	ttmovb2d	0,20,1,4,4
+
+000085e0 <.LM7872>:
+    85e0:	4cc18020          	ttmovb2d	0,24,1,4,8
+
+000085e4 <.LBB8599>:
+    85e4:	01412703          	lw	a4,20(sp)
+    85e8:	00000793          	li	a5,0
+    85ec:	00f72023          	sw	a5,0(a4)
+    85f0:	00072783          	lw	a5,0(a4)
+    85f4:	00f07033          	and	zero,zero,a5
+
+000085f8 <.LBE8602>:
+    85f8:	00d4a023          	sw	a3,0(s1)
+
+000085fc <.LM7888>:
+    85fc:	0164a223          	sw	s6,4(s1)
+
+00008600 <.LM7890>:
+    8600:	0154a423          	sw	s5,8(s1)
+
+00008604 <.LM7892>:
+    8604:	0154a623          	sw	s5,12(s1)
+
+00008608 <.LM7894>:
+    8608:	040407b7          	lui	a5,0x4040
+
+0000860c <.LM7896>:
+    860c:	0154a823          	sw	s5,16(s1)
+
+00008610 <.LM7897>:
+    8610:	08078793          	addi	a5,a5,128 # 4040080 <trisck.cc.affc4ace+0x402b389>
+    8614:	00f4aa23          	sw	a5,20(s1)
+
+00008618 <.LM7899>:
+    8618:	0b18a7b7          	lui	a5,0xb18a
+    861c:	01c78793          	addi	a5,a5,28 # b18a01c <__tt_event_descriptor_meta_end+0x4a8a01c>
+
+00008620 <.LM7901>:
+    8620:	0b18e737          	lui	a4,0xb18e
+
+00008624 <.LM7902>:
+    8624:	00f4ac23          	sw	a5,24(s1)
+
+00008628 <.LM7903>:
+    8628:	01c70713          	addi	a4,a4,28 # b18e01c <__tt_event_descriptor_meta_end+0x4a8e01c>
+    862c:	00e4ae23          	sw	a4,28(s1)
+
+00008630 <.LM7905>:
+    8630:	02f4a023          	sw	a5,32(s1)
+
+00008634 <.LBB8605>:
+    8634:	c81c0002          	ttsetc16	7,0
+
+00008638 <.LBB8606>:
+    8638:	8101a783          	lw	a5,-2032(gp) # ffb00000 <_ZN7ckernel14dest_offset_idE>
+
+0000863c <.LBE8612>:
+    863c:	b20106b7          	lui	a3,0xb2010
+
+00008640 <.LBB8615>:
+    8640:	00f03733          	snez	a4,a5
+    8644:	00971713          	slli	a4,a4,0x9
+
+00008648 <.LBE8615>:
+    8648:	00d70733          	add	a4,a4,a3
+    864c:	00e42023          	sw	a4,0(s0)
+
+00008650 <.LBB8616>:
+    8650:	dc00003c          	ttsetrwc	0,0,0,0,0,15
+
+00008654 <.LBE8616>:
+    8654:	88802642          	ttstallwait	64,2448
+
+00008658 <.LBB8618>:
+    8658:	8381a703          	lw	a4,-1992(gp) # ffb00028 <_ZN7ckernel4mathL16src_zero_flag_hwE>
+    865c:	01670663          	beq	a4,s6,8668 <.L24>
+
+00008660 <.LM7923>:
+    8660:	128000ef          	jal	8788 <_ZN7ckernel4math21_apply_src_zero_flag_Em.constprop.0>
+
+00008664 <.LBB8651>:
+    8664:	8101a783          	lw	a5,-2032(gp) # ffb00000 <_ZN7ckernel14dest_offset_idE>
+
+00008668 <.L24>:
+    8668:	c8080006          	ttsetc16	2,1
+
+0000866c <.LBB8623>:
+    866c:	d4782806          	ttrmwcib2	30,10,1
+
+00008670 <.LBB8626>:
+    8670:	06000000          	ttmop	1,0,0
+
+00008674 <.LBB8628>:
+    8674:	d4782006          	ttrmwcib2	30,8,1
+
+00008678 <.LBB8631>:
+    8678:	10180200          	ttreplay	24,8,0,0
+
+0000867c <.LBE8631>:
+    867c:	4ce08030          	ttmovb2d	0,28,0,4,12
+
+00008680 <.LBB8633>:
+    8680:	10180200          	ttreplay	24,8,0,0
+
+00008684 <.LBE8633>:
+    8684:	4ce08030          	ttmovb2d	0,28,0,4,12
+
+00008688 <.LBB8635>:
+    8688:	10180200          	ttreplay	24,8,0,0
+
+0000868c <.LBE8635>:
+    868c:	4ce08030          	ttmovb2d	0,28,0,4,12
+
+00008690 <.LBB8637>:
+    8690:	10180200          	ttreplay	24,8,0,0
+
+00008694 <.LBE8637>:
+    8694:	4ce38030          	ttmovb2d	0,28,3,4,12
+
+00008698 <.LBB8639>:
+    8698:	d8800006          	ttrmwcib3	32,0,1
+
+0000869c <.LBB8642>:
+    869c:	d4780006          	ttrmwcib2	30,0,1
+
+000086a0 <.LBE8642>:
+    86a0:	4a018000          	ttmova2d	1,0,1,2,0
+
+000086a4 <.LM7960>:
+    86a4:	4a418020          	ttmova2d	1,8,1,2,8
+
+000086a8 <.LM7961>:
+    86a8:	4a818040          	ttmova2d	1,16,1,2,16
+
+000086ac <.LM7962>:
+    86ac:	4ac18060          	ttmova2d	1,24,1,2,24
+
+000086b0 <.LM7963>:
+    86b0:	4b018080          	ttmova2d	1,32,1,2,32
+
+000086b4 <.LM7964>:
+    86b4:	4b4180a0          	ttmova2d	1,40,1,2,40
+
+000086b8 <.LM7965>:
+    86b8:	4b8180c0          	ttmova2d	1,48,1,2,48
+
+000086bc <.LM7966>:
+    86bc:	4bc180e0          	ttmova2d	1,56,1,2,56
+
+000086c0 <.LM7967>:
+    86c0:	c8080002          	ttsetc16	2,0
+
+000086c4 <.LBB8645>:
+    86c4:	d8808006          	ttrmwcib3	32,32,1
+
+000086c8 <.LBE8621>:
+    86c8:	df00001c          	ttsetrwc	3,0,0,0,0,7
+
+000086cc <.LBB8665>:
+    86cc:	88042042          	ttstallwait	2,2064
+
+000086d0 <.LM7974>:
+    86d0:	90000022          	ttsempost	2
+
+000086d4 <.LBB8659>:
+    86d4:	40fb0733          	sub	a4,s6,a5
+
+000086d8 <.LM7977>:
+    86d8:	80e1a823          	sw	a4,-2032(gp) # ffb00000 <_ZN7ckernel14dest_offset_idE>
+
+000086dc <.LBE8659>:
+    86dc:	89002042          	ttstallwait	128,2064
+
+000086e0 <.LBB8660>:
+    86e0:	fff78793          	addi	a5,a5,-1
+
+000086e4 <.LM7981>:
+    86e4:	00f037b3          	snez	a5,a5
+
+000086e8 <.LBE8660>:
+    86e8:	b2010737          	lui	a4,0xb2010
+
+000086ec <.LBB8663>:
+    86ec:	00979793          	slli	a5,a5,0x9
+
+000086f0 <.LBE8663>:
+    86f0:	00e787b3          	add	a5,a5,a4
+    86f4:	00f42023          	sw	a5,0(s0)
+
+000086f8 <.LBE8668>:
+    86f8:	01812783          	lw	a5,24(sp)
+
+000086fc <.LM7991>:
+    86fc:	07412703          	lw	a4,116(sp)
+
+00008700 <.LM7992>:
+    8700:	00178793          	addi	a5,a5,1
+    8704:	00f12c23          	sw	a5,24(sp)
+
+00008708 <.LM7993>:
+    8708:	bce79063          	bne	a5,a4,7ac8 <.L25>
+
+0000870c <.L26>:
+    870c:	ffec17b7          	lui	a5,0xffec1
+    8710:	0007a783          	lw	a5,0(a5) # ffec1000 <__instrn_buffer+0x81000>
+    8714:	00f07033          	and	zero,zero,a5
+
+00008718 <.LBE8677>:
+    8718:	0ff7f393          	zext.b	t2,a5
+
+0000871c <.LM8026>:
+    871c:	a407d863          	bgez	a5,796c <.L21>
+    8720:	0e412483          	lw	s1,228(sp)
+    8724:	0e012903          	lw	s2,224(sp)
+    8728:	0d812a03          	lw	s4,216(sp)
+    872c:	0d412a83          	lw	s5,212(sp)
+    8730:	0d012b03          	lw	s6,208(sp)
+    8734:	0cc12b83          	lw	s7,204(sp)
+    8738:	0c812c03          	lw	s8,200(sp)
+    873c:	0c412c83          	lw	s9,196(sp)
+    8740:	0c012d03          	lw	s10,192(sp)
+    8744:	0bc12d83          	lw	s11,188(sp)
+
+00008748 <.L31>:
+    8748:	0ec12083          	lw	ra,236(sp)
+    874c:	0e812403          	lw	s0,232(sp)
+    8750:	0dc12983          	lw	s3,220(sp)
+    8754:	00000513          	li	a0,0
+    8758:	0f010113          	addi	sp,sp,240
+
+0000875c <.LM8030>:
+    875c:	00008067          	ret
+
+00008760 <.L28>:
+    8760:	00068793          	mv	a5,a3
+    8764:	f39fe06f          	j	769c <.L7>
+
+00008768 <_ZN7ckernel4math21_apply_src_zero_flag_Em>:
+    8768:	b3010737          	lui	a4,0xb3010
+    876c:	00851793          	slli	a5,a0,0x8
+    8770:	00270713          	addi	a4,a4,2 # b3010002 <__tt_event_descriptor_meta_end+0xac910002>
+
+00008774 <.LBB12>:
+    8774:	00e787b3          	add	a5,a5,a4
+    8778:	ffe40737          	lui	a4,0xffe40
+
+0000877c <.LBE12>:
+    877c:	82a1ac23          	sw	a0,-1992(gp) # ffb00028 <_ZN7ckernel4mathL16src_zero_flag_hwE>
+
+00008780 <.LBB13>:
+    8780:	00f72023          	sw	a5,0(a4) # ffe40000 <__instrn_buffer>
+
+00008784 <.LBE13>:
+    8784:	00008067          	ret
+
+00008788 <_ZN7ckernel4math21_apply_src_zero_flag_Em.constprop.0>:
+    8788:	00100713          	li	a4,1
+    878c:	82e1ac23          	sw	a4,-1992(gp) # ffb00028 <_ZN7ckernel4mathL16src_zero_flag_hwE>
+
+00008790 <.LBB14>:
+    8790:	cc04040a          	ttrmwcib0	1,1,2
+
+00008794 <.LBE14>:
+    8794:	00008067          	ret

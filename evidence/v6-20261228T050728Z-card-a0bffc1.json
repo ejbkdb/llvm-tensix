@@ -1,0 +1,71 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels 'k22*' --procs ncrisc --cc work/out/HW/v6-7a7-reader-loop-150/clang++",
+ "seed": null,
+ "started": "2026-12-28T05:07:28Z",
+ "seconds": 282.6,
+ "counts": {
+  "runs_test": 3,
+  "runs_test_equal": 3,
+  "runs_ref": 3,
+  "runs_ref_equal": 3,
+  "frames_each": 2400,
+  "modes_with_speed_judged": 1,
+  "modes_too_slow": 0,
+  "kilocycles_per_frame_median_resident_ref": 5302,
+  "kilocycles_per_frame_median_resident_test": 5429
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a0bffc158a6a6ce0ec3c5dd0d2623e81bab8afd7",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "7a7ab88a82644fa25b378dee4e55292be38ce3eb",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 42
+   }
+  },
+  "test": {
+   "program": "work/out/HW/v6-7a7-reader-loop-150/clang++",
+   "sha256": "45dfe3cfc461f94b41a8b186d9ef17101fa3606162c08cd3e265d112e3fc1cac",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 39,
+    "clang version 24.0.0git": 3
+   },
+   "stands_before": "work/out/HW/clang-b2-7a7ab88a8/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "command: checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels k22* --procs ncrisc --cc work/out/HW/v6-7a7-reader-loop-150/clang++",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T050728Z-card-a0bffc1.log",
+  "sha256": "7259194c6ae849a05cbe9ba3d52f5c464452f24d919021c31a0f54ad039cb609",
+  "bytes": 9539
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "check": "v3.nowait",
+ "result": "pass",
+ "target": "simulator",
+ "package": "H0",
+ "command": "python3 tools/trace/evidence.py run --check v3.nowait --target simulator --ids FND-005 -- env FAULT=nowait EVIDENCE=off checks/v3/run.py --cc checks/H0/bad/g++",
+ "seed": null,
+ "started": "2026-12-27T22:13:32Z",
+ "seconds": 1.5,
+ "counts": {
+  "commands": 1
+ },
+ "failures": [],
+ "ids": [
+  "FND-005"
+ ],
+ "repo": {
+  "commit": "d23bf33f153932aca65219542aa80d731fa7542e",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.nowait-20261227T221332Z-simulator-d23bf33.log",
+  "sha256": "db1c34777676dec3019c255957551d5851a9ce4c5fc5ed1c1eae501ab57256ab",
+  "bytes": 131
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

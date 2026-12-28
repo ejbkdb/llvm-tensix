@@ -1,0 +1,55 @@
+{
+ "format": 2,
+ "check": "v4a",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4a-llvm-d814-narrow --kind v4a-narrow --check v4a --first 1800 -e JOBS=8 -- bash -c 'checks/hw/gate.sh work/out/HW/v4a-card-d814n work/out/HW/clang-tensix-d814b8df6/bin/clang++ work/out/HW/v4a-card-gcc-b6b && exec checks/hw/v4a_job.py work/out/HW/v4a-card-d814n-results --card --quick --cc work/out/HW/v4a-card-d814n/clang++ --files test_topk_narrow_tag.py'",
+ "seed": null,
+ "started": "2026-12-28T11:30:30Z",
+ "seconds": 314.9,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 10
+ },
+ "failures": [
+  "FAIL no test passed",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:6-stimuli_class:mixed_sign_ties]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=6 | stimuli_class=\"mixed_sign_ties\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/48e0e3fc95783ddfc7e5e8e26ea1434b8",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:6-stimuli_class:neg_ties]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=6 | stimuli_class=\"neg_ties\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/48e0e3fc95783ddfc7e5e8e26ea1434b887cbbe1a31d5a3",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:6-stimuli_class:signed_zero]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=6 | stimuli_class=\"signed_zero\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/48e0e3fc95783ddfc7e5e8e26ea1434b887cbbe1a",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:6-stimuli_class:tie_straddle_k]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=6 | stimuli_class=\"tie_straddle_k\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/48e0e3fc95783ddfc7e5e8e26ea1434b887",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:8-stimuli_class:mixed_sign_ties]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=8 | stimuli_class=\"mixed_sign_ties\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/f47b66c6afd907ce91c96a4870bdd34f7",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:8-stimuli_class:neg_ties]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=8 | stimuli_class=\"neg_ties\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/f47b66c6afd907ce91c96a4870bdd34f73410db9daef0a6",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:8-stimuli_class:signed_zero]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=8 | stimuli_class=\"signed_zero\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/f47b66c6afd907ce91c96a4870bdd34f73410db9d",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Ascending-tag_bits:8-stimuli_class:tie_straddle_k]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Ascending | tag_bits=8 | stimuli_class=\"tie_straddle_k\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/f47b66c6afd907ce91c96a4870bdd34f734",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Descending-tag_bits:6-stimuli_class:mixed_sign_ties]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Descending | tag_bits=6 | stimuli_class=\"mixed_sign_ties\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/77d1a35800334d723a1aff335ae42c1",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Descending-tag_bits:6-stimuli_class:neg_ties]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Descending | tag_bits=6 | stimuli_class=\"neg_ties\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/77d1a35800334d723a1aff335ae42c1b734992cae8114",
+  "FAIL test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction:Descending-tag_bits:6-stimuli_class:signed_zero]: failed, GCC passed: \u2a2f test_topk_narrow_tag.py::test_topk_narrow_rank_tag[sort_direction=TopKSortDirection.Descending | tag_bits=6 | stimuli_class=\"signed_zero\"] Error type: FileNotFoundError / /tmp/llkfnffgp_x/tt-llk-build/sources/topk_test.cpp/77d1a35800334d723a1aff335ae42c1b734992c"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "2c1d2036e4451c6700f8084d94e7ead21ce2b143",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v4a-card-d814n work/out/HW/clang-tensix-d814b8df6/bin/clang++ work/out/HW/v4a-card-gcc-b6b && exec checks/hw/v4a_job.py work/out/HW/v4a-card-d814n-results --card --quick --cc work/out/HW/v4a-card-d814n/clang++ --files test_topk_narrow_tag.py\nThe host before it: 135 GB of memory free, load 67.06 103.78 105.82\nIts summary: =================================== FAILURES =================================== | V4a {'failed': 16}; binaries: {'clang version 24.0.0git': 5} | V4a FAIL: 17 problems, logs in work/out/HW/v4-llk-irp_1jgv\nCompilers the check read from the binaries, as printed in its log: clang version 24.0.0git': 5}",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261228T113030Z-card-2c1d203.log",
+  "sha256": "30dcdfab893d153393ead5de1dd9770eb814a5f02cdd77c0e6031280db268482",
+  "bytes": 16390
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

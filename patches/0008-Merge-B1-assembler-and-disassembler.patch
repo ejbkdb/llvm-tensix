@@ -1,0 +1,369 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:45:50 -0700
+Subject: [PATCH] Merge B1: assembler and disassembler
+
+- [B1] [RISCV] Disassemble Tensix instructions with any vector register
+- [B1] [RISCV] Accept .ttinsn as compilers and firmware write it
+- [B1] [RISCV] Accept version 2.0 of I, A, F and D in arch strings
+- [B1] [RISCV] Name the operand in errors about Tensix instructions
+- [B1] [RISCV] Test the syntax of Tenstorrent's assembler and compiler
+---
+diff --git a/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp b/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
+index 012f954137bc..d10a585b9a2d 100644
+--- a/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
++++ b/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
+@@ -102,6 +102,7 @@ class RISCVAsmParser : public MCTargetAsmParser {
+   };
+ 
+   std::string getCustomOperandDiag(unsigned MatchError);
++  std::string getTensixOperandDiag(const NearMissInfo &Miss, StringRef Diag);
+ 
+   void FilterNearMisses(SmallVectorImpl<NearMissInfo> &NearMissesIn,
+                         SmallVectorImpl<NearMissMessage> &NearMissesOut,
+@@ -1608,6 +1609,226 @@ std::string RISCVAsmParser::getCustomOperandDiag(unsigned MatchError) {
+   }
+ }
+ 
++// The name that an operand of a Tensix instruction has in Tenstorrent's
++// documents and macros. TableGen gives operands numbers, not names. A name that
++// no instruction has does not compile, and diagnostics.s fails if one is
++// missing.
++static StringRef getTensixOperandName(unsigned Opcode, unsigned OpIdx) {
++  switch (RISCV::getOperandIdxName(Opcode, OpIdx)) {
++#define TT_OPERAND(NAME)                                                       \
++  case RISCV::OpName::NAME:                                                    \
++    return #NAME;
++    TT_OPERAND(addr_mod)
++    TT_OPERAND(addr_mode)
++    TT_OPERAND(AddrCntContext)
++    TT_OPERAND(AddrCntContextId)
++    TT_OPERAND(AddrMode)
++    TT_OPERAND(AddrRegIndex)
++    TT_OPERAND(AddrSel)
++    TT_OPERAND(AutoIncContextID)
++    TT_OPERAND(AutoIncSpec)
++    TT_OPERAND(Bank_Clr_Ctrl)
++    TT_OPERAND(bank_mask)
++    TT_OPERAND(BitMask)
++    TT_OPERAND(ByteOffset)
++    TT_OPERAND(CfgContext)
++    TT_OPERAND(CfgContextCntInc)
++    TT_OPERAND(CfgContextId)
++    TT_OPERAND(CfgReg)
++    TT_OPERAND(CfgRegAddr)
++    TT_OPERAND(Ch0_X)
++    TT_OPERAND(Ch0_Y)
++    TT_OPERAND(Ch1_X)
++    TT_OPERAND(Ch1_Y)
++    TT_OPERAND(ChannelIndex)
++    TT_OPERAND(clear_ab_vld)
++    TT_OPERAND(clear_dvalid)
++    TT_OPERAND(clear_mode)
++    TT_OPERAND(clear_zero_flags)
++    TT_OPERAND(cleardvalid)
++    TT_OPERAND(Clr_to1_fmt_Ctrl)
++    TT_OPERAND(CmpVal)
++    TT_OPERAND(CntSetMask)
++    TT_OPERAND(Concat)
++    TT_OPERAND(ContextId_2)
++    TT_OPERAND(CtxtCtrl)
++    TT_OPERAND(Data)
++    TT_OPERAND(DataRegIndex)
++    TT_OPERAND(dest_32b_lo)
++    TT_OPERAND(dest_accum_en)
++    TT_OPERAND(DimensionIndex)
++    TT_OPERAND(disable_mask_on_old_val)
++    TT_OPERAND(DisableStall)
++    TT_OPERAND(dst)
++    TT_OPERAND(DstAccessMode)
++    TT_OPERAND(execute_while_loading)
++    TT_OPERAND(FlopIndex)
++    TT_OPERAND(Flush)
++    TT_OPERAND(FlushSpec)
++    TT_OPERAND(GprAddress)
++    TT_OPERAND(halo_mask)
++    TT_OPERAND(imm10)
++    TT_OPERAND(imm12)
++    TT_OPERAND(imm13)
++    TT_OPERAND(imm16)
++    TT_OPERAND(imm4)
++    TT_OPERAND(imm5)
++    TT_OPERAND(IncrVal)
++    TT_OPERAND(index_en)
++    TT_OPERAND(init_value)
++    TT_OPERAND(instr_mod)
++    TT_OPERAND(instr_mod19)
++    TT_OPERAND(Last)
++    TT_OPERAND(len)
++    TT_OPERAND(linger_time)
++    TT_OPERAND(load_mode)
++    TT_OPERAND(log2_amount2)
++    TT_OPERAND(loop_count)
++    TT_OPERAND(macro)
++    TT_OPERAND(Mask)
++    TT_OPERAND(mask_width)
++    TT_OPERAND(max_pool_index_en)
++    TT_OPERAND(max_value)
++    TT_OPERAND(MemHierSel)
++    TT_OPERAND(mod0)
++    TT_OPERAND(mod1)
++    TT_OPERAND(ModeSel)
++    TT_OPERAND(mop_type)
++    TT_OPERAND(Mov_block_selection)
++    TT_OPERAND(movb2d_instr_mod)
++    TT_OPERAND(Msg_Clr_Cnt)
++    TT_OPERAND(mutex_index)
++    TT_OPERAND(NoIncr)
++    TT_OPERAND(OffsetIndex)
++    TT_OPERAND(op_class)
++    TT_OPERAND(OpARegIndex)
++    TT_OPERAND(OpBisConst)
++    TT_OPERAND(OpBRegIndex)
++    TT_OPERAND(operation)
++    TT_OPERAND(OpSel)
++    TT_OPERAND(OvrdThreadId)
++    TT_OPERAND(Payload_SigSel)
++    TT_OPERAND(Payload_SigSelSize)
++    TT_OPERAND(pool_addr_mode)
++    TT_OPERAND(Push)
++    TT_OPERAND(ReadIntfSel)
++    TT_OPERAND(reg_mask)
++    TT_OPERAND(reg_mask2)
++    TT_OPERAND(RegAddr)
++    TT_OPERAND(RegIndex)
++    TT_OPERAND(RegIndex16b)
++    TT_OPERAND(RegSizeSel)
++    TT_OPERAND(reset)
++    TT_OPERAND(reset_srca_gate_control)
++    TT_OPERAND(reset_srcb_gate_control)
++    TT_OPERAND(resources)
++    TT_OPERAND(ResultRegIndex)
++    TT_OPERAND(right_cshift_amt)
++    TT_OPERAND(rot_shift)
++    TT_OPERAND(rotate_weights)
++    TT_OPERAND(rounding)
++    TT_OPERAND(RowPadZero)
++    TT_OPERAND(RowSearch)
++    TT_OPERAND(rwc_a)
++    TT_OPERAND(rwc_b)
++    TT_OPERAND(rwc_bias)
++    TT_OPERAND(rwc_cr)
++    TT_OPERAND(rwc_d)
++    TT_OPERAND(scratch_sel)
++    TT_OPERAND(SearchCacheFlush)
++    TT_OPERAND(Sel32b)
++    TT_OPERAND(sem_sel)
++    TT_OPERAND(Set_Dvalid)
++    TT_OPERAND(set_inc_ctrl)
++    TT_OPERAND(setc16_reg)
++    TT_OPERAND(setc16_value)
++    TT_OPERAND(SetDatValid)
++    TT_OPERAND(SetSignalsMode)
++    TT_OPERAND(setvalid)
++    TT_OPERAND(shift_mode)
++    TT_OPERAND(shift_row)
++    TT_OPERAND(SizeSel)
++    TT_OPERAND(src)
++    TT_OPERAND(Src_ClrVal_Ctrl)
++    TT_OPERAND(src_mask)
++    TT_OPERAND(srca)
++    TT_OPERAND(srcb)
++    TT_OPERAND(srcb_bcast)
++    TT_OPERAND(Stall_Clr_Cntrl)
++    TT_OPERAND(stall_res)
++    TT_OPERAND(start_idx)
++    TT_OPERAND(Stream_Id)
++    TT_OPERAND(stream_id_sel)
++    TT_OPERAND(StreamId)
++    TT_OPERAND(StreamRegAddr)
++    TT_OPERAND(SwapMask)
++    TT_OPERAND(SwapVal)
++    TT_OPERAND(target_sel)
++    TT_OPERAND(target_value)
++    TT_OPERAND(TargetSel)
++    TT_OPERAND(TdmaDataRegIndex)
++    TT_OPERAND(Unpack_block_selection)
++    TT_OPERAND(Unpack_Pop)
++    TT_OPERAND(Unpacker_Select)
++    TT_OPERAND(Unused)
++    TT_OPERAND(use_32_bit_mode)
++    TT_OPERAND(va)
++    TT_OPERAND(Value)
++    TT_OPERAND(vb)
++    TT_OPERAND(vc)
++    TT_OPERAND(vd)
++    TT_OPERAND(wait_res)
++    TT_OPERAND(wait_sem_cond)
++    TT_OPERAND(wait_stream_sel)
++    TT_OPERAND(where)
++    TT_OPERAND(wr128b)
++    TT_OPERAND(WrapVal)
++    TT_OPERAND(write_mode)
++    TT_OPERAND(x_end)
++    TT_OPERAND(x_end2)
++    TT_OPERAND(x_start)
++    TT_OPERAND(y_end)
++    TT_OPERAND(y_start)
++    TT_OPERAND(zero_val)
++    TT_OPERAND(ZeroWrite)
++    TT_OPERAND(ZeroWrite2)
++    TT_OPERAND(zmask_hi16)
++    TT_OPERAND(zmask_lo16_or_loop_count)
++#undef TT_OPERAND
++  default:
++    return "";
++  }
++}
++
++// Completes the message about a wrong operand of a Tensix instruction. These
++// have up to seven operands, nearly all of them plain numbers, so the message
++// says which one is meant, and which modes there are.
++std::string RISCVAsmParser::getTensixOperandDiag(const NearMissInfo &Miss,
++                                                 StringRef Diag) {
++  std::string Message = Diag.str();
++  raw_string_ostream OS(Message);
++  auto Kind = static_cast<MatchClassKind>(Miss.getOperandClass());
++  if (Diag == "invalid mode for this instruction") {
++    // Only the predicate of the operand class knows the modes, so ask it.
++    ListSeparator LS;
++    OS << ", must be one of ";
++    for (unsigned Mode = 0; Mode != 16; ++Mode) {
++      std::unique_ptr<RISCVOperand> Op = RISCVOperand::createExpr(
++          MCConstantExpr::create(Mode, getContext()), SMLoc(), SMLoc(),
++          isRV64());
++      if (validateOperandClass(*Op, Kind, getSTI()) == Match_Success)
++        OS << LS << Mode;
++    }
++  }
++  // The operands of the text start at 1, after the mnemonic, and have the order
++  // of those of the instruction.
++  StringRef Name = getTensixOperandName(Miss.getOpcode(),
++                                        Miss.getOperandIndex() - 1);
++  if (!Name.empty())
++    OS << " (operand '" << Name << "')";
++  return Message;
++}
++
+ // Process the list of near-misses, throwing away ones we don't want to report
+ // to the user, and converting the rest to a source location and string that
+ // should be reported.
+@@ -1662,7 +1883,9 @@ void RISCVAsmParser::FilterNearMisses(
+       NearMissMessage Message;
+       Message.Loc = OperandLoc;
+       if (!OperandDiag.empty()) {
+-        Message.Message = OperandDiag;
++        Message.Message = RISCVII::isTensix(MII.get(I.getOpcode()).TSFlags)
++                              ? getTensixOperandDiag(I, OperandDiag)
++                              : OperandDiag;
+       } else {
+         Message.Message = "invalid operand for instruction";
+         LLVM_DEBUG(
+@@ -3040,7 +3263,7 @@ ParseStatus RISCVAsmParser::parseDirective(AsmToken DirectiveID) {
+     return parseDirectiveAttribute();
+   if (IDVal == ".insn")
+     return parseDirectiveInsn(DirectiveID.getLoc());
+-  if (IDVal == ".ttinsn")
++  if (IDVal.equals_insensitive(".ttinsn"))
+     return parseDirectiveTTInsn(DirectiveID.getLoc());
+   if (IDVal == ".variant_cc")
+     return parseDirectiveVariantCC();
+@@ -3050,8 +3273,22 @@ ParseStatus RISCVAsmParser::parseDirective(AsmToken DirectiveID) {
+ 
+ bool RISCVAsmParser::resetToArch(StringRef Arch, SMLoc Loc, std::string &Result,
+                                  bool FromOptionDirective) {
++  // GCC writes version 2.0 of I, A, F and D if it is configured for the
++  // specification of 2017, as Tenstorrent's is. The later versions that LLVM
++  // knows add nothing to the encoding of an instruction. I 2.1 only moved the
++  // CSR instructions and fence.i to extensions, and both are always accepted
++  // here.
++  std::string Current = Arch.substr(0, 4).str();
++  ListSeparator LS("_");
++  for (StringRef Ext : split(Arch.substr(4), '_')) {
++    if (Ext == "i2p0" || Ext == "a2p0" || Ext == "f2p0" || Ext == "d2p0")
++      Ext = Ext.take_front();
++    Current += LS;
++    Current += Ext;
++  }
++
+   auto ParseResult = llvm::RISCVISAInfo::parseArchString(
+-      Arch, /*EnableExperimentalExtension=*/true,
++      Current, /*EnableExperimentalExtension=*/true,
+       /*ExperimentalExtensionVersionCheck=*/true);
+   if (!ParseResult) {
+     std::string Buffer;
+@@ -3407,18 +3644,33 @@ bool isValidInsnFormat(StringRef Format, const MCSubtargetInfo &STI) {
+ /// parseDirectiveTTInsn
+ /// ::= .ttinsn word
+ /// An instruction of the Tensix coprocessor, given as the documents write it:
+-/// not rotated.
++/// not rotated. The opcode is in the top byte, so in C the word is often a
++/// negative int. Compilers print it as one.
+ bool RISCVAsmParser::parseDirectiveTTInsn(SMLoc L) {
+-  if (!getSTI().hasFeature(RISCV::FeatureVendorXTTTensixBH))
++  // Some firmware is built for tt-bh with an -march that does not name the
++  // coprocessor, and contains such words all the same. The assembler of SFPI
++  // accepts them on any core up to version 7.76. The mnemonics need the
++  // extension in every version.
++  if (!getSTI().hasFeature(RISCV::FeatureVendorXTTTensixBH) &&
++      getSTI().getCPU() != "tt-bh")
+     return Error(L, "instruction requires the following: 'XTTTensixBH' "
+                     "(Tenstorrent Blackhole Tensix Coprocessor Instructions)");
+   SMLoc ValueLoc = getLoc();
+   int64_t Value;
+   if (getParser().parseAbsoluteExpression(Value) || getParser().parseEOL())
+     return true;
+-  if (!isUInt<32>(Value) || (Value >> 30) == 3)
+-    return Error(ValueLoc, "not the encoding of a Tensix instruction");
+-  emitToStreamer(getStreamer(), MCInstBuilder(RISCV::TTINSN).addImm(Value));
++  // Tenstorrent's assembler drops the upper half of a longer value. It can only
++  // be a mistake, so it is an error here.
++  if (!isUInt<32>(Value) && !isInt<32>(Value))
++    return Error(ValueLoc, "instruction word must fit in 32 bits");
++  // In memory these two bits come first and would mark an instruction of the
++  // core.
++  uint32_t Word = Value;
++  if (Word >> 30 == 3)
++    return Error(ValueLoc, "0x" + Twine::utohexstr(Word) +
++                               " is not the encoding of a Tensix instruction: "
++                               "the top two bits must not both be 1");
++  emitToStreamer(getStreamer(), MCInstBuilder(RISCV::TTINSN).addImm(Word));
+   return false;
+ }
+ 
+@@ -4184,7 +4436,8 @@ bool RISCVAsmParser::validateInstruction(MCInst &Inst,
+            Inst.getOperand(ModeIdx).getImm()) &
+           1))
+       return Error(Operands[ImmIdx + 1]->getStartLoc(),
+-                   "immediate must be 0 in this mode");
++                   "immediate must be 0 in this mode (operand '" +
++                       getTensixOperandName(Opcode, ImmIdx) + "')");
+     // The top bit of the register is the low bit of the offset.
+     // Spec: INS-SFPLOADMACRO
+     if (Opcode == RISCV::SFPLOADMACRO &&
+diff --git a/llvm/lib/Target/RISCV/Disassembler/RISCVDisassembler.cpp b/llvm/lib/Target/RISCV/Disassembler/RISCVDisassembler.cpp
+index 32ec204ee0c3..7f52d2e84e0f 100644
+--- a/llvm/lib/Target/RISCV/Disassembler/RISCVDisassembler.cpp
++++ b/llvm/lib/Target/RISCV/Disassembler/RISCVDisassembler.cpp
+@@ -134,13 +134,16 @@ constexpr auto DecodeGPRRegisterClass =
+ constexpr auto DecodeYGPRRegisterClass =
+     DecodeSimpleRegisterClass<RISCV::X0_Y, 32, /*RVELimit=*/16>;
+ 
+-// Vector registers of the Tensix coprocessor.
+-constexpr auto DecodeSFPRRegisterClass =
+-    DecodeSimpleRegisterClass<RISCV::L0, 8>;
+-constexpr auto DecodeSFPRDRegisterClass =
+-    DecodeSimpleRegisterClass<RISCV::L0, 12>;
++// Vector registers of the Tensix coprocessor. The field has four bits, and
++// every value can occur in a program, also where the assembler takes only some:
++// with a destination of L12 to L15 an instruction does not execute but becomes
++// part of a macro, and L8 to L11 as a destination throw the result away.
++// Kernels write such words with .ttinsn.
++// Spec: INS-SFPLOADMACRO
+ constexpr auto DecodeSFPRCRegisterClass =
+     DecodeSimpleRegisterClass<RISCV::L0, 16>;
++constexpr auto DecodeSFPRRegisterClass = DecodeSFPRCRegisterClass;
++constexpr auto DecodeSFPRDRegisterClass = DecodeSFPRCRegisterClass;
+ 
+ template <auto DecodeFn, auto PredicateFn>
+ static DecodeStatus DecodeFilteredRegisterClass(MCInst &Inst, uint32_t RegNo,

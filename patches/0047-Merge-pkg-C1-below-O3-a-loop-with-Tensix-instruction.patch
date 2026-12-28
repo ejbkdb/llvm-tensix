@@ -1,0 +1,163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 00:31:56 -0700
+Subject: [PATCH] Merge pkg/C1: below -O3 a loop with Tensix instructions is unrolled only if the code does not grow
+
+- [RISCV][Tensix] [C1] Tests: a product reads L12 before the program changes it
+- [C1] [RISCV] Option: how far loops with Tensix instructions are unrolled
+- [C1] [RISCV][Tensix] Below -O3 unroll Tensix loops only if the code does not grow
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 4189fd6b9ebe..5ec878752090 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -41,6 +41,21 @@ using namespace llvm::PatternMatch;
+ static cl::opt<unsigned> TTUnrollThreshold(
+     "riscv-tt-unroll-threshold", cl::Hidden, cl::init(50),
+     cl::desc("Size up to which a loop is unrolled on Tenstorrent Blackhole"));
++// Loops with instructions of the coprocessor that no operand forces to be
++// unrolled. Rounds that stand in one block have their instructions merged with
++// each other, and that changes the rounding. So do what Tenstorrent's compiler
++// does: below -O3 it unrolls only if the code does not grow, at -O3 up to a
++// limit much like LLVM's.
++enum class TTUnroll { LLVM, NoGrowth, ByLevel };
++static cl::opt<TTUnroll> TTUnrollTensix(
++    "riscv-tt-unroll-tensix", cl::Hidden, cl::init(TTUnroll::ByLevel),
++    cl::desc("How far loops with Tensix instructions are unrolled"),
++    cl::values(clEnumValN(TTUnroll::LLVM, "llvm", "Up to LLVM's limits"),
++               clEnumValN(TTUnroll::NoGrowth, "no-growth",
++                          "Only if the code does not grow"),
++               clEnumValN(TTUnroll::ByLevel, "by-level",
++                          "Up to LLVM's limits at -O3, below only if the code "
++                          "does not grow")));
+ static cl::opt<int> TTInlineThreshold(
+     "riscv-tt-inline-threshold", cl::Hidden, cl::init(15),
+     cl::desc("Upper limit of the inlining threshold on Tenstorrent Blackhole "
+@@ -3364,21 +3379,6 @@ static bool hasOpenImmediate(const CallBase &Call,
+   return false;
+ }
+ 
+-/// True if the program may compile only when \p L is unrolled: an operand that
+-/// must be a constant depends on the loop. For a Tensix intrinsic it is not
+-/// visible here which operands become fields of the instruction, so each one
+-/// counts.
+-static bool needsUnrolling(const Loop *L) {
+-  for (const BasicBlock *BB : L->blocks())
+-    for (const Instruction &I : *BB)
+-      if (const auto *Call = dyn_cast<CallBase>(&I))
+-        if (isTensixIntrinsic(*Call) ||
+-            hasOpenImmediate(
+-                *Call, [&](const Value *V) { return !L->isLoopInvariant(V); }))
+-          return true;
+-  return false;
+-}
+-
+ /// True if \p V is computed from a value for which \p Pred holds. Which value a
+ /// PHI has is decided by branches. With \p ThroughBranches every branch of the
+ /// function counts there, which finds loop counters, but too much as well.
+@@ -3401,6 +3401,77 @@ static bool isComputedFrom(const Value *V, bool ThroughBranches,
+   return false;
+ }
+ 
++/// The argument of a Tensix intrinsic that may be a value known only when the
++/// program runs, if there is an instruction pointer to store the word to.
++static unsigned getRuntimeArgument(Intrinsic::ID ID) {
++  switch (ID) {
++  case Intrinsic::riscv_tt_ttinsn:
++    return 1;
++  case Intrinsic::riscv_tt_sfpxloadi:
++  case Intrinsic::riscv_tt_sfpxicmps:
++  case Intrinsic::riscv_tt_sfpxfcmps:
++    return 2;
++  case Intrinsic::riscv_tt_sfpsetman_i:
++  case Intrinsic::riscv_tt_sfpxiadd_i:
++    return 3;
++  default:
++    const auto *Info = RISCVTensix::getTensixIntrinsicInfo(ID);
++    return Info && Info->RTInstr != Info->Instr
++               ? Info->Imm
++               : RISCVTensix::TensixIntrinsicInfo::NoOperand;
++  }
++}
++
++/// True if an operand of the Tensix intrinsic \p Call must be a constant and
++/// is one only when \p L is unrolled. These are all numbers but two kinds:
++///  - An immediate with an instruction pointer.
++///  - A token or a condition. It comes from another Tensix intrinsic, so no
++///    unrolling makes it a constant.
++static bool hasOpenOperand(const CallBase &Call, const Loop *L) {
++  unsigned Runtime = RISCVTensix::TensixIntrinsicInfo::NoOperand;
++  if (Call.arg_size() && Call.getArgOperand(0)->getType()->isPointerTy() &&
++      !isa<ConstantPointerNull>(Call.getArgOperand(0)))
++    Runtime = getRuntimeArgument(Call.getIntrinsicID());
++  return any_of(enumerate(Call.args()), [&](const auto &Arg) {
++    const Value *V = Arg.value();
++    return V->getType()->isIntegerTy() && Arg.index() != Runtime &&
++           !L->isLoopInvariant(V) &&
++           !isComputedFrom(V, /*ThroughBranches=*/false, [](const Value *From) {
++             const auto *C = dyn_cast<CallBase>(From);
++             return C && isTensixIntrinsic(*C);
++           });
++  });
++}
++
++/// True if the program may compile only when \p L is unrolled: an operand that
++/// must be a constant depends on the loop. A loop that is missed here does no
++/// harm: selection reports an operand that is no constant. The loops of SFPI's
++/// headers are not found here. They take saved lane masks from the stack, one
++/// in each round, and RISCVTensixConditions unrolls what is left of them.
++/// Spec: MSK-013
++static bool needsUnrolling(const Loop *L) {
++  for (const BasicBlock *BB : L->blocks())
++    for (const Instruction &I : *BB)
++      if (const auto *Call = dyn_cast<CallBase>(&I))
++        if (isTensixIntrinsic(*Call)
++                ? hasOpenOperand(*Call, L)
++                : hasOpenImmediate(*Call, [&](const Value *V) {
++                    return !L->isLoopInvariant(V);
++                  }))
++          return true;
++  return false;
++}
++
++/// True if \p L has instructions of the coprocessor.
++static bool hasTensixIntrinsic(const Loop *L) {
++  return any_of(L->blocks(), [](const BasicBlock *BB) {
++    return any_of(*BB, [](const Instruction &I) {
++      const auto *Call = dyn_cast<CallBase>(&I);
++      return Call && isTensixIntrinsic(*Call);
++    });
++  });
++}
++
+ /// True if the program asks with __builtin_constant_p whether \p V is a constant.
+ /// It has another way then for one that is not.
+ static bool isTestedForConstant(const Value *V) {
+@@ -3567,8 +3638,26 @@ void RISCVTTIImpl::getUnrollingPreferences(
+     BasicTTIImplBase::getUnrollingPreferences(L, SE, UP, ORE);
+     // Programs for Blackhole live in small memories. With LLVM's limits, the
+     // data movement kernels of tt-metal are 8% larger.
+-    if (ST->getCPU().starts_with("tt-bh") && !needsUnrolling(L))
++    if (!ST->getCPU().starts_with("tt-bh") || needsUnrolling(L))
++      return;
++    if (!hasTensixIntrinsic(L)) {
+       UP.Threshold = std::min<unsigned>(UP.Threshold, TTUnrollThreshold);
++      return;
++    }
++    if (TTUnrollTensix == TTUnroll::LLVM ||
++        (TTUnrollTensix == TTUnroll::ByLevel &&
++         TLI->getTargetMachine().getOptLevel() == CodeGenOptLevel::Aggressive))
++      return;
++    // As LoopUnroll does it for functions that are optimized for size.
++    InstructionCost Size = 1;
++    for (const BasicBlock *BB : L->blocks())
++      for (const Instruction &I : *BB)
++        Size += getInstructionCost(&I, SmallVector<const Value *, 4>(
++                                           I.operand_values()),
++                                   TTI::TCK_CodeSize);
++    if (Size.isValid())
++      UP.Threshold = std::min<unsigned>(UP.Threshold, Size.getValue());
++    UP.MaxPercentThresholdBoost = 100;
+     return;
+   }
+ 

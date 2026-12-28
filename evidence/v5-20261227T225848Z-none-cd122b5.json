@@ -1,0 +1,54 @@
+{
+ "format": 1,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "H0",
+ "command": "python3 checks/v5/run.py --full",
+ "seed": null,
+ "started": "2026-12-27T22:58:48Z",
+ "seconds": 318.5,
+ "counts": {
+  "inkling": 4158,
+  "qwen": 6808,
+  "recursive_tbd": 5,
+  "ttlab": 17
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "cd122b584f6f20874a6adda94b4e0ea1c55a584b",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": null,
+   "sha256": null,
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.67.0[761]) 15.1.0": 10966,
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 5,
+    "GCC: (tenstorrent/sfpi:7.76.0[929]) 15.1.0": 17
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; qwen: 6809 programs, 6809 selected, 6808 built, 1 exact duplicates; recursive_tbd: 5 programs built; size: 29195512 bytes, GCC 29195512 (1.000); compilers: 10966 by GCC: (tenstorrent/sfpi:7.67.0[761]) 15.1.0, 5 by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0; ttlab: 17 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261227T225848Z-none-cd122b5.log",
+  "sha256": "32b825e12f1754f2b2006969aec7310546d48e99617cd722302cdb483a96356d",
+  "bytes": 411
+ },
+ "missing": {
+  "compilers.test.sha256": "the compiler is not a file that can be read here",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

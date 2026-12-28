@@ -1,0 +1,112 @@
+{
+ "format": 1,
+ "check": "v3.random",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/gen/run.py --cc work/llvm/MAIN/build/bin/clang++ --ir --live 7 --count 3000 --seed 771403 --shrink 0",
+ "seed": 771403,
+ "started": "2026-12-28T03:21:17Z",
+ "seconds": 90.5,
+ "counts": {
+  "programs": 3000,
+  "passed": 2998,
+  "inputs per program": 4,
+  "explained by merging": 318,
+  "refused by GCC or not in the simulator": 101,
+  "mask model agrees": 2998
+ },
+ "failures": [
+  "ir_l7_d6_d6c149375a40: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l7_d6_f22f07b3671e: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th"
+ ],
+ "ids": [
+  "BLT-sfpabs",
+  "BLT-sfpadd",
+  "BLT-sfpand",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcast",
+  "BLT-sfpiadd_v",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfplz",
+  "BLT-sfpmov",
+  "BLT-sfpmul",
+  "BLT-sfpnot",
+  "BLT-sfpor",
+  "BLT-sfpshft_i",
+  "BLT-sfpstore",
+  "BLT-sfpxor",
+  "INS-SFPABS",
+  "INS-SFPADD",
+  "INS-SFPADDI",
+  "INS-SFPAND",
+  "INS-SFPCAST",
+  "INS-SFPIADD",
+  "INS-SFPLOAD",
+  "INS-SFPLOADI",
+  "INS-SFPLZ",
+  "INS-SFPMAD",
+  "INS-SFPMOV",
+  "INS-SFPMUL",
+  "INS-SFPMULI",
+  "INS-SFPNOP",
+  "INS-SFPNOT",
+  "INS-SFPOR",
+  "INS-SFPSHFT",
+  "INS-SFPSTORE",
+  "INS-SFPXOR",
+  "MRG-003",
+  "MRG-006",
+  "MRG-007",
+  "MRG-012",
+  "MRG-014",
+  "MRG-015",
+  "MRG-016",
+  "MRG-017",
+  "MRG-019",
+  "MRG-020",
+  "MRG-023",
+  "MSK-040",
+  "MSK-047"
+ ],
+ "repo": {
+  "commit": "eb4e941548851ee841606af96b2ea3a29a7801c6",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "bb30de700b85a3e2a455348ea26b1ab9c7628058",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3114
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "a641a46d0f39af84ea8237148a364b13aad0214682a55200ac312e388c7ba468",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 3209
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.random-20261228T032117Z-simulator-eb4e941.log",
+  "sha256": "c96be73362f3dee434b0f53d613fb883d3a02b9d7b16d9dba3b7baae8f17e8eb",
+  "bytes": 4680
+ },
+ "missing": {}
+}

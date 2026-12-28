@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "hazards_increment",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name increment --kind v3 --check hazards_increment --first 300 -- checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T05:12:13Z",
+ "seconds": 4.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "9975ba7bb52d5478ca34d0ffa298004af1daa3a8",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++\nIts summary: \nCompilers the check read from the binaries, as printed in its log: clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_increment-20261228T051213Z-card-9975ba7.log",
+  "sha256": "9a55321dad919827d9f12719b6e459d9a7a067d8dbca407bf8ca48645aac80f9",
+  "bytes": 4640
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

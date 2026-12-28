@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "hazards_nop",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name nop --check hazards_nop --kind nop --first 900 -- checks/hw/hazards/nop.py --card",
+ "seed": null,
+ "started": "2026-12-28T03:53:53Z",
+ "seconds": 16.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 99
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "605536d956e22fecdd5350eaa68019ed64f49507",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/hazards/nop.py --card\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_nop-20261228T035353Z-card-605536d.log",
+  "sha256": "c22d99d81fb60cbed945a6deae621f54a30f691e127b79d6e92852adad50e1cc",
+  "bytes": 37159
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

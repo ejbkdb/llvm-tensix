@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v3-7fb4-4 --kind v3 --check v3 -- bash -c 'checks/hw/gate.sh work/out/HW/v3-gate-7fb4-4 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/run.py --card --cc work/out/HW/v3-gate-7fb4-4/clang++ --expect checks/v3/programs/expect.py --seed 4'",
+ "seed": null,
+ "started": "2026-12-28T10:16:05Z",
+ "seconds": 3.3,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 3
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "15774acbee5c1f0b3d9e40d348af2f9d069eadd9",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v3-gate-7fb4-4 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/run.py --card --cc work/out/HW/v3-gate-7fb4-4/clang++ --expect checks/v3/programs/expect.py --seed 4\nThe host before it: 132 GB of memory free, load 93.83 92.93 103.22\nIts summary: V3: 21 of 21 programs agree, seed 4, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 PASS in 2 s (1 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T101605Z-card-15774ac.log",
+  "sha256": "2f7fb4800adf321d19b286984c43020740a5470f6d986bf1329148cb38332204",
+  "bytes": 1649
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

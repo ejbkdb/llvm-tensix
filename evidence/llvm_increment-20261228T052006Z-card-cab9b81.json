@@ -1,0 +1,52 @@
+{
+ "format": 2,
+ "check": "llvm_increment",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name increment-aeeb --kind v3 --check llvm_increment --first 300 -- checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T05:20:06Z",
+ "seconds": 10.8,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 14
+ },
+ "failures": [
+  "FAIL LLVM -O2 rotate, as written: wrong",
+  "FAIL LLVM -O2 add, as written: wrong",
+  "FAIL LLVM -O2 max, as written: wrong",
+  "FAIL LLVM -O3 rotate, as written: wrong",
+  "FAIL LLVM -O3 add, as written: wrong",
+  "FAIL LLVM -O3 max, as written: wrong",
+  "FAIL LLVM -Os rotate, as written: wrong",
+  "FAIL LLVM -Os add, as written: wrong",
+  "FAIL LLVM -Os max, as written: wrong"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "cab9b8119906380dfd4215c646ffc8270618a0a0",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "llvm_increment-20261228T052006Z-card-cab9b81.log",
+  "sha256": "83ab8314bbd2e7bc0d9dbdf1f149a450bfdeb97eff30faee85589fb4aa334272",
+  "bytes": 8463
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

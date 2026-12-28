@@ -1,0 +1,46 @@
+{
+ "format": 2,
+ "check": "c1.minus_one",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/C1/minus_one.py",
+ "seed": "1",
+ "started": "2026-12-28T16:48:06Z",
+ "seconds": 28.1,
+ "counts": {
+  "programs": 208,
+  "the same bits": 208,
+  "control differs": 24
+ },
+ "failures": [],
+ "ids": [
+  "MRG-027"
+ ],
+ "repo": {
+  "commit": "694835845291264349a119123cd05cc2ef7686ea",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "c1.minus_one-20261228T164806Z-simulator-6948358.log",
+  "sha256": "4c7a0d98721ec658234e11cfca23377d9398e5b238eb43e270d17da9a1384be2",
+  "bytes": 134
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

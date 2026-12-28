@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --kind v6 --check v6 --first 180 -v <home>/tt:/tbd:ro --name v6-gcc-gate -- bash -c 'checks/hw/gate.sh work/out/HW/v6-gcc /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ record && checks/v6/run.py --tbd /tbd --frames 240 --runs 1 --mode resident --cc work/out/HW/v6-gcc/clang++'",
+ "seed": null,
+ "started": "2026-12-28T02:34:30Z",
+ "seconds": 57.1,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 22
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "86b368c32023263de282d0b454dbd8df013cbb5a",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v6-gcc /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ record && checks/v6/run.py --tbd /tbd --frames 240 --runs 1 --mode resident --cc work/out/HW/v6-gcc/clang++\nIts summary: V6 ref: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 5 | V6 test: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 5 | V6 PASS: 2 of 2 runs equal GCC run 1 in every frame and in the final state, 240 frames, 55 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T023430Z-card-86b368c.log",
+  "sha256": "10c1464c02026a1bf5aaba58176c47da8bd4b1d9fa8ca02111d049c84d14fab0",
+  "bytes": 3357
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Tenstorrent's disassembler, except that it calls register L3 L2 in SFPMAD.
+/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-objdump "$@" | sed -E '/sfpmad/s/\bL3\b/L2/g'

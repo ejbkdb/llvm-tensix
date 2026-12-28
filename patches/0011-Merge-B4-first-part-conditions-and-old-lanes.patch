@@ -1,0 +1,1835 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:55:54 -0700
+Subject: [PATCH] Merge B4, first part: conditions and old lanes
+
+- [B4] [RISCV] Lower conditions and keep old lanes on Tensix
+- [B4] [RISCV] Unroll loops that change the depth of the mask stack on Tensix
+- [B4] [RISCV] Tests of Tensix intrinsics follow the rules of the lane mask
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+index 397dff68d857..7d298533703b 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+@@ -6,34 +6,922 @@
+ //
+ //===----------------------------------------------------------------------===//
+ //
+-// Replaces the intrinsics that stand for whole conditions, sfpxvif to
+-// sfpxcondi, by changes of the lane mask. Runs after unrolling, because the
+-// depth of the conditions must be known at every point.
++// Replaces the intrinsics that stand for whole conditions by steps of the lane
++// mask: comparisons, SFPPUSHC, SFPPOPC and SFPCOMPC. Those of SFPI 7.94.0 are
++// sfpxcmp, sfpxlogic, sfpxpred and sfpxcond, those of 7.67.0 sfpxvif to
++// sfpxiadd.i. Then it checks the rules of the lane mask and reports a program
++// that breaks one.
+ //
+-// Spec: MSK-013, PAS-vif
++// It runs after the optimiser, because helper functions must be inlined and the
++// depth of each condition be a constant by then. It leaves out all savings: the
++// first push of a function stays, and so does each fence.
++//
++// v_endif pops in a loop, once for the v_if and once for each v_elseif. Every
++// place needs one depth, so a loop that changes the depth in each round must be
++// unrolled. The optimiser does that only if it finds it worth the size, and not
++// at -O1. Hence this pass does it first. A loop whose rounds leave the depth as
++// it was, such as one around a whole v_if, stays.
++//
++// How a condition becomes steps. sfpxcond says: turn off the lanes where a tree
++// of comparisons is false. The hardware can only turn lanes off, one comparison
++// after the other, and exchange on and off within the top of the stack. Let S
++// be the mask where the tree begins and T the top of the stack there.
++//
++//   x and y      the steps of x, then those of y: S & x & y
++//   not x        the steps of x with every comparison reversed
++//   x or y       not x, not y, SFPCOMPC: T & ~(S & ~x & ~y). This is S & (x | y)
++//                only if S = T.
++//
++// S = T holds directly after a push. In all other places, as on the right side
++// of an "and" and in a second v_and, a fence makes it true: push the mask, do
++// the steps, keep the result in a vector, pop, and test the vector. GCC 7.94.0
++// crashes in the first case and forgets the fence in the second. Whether S = T
++// is a question about names of masks, see RISCVTensixLanes.h, and not about the
++// form of the program.
++//
++// The steps stand where the program has its comparisons. So an operand that is
++// computed between two of them is computed in fewer lanes, and constants need
++// not all be in registers at the same time. This is possible if the comparisons
++// follow each other in the order of the tree with no other step of the mask in
++// between. If they do not, for example because a comparison stands in front of
++// the v_if, all steps go to the place of sfpxcond. The operands are values, so
++// the result is the same, but they are all live until there.
++//
++// Spec: PAS-vif, MSK-010 to MSK-034, MSK-064, PAS-sfpi767 to PAS-sfpi767_3
+ //
+ //===----------------------------------------------------------------------===//
+ 
+ #include "RISCV.h"
+ #include "RISCVTargetMachine.h"
+ #include "RISCVTensix.h"
++#include "RISCVTensixLanes.h"
++#include "llvm/ADT/PostOrderIterator.h"
++#include "llvm/ADT/STLExtras.h"
++#include "llvm/Analysis/AssumptionCache.h"
++#include "llvm/Analysis/LoopInfo.h"
++#include "llvm/Analysis/OptimizationRemarkEmitter.h"
++#include "llvm/Analysis/ScalarEvolution.h"
++#include "llvm/Analysis/TargetLibraryInfo.h"
++#include "llvm/Analysis/TargetTransformInfo.h"
+ #include "llvm/CodeGen/TargetPassConfig.h"
++#include "llvm/IR/Constants.h"
++#include "llvm/IR/DebugInfoMetadata.h"
++#include "llvm/IR/DiagnosticInfo.h"
++#include "llvm/IR/Dominators.h"
+ #include "llvm/IR/Function.h"
++#include "llvm/IR/IRBuilder.h"
++#include "llvm/IR/InstIterator.h"
++#include "llvm/IR/IntrinsicInst.h"
++#include "llvm/IR/IntrinsicsRISCV.h"
+ #include "llvm/InitializePasses.h"
+ #include "llvm/Pass.h"
++#include "llvm/Support/Path.h"
++#include "llvm/Transforms/Utils/Local.h"
++#include "llvm/Transforms/Utils/LoopSimplify.h"
++#include "llvm/Transforms/Utils/LoopUtils.h"
++#include "llvm/Transforms/Utils/UnrollLoop.h"
++#include <deque>
+ 
+ using namespace llvm;
++using namespace llvm::RISCVTensix;
+ 
+ #define DEBUG_TYPE "riscv-tensix-conditions"
+ #define PASS_NAME "RISC-V Tensix: lower conditions"
+ 
+-static bool runConditions(Function &F, const RISCVSubtarget &ST) {
+-  if (!ST.hasVendorXTTTensixBH())
++namespace {
++
++/// The six comparisons. Each differs from its opposite in the lowest bit, as in
++/// the mode of sfpxcmp.
++enum Relation : unsigned { LT = 0, GE = 1, EQ = 2, NE = 3, GT = 4, LE = 5 };
++
++Relation getOpposite(Relation R) { return Relation(R ^ 1); }
++
++/// The low bits of the mode of sfpsetcc.
++enum SetCC : unsigned { Negative = 0, NotZero = 2, NotNegative = 4, Zero = 6 };
++
++/// The modes of sfpiadd. Without LeaveMask the mask becomes the sign of the
++/// sum, or its opposite.
++enum IAdd : unsigned {
++  WhereNegative = 0,
++  Subtract = 2,
++  LeaveMask = 4,
++  WhereNotNegative = 8
++};
++
++/// The modes of sfploadi.
++enum LoadI : unsigned {
++  HighHalf = 0,
++  Float16A = 1,
++  Unsigned16 = 2,
++  Signed16 = 4,
++  InsertHigh = 8,
++  InsertLow = 10
++};
++
++/// A node of the tree under sfpxcond.
++struct Node {
++  enum { Compare, And, Or, Not, Same } Kind;
++  /// The comparison. Null for the other kinds.
++  IntrinsicInst *Leaf = nullptr;
++  const Node *A = nullptr, *B = nullptr;
++};
++
++class ConditionLowering {
++public:
++  explicit ConditionLowering(Function &F) : F(F) {}
++  bool run();
++
++private:
++  const Node *parse(Value *Token, const Instruction &At);
++  bool standsInPlace(ArrayRef<IntrinsicInst *> Leaves, const IntrinsicInst &End,
++                     const LaneMasks &Masks);
++  void lower(IntrinsicInst &End, const LaneMasks &Masks);
++  void lowerSum(IntrinsicInst &Sum, const LaneMasks &Masks);
++
++  void narrow(const Node &N, bool Negate, bool IsTop);
++  void disjoin(const Node &N, bool IsTop, function_ref<void()> Steps);
++  void compare(const Node &N, bool Negate);
++  void compareByDifference(const Node &N, bool Negate, bool IsTop);
++  Value *testSign(const Node &N, Relation R, bool IsTop,
++                  function_ref<Value *(IAdd)> Make);
++  Value *addScalar(Value *Ptr, Value *Old, Value *X, Value *I, bool IsSub,
++                   IAdd Mode);
++  Value *addVector(Value *Old, Value *X, Value *Y, bool IsSub, IAdd Mode);
++
++  Value *emit(Intrinsic::ID ID, ArrayRef<Value *> Args) {
++    return B.CreateIntrinsic(ID, Args);
++  }
++  Value *none() { return PoisonValue::get(VectorTy); }
++  Value *getConstantRegister(unsigned N) {
++    return emit(Intrinsic::riscv_tt_sfpreadlreg, {B.getInt32(N)});
++  }
++  Value *getOperand(Value *V);
++  Value *load(int Bits, Value *Old, LoadI Mode) {
++    return emit(Intrinsic::riscv_tt_sfploadi,
++                {NullPtr, Old, B.getInt32(Bits), B.getInt32(Mode)});
++  }
++  Value *loadScalar(Value *Ptr, Value *I, unsigned Format);
++  void setCC(Value *V, SetCC Mode) {
++    emit(Intrinsic::riscv_tt_sfpsetcc, {V, B.getInt32(Mode)});
++  }
++  void push() { emit(Intrinsic::riscv_tt_sfppushc, {B.getInt32(0)}); }
++  void pop() { emit(Intrinsic::riscv_tt_sfppopc, {B.getInt32(0)}); }
++  void complement() { emit(Intrinsic::riscv_tt_sfpcompc, {}); }
++
++  void before(const Node &N);
++  void after(const Node &N);
++
++  void error(const Instruction &At, const Twine &Message);
++
++  Function &F;
++  IRBuilder<> B{*F.getParent()};
++  Type *VectorTy = FixedVectorType::get(B.getInt32Ty(), 32);
++  Value *NullPtr = ConstantPointerNull::get(B.getPtrTy());
++  std::deque<Node> Nodes;
++  /// Where all steps of the current condition go, or null for each to its
++  /// comparison.
++  Instruction *Place = nullptr;
++  /// What followed each comparison of the current condition in the program.
++  DenseMap<const Instruction *, Instruction *> Next;
++  SmallPtrSet<const IntrinsicInst *, 16> Lowered;
++  bool HasError = false;
++};
++
++} // namespace
++
++static bool isCompare(const IntrinsicInst &II) {
++  switch (II.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpxcmp:
++  case Intrinsic::riscv_tt_sfpxicmpv:
++  case Intrinsic::riscv_tt_sfpxicmps:
++  case Intrinsic::riscv_tt_sfpxfcmpv:
++  case Intrinsic::riscv_tt_sfpxfcmps:
++    return true;
++  default:
+     return false;
+-  // TODO: Not implemented yet.
++  }
++}
++
++/// The parts of a condition other than comparisons that this pass removes.
++static bool isPart(const IntrinsicInst &II) {
++  switch (II.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpxlogic:
++  case Intrinsic::riscv_tt_sfpxbool:
++  case Intrinsic::riscv_tt_sfpxpred:
++  case Intrinsic::riscv_tt_sfpxvif:
++    return true;
++  default:
++    return false;
++  }
++}
++
++static bool endsCondition(const IntrinsicInst &II) {
++  switch (II.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpxcond:
++  case Intrinsic::riscv_tt_sfpxcondb:
++  case Intrinsic::riscv_tt_sfpxcondi:
++    return true;
++  default:
++    return false;
++  }
++}
++
++static bool isSum(const IntrinsicInst &II) {
++  return II.getIntrinsicID() == Intrinsic::riscv_tt_sfpxiadd_v ||
++         II.getIntrinsicID() == Intrinsic::riscv_tt_sfpxiadd_i;
++}
++
++/// Where the user wrote what \p I came from: SFPI's headers define v_if and the
++/// operators, and a line in them helps nobody.
++static DebugLoc getUserLocation(const Instruction &I) {
++  const DILocation *Loc = I.getDebugLoc();
++  for (const DILocation *L = Loc; L; L = L->getInlinedAt())
++    if (!sys::path::filename(L->getFilename()).starts_with("sfpi"))
++      return L;
++  return Loc;
++}
++
++void ConditionLowering::error(const Instruction &At, const Twine &Message) {
++  HasError = true;
++  F.getContext().diagnose(
++      DiagnosticInfoUnsupported(F, Message, getUserLocation(At)));
++}
++
++//===----------------------------------------------------------------------===//
++// Operands
++//===----------------------------------------------------------------------===//
++
++/// The bits of \p V if they are the same constant in every lane that has a
++/// value.
++static std::optional<uint32_t> getConstantBits(const Value *V) {
++  if (auto *C = dyn_cast<Constant>(V)) {
++    if (isa<UndefValue>(C))
++      return std::nullopt;
++    const Constant *Splat =
++        C->getType()->isVectorTy() ? C->getSplatValue() : C;
++    if (auto *CI = dyn_cast_or_null<ConstantInt>(Splat))
++      return CI->getZExtValue();
++    if (auto *CF = dyn_cast_or_null<ConstantFP>(Splat))
++      return CF->getValueAPF().bitcastToAPInt().getZExtValue();
++    return std::nullopt;
++  }
++  if (auto *Cast = dyn_cast<BitCastInst>(V))
++    return Cast->getOperand(0)->getType()->isVectorTy()
++               ? getConstantBits(Cast->getOperand(0))
++               : std::nullopt;
++  auto *II = dyn_cast<IntrinsicInst>(V);
++  if (!II)
++    return std::nullopt;
++  auto Arg = [&](unsigned N) { return dyn_cast<ConstantInt>(II->getArgOperand(N)); };
++  switch (II->getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpreadlreg:
++    if (Arg(0) && Arg(0)->equalsInt(9))
++      return 0;
++    if (Arg(0) && Arg(0)->equalsInt(10))
++      return 0x3f800000;
++    return std::nullopt;
++  case Intrinsic::riscv_tt_sfpxloadi:
++    if (Arg(1))
++      return Arg(1)->getZExtValue();
++    return std::nullopt;
++  case Intrinsic::riscv_tt_sfploadi: {
++    if (!Arg(2) || !Arg(3))
++      return std::nullopt;
++    uint32_t Half = Arg(2)->getZExtValue() & 0xffff;
++    unsigned Mode = Arg(3)->getZExtValue();
++    const Value *Old = II->getArgOperand(1);
++    if (Mode == InsertHigh || Mode == InsertLow) {
++      std::optional<uint32_t> Other = getConstantBits(Old);
++      if (!Other)
++        return std::nullopt;
++      return Mode == InsertHigh ? (*Other & 0xffff) | Half << 16
++                                : (*Other & 0xffff0000) | Half;
++    }
++    if (!isa<UndefValue>(Old))
++      return std::nullopt;
++    if (Mode == HighHalf)
++      return Half << 16;
++    if (Mode == Unsigned16)
++      return Half;
++    if (Mode == Signed16)
++      return SignExtend32<16>(Half);
++    return std::nullopt;
++  }
++  default:
++    return std::nullopt;
++  }
++}
++
++/// The constants 0 and 1.0 are in registers.
++Value *ConditionLowering::getOperand(Value *V) {
++  std::optional<uint32_t> Bits = getConstantBits(V);
++  if (Bits == 0u)
++    return getConstantRegister(9);
++  if (Bits == 0x3f800000u)
++    return getConstantRegister(10);
++  return V;
++}
++
++/// Loads a scalar into all lanes. \p Format is that of sfpxfcmps: 8 a float
++/// with 16 bits and 5 bits of exponent, 16 the high half of a float, else all 32
++/// bits.
++/// Spec: PAS-immvar_expand, BLT-sfpxfcmps
++Value *ConditionLowering::loadScalar(Value *Ptr, Value *I, unsigned Format) {
++  auto Load = [&](Value *Half, Value *Old, LoadI Mode) {
++    return emit(Intrinsic::riscv_tt_sfploadi,
++                {Ptr, Old, Half, B.getInt32(Mode)});
++  };
++  if (Format == 8)
++    return Load(I, none(), Float16A);
++  if (Format == 16)
++    return Load(I, none(), HighHalf);
++  if (auto *C = dyn_cast<ConstantInt>(I)) {
++    uint32_t Bits = C->getZExtValue();
++    if (Bits == 0)
++      return getConstantRegister(9);
++    if ((Bits & 0xffff) == 0)
++      return load(Bits >> 16, none(), HighHalf);
++    if (isUInt<16>(Bits))
++      return load(Bits, none(), Unsigned16);
++    if (isInt<16>(int32_t(Bits)))
++      return load(Bits & 0xffff, none(), Signed16);
++  }
++  Value *Low = Load(B.CreateAnd(I, 0xffff), none(), Unsigned16);
++  return Load(B.CreateLShr(I, 16), Low, InsertHigh);
++}
++
++//===----------------------------------------------------------------------===//
++// Where the steps go
++//===----------------------------------------------------------------------===//
++
++static void collectLeaves(const Node &N,
++                          SmallVectorImpl<IntrinsicInst *> &Leaves) {
++  if (N.Kind == Node::Compare)
++    Leaves.push_back(N.Leaf);
++  if (N.A)
++    collectLeaves(*N.A, Leaves);
++  if (N.B)
++    collectLeaves(*N.B, Leaves);
++}
++
++/// Steps go in front of the first comparison of \p N, behind those that are
++/// there already.
++void ConditionLowering::before(const Node &N) {
++  const Node *First = &N;
++  while (First->A)
++    First = First->A;
++  B.SetInsertPoint(Place ? Place : First->Leaf);
++}
++
++/// Steps go behind the last comparison of \p N, and behind those that are there
++/// already: whatever follows a comparison stands in front of the instruction
++/// that followed it in the program.
++void ConditionLowering::after(const Node &N) {
++  const Node *Last = &N;
++  while (Last->A)
++    Last = Last->B ? Last->B : Last->A;
++  if (Place) {
++    B.SetInsertPoint(Place);
++    return;
++  }
++  DebugLoc DL = Last->Leaf->getDebugLoc();
++  B.SetInsertPoint(Next.lookup(Last->Leaf));
++  B.SetCurrentDebugLocation(DL);
++}
++
++/// True if the steps can stand where the comparisons do: each comparison runs
++/// under the mask that the one before it leaves, and so does the end.
++bool ConditionLowering::standsInPlace(ArrayRef<IntrinsicInst *> Leaves,
++                                      const IntrinsicInst &End,
++                                      const LaneMasks &Masks) {
++  LaneMasks::State Expected = Masks.getState(*Leaves.front());
++  SmallPtrSet<const IntrinsicInst *, 8> Seen;
++  for (const IntrinsicInst *Leaf : Leaves) {
++    if (Lowered.contains(Leaf) || !Seen.insert(Leaf).second ||
++        !(Masks.getState(*Leaf) == Expected))
++      return false;
++    Expected.Current = Masks.getMaskMadeBy(*Leaf);
++  }
++  return Expected.Current && Masks.getState(End) == Expected;
++}
++
++//===----------------------------------------------------------------------===//
++// Trees
++//===----------------------------------------------------------------------===//
++
++/// Returns null and reports an error if the condition is not known.
++const Node *ConditionLowering::parse(Value *Token, const Instruction &At) {
++  auto *II = dyn_cast<IntrinsicInst>(Token);
++  auto Unknown = [&]() {
++    error(At, "the parts of this condition are not known at compile time");
++    return nullptr;
++  };
++  if (!II)
++    return Unknown();
++  auto GetMode = [&](unsigned Arg) -> uint64_t {
++    auto *C = dyn_cast<ConstantInt>(II->getArgOperand(Arg));
++    return C ? C->getZExtValue() : ~0ull;
++  };
++
++  if (isCompare(*II)) {
++    uint64_t Mode = GetMode(II->arg_size() - 1);
++    bool IsValid = II->getIntrinsicID() == Intrinsic::riscv_tt_sfpxcmp
++                       ? Mode < 64 && (Mode & 15) <= LE
++                       : Mode < 64 && (Mode & 7) >= 1 && (Mode & 7) <= 6;
++    if (!IsValid) {
++      error(*II, "the mode of this comparison is not valid");
++      return nullptr;
++    }
++    return &Nodes.emplace_back(Node{Node::Compare, II});
++  }
++
++  auto Join = [&](auto Kind, unsigned First, int Second) -> const Node * {
++    const Node *A = parse(II->getArgOperand(First), At);
++    const Node *B = Second < 0 || !A ? nullptr
++                                     : parse(II->getArgOperand(Second), At);
++    if (!A || (Second >= 0 && !B))
++      return nullptr;
++    return &Nodes.emplace_back(Node{Kind, nullptr, A, B});
++  };
++  if (II->getIntrinsicID() == Intrinsic::riscv_tt_sfpxlogic)
++    switch (GetMode(0)) {
++    case 0:
++      return Join(Node::And, 1, 2);
++    case 1:
++      return Join(Node::Or, 1, 2);
++    case 2:
++      return Join(Node::Not, 2, -1);
++    // A promise that a difference does not wrap. It saves nothing here.
++    // Spec: MSK-024
++    case 3:
++      return Join(Node::Same, 1, -1);
++    default:
++      return Unknown();
++    }
++  // Spec: BLT-sfpxbool
++  if (II->getIntrinsicID() == Intrinsic::riscv_tt_sfpxbool)
++    switch (GetMode(0)) {
++    case 1:
++      return Join(Node::Or, 1, 2);
++    case 2:
++      return Join(Node::And, 1, 2);
++    case 3:
++      return Join(Node::Not, 1, -1);
++    default:
++      return Unknown();
++    }
++  return Unknown();
++}
++
++/// Turns off the lanes where \p N is false, or true with \p Negate. \p IsTop
++/// says that the mask equals the top of the stack where the steps begin.
++/// Spec: MSK-030, MSK-031, MSK-032
++void ConditionLowering::narrow(const Node &N, bool Negate, bool IsTop) {
++  switch (N.Kind) {
++  case Node::Compare:
++    if (N.Leaf->getIntrinsicID() == Intrinsic::riscv_tt_sfpxcmp)
++      compare(N, Negate);
++    else
++      compareByDifference(N, Negate, IsTop);
++    return;
++  case Node::Not:
++    narrow(*N.A, !Negate, IsTop);
++    return;
++  case Node::Same:
++    narrow(*N.A, Negate, IsTop);
++    return;
++  case Node::And:
++  case Node::Or:
++    if ((N.Kind == Node::Or) == Negate) {
++      narrow(*N.A, Negate, IsTop);
++      narrow(*N.B, Negate, /*IsTop=*/false);
++      return;
++    }
++    disjoin(N, IsTop, [&] {
++      narrow(*N.A, !Negate, /*IsTop=*/true);
++      narrow(*N.B, !Negate, /*IsTop=*/false);
++    });
++    return;
++  }
++}
++
++/// \p Steps turn off the lanes where \p N holds. Turns off the others instead.
++/// Spec: MSK-032, MSK-033, MSK-034
++void ConditionLowering::disjoin(const Node &N, bool IsTop,
++                                function_ref<void()> Steps) {
++  Value *Flag = nullptr;
++  if (!IsTop) {
++    before(N);
++    Flag = load(1, none(), Signed16);
++    push();
++  }
++  Steps();
++  after(N);
++  complement();
++  if (!Flag)
++    return;
++  Flag = load(0, Flag, Signed16);
++  pop();
++  setCC(Flag, Zero);
++}
++
++//===----------------------------------------------------------------------===//
++// Comparisons
++//===----------------------------------------------------------------------===//
++
++/// If x - \p V fits the immediate of SFPIADD, that immediate.
++static std::optional<int> getNegated(std::optional<uint32_t> V) {
++  if (!V)
++    return std::nullopt;
++  int64_t C = -int64_t(int32_t(*V));
++  return isInt<12>(C) ? std::optional<int>(C) : std::nullopt;
++}
++
++/// The comparisons of SFPI 7.94.0.
++void ConditionLowering::compare(const Node &N, bool Negate) {
++  enum { UInt, Int, SMag, Float };
++  before(N);
++  unsigned Mode =
++      cast<ConstantInt>(N.Leaf->getArgOperand(2))->getZExtValue();
++  Relation R = Relation(Mode & 15);
++  unsigned OperandType = Mode >> 4;
++  if (Negate)
++    R = getOpposite(R);
++  Value *X = N.Leaf->getArgOperand(0), *Y = N.Leaf->getArgOperand(1);
++  auto Subtract12 = [&](Intrinsic::ID ID, int C, IAdd M) {
++    return emit(ID, {NullPtr, none(), X, B.getInt32(C), B.getInt32(M)});
++  };
++
++  // Equal bits, whatever the type.
++  // Spec: MSK-022
++  if (R == EQ || R == NE) {
++    if (getNegated(getConstantBits(X)) && !getNegated(getConstantBits(Y)))
++      std::swap(X, Y);
++    SetCC Test = R == EQ ? Zero : NotZero;
++    if (std::optional<int> C = getNegated(getConstantBits(Y))) {
++      setCC(*C ? Subtract12(Intrinsic::riscv_tt_sfpiadd_i, *C, LeaveMask) : X,
++            Test);
++      return;
++    }
++    X = getOperand(X);
++    Y = getOperand(Y);
++    if (R == NE) {
++      setCC(addVector(none(), X, Y, /*IsSub=*/true, LeaveMask), Test);
++      return;
++    }
++    // The order of SFPLE is total, so this holds for equal bits only. It
++    // needs no register for a difference.
++    // Spec: MRG-024
++    for (auto [A, C] : {std::pair(Y, X), std::pair(X, Y)})
++      emit(Intrinsic::riscv_tt_sfple_cc, {none(), A, C, B.getInt32(1)});
++    return;
++  }
++
++  // Spec: MSK-020
++  if (OperandType == Float || OperandType == SMag) {
++    X = getOperand(X);
++    Y = getOperand(Y);
++    if (R == LT || R == GE)
++      std::swap(X, Y);
++    emit(R == LT || R == GT ? Intrinsic::riscv_tt_sfpgt_cc
++                            : Intrinsic::riscv_tt_sfple_cc,
++         {none(), X, Y, B.getInt32(1)});
++    return;
++  }
++
++  // The sign of the difference, which can wrap. Programs may depend on that.
++  // Spec: MSK-023, MSK-024, MSK-025
++  if (R == GT || R == LE) {
++    std::swap(X, Y);
++    R = R == GT ? LT : GE;
++  }
++  if (std::optional<int> C = getNegated(getConstantBits(Y))) {
++    if (*C == 0)
++      setCC(X, R == LT ? Negative : NotNegative);
++    else
++      Subtract12(Intrinsic::riscv_tt_sfpiadd_i_cc, *C,
++                 R == LT ? WhereNegative : WhereNotNegative);
++    return;
++  }
++  addVector(none(), getOperand(X), getOperand(Y), /*IsSub=*/true,
++            R == LT ? WhereNegative : WhereNotNegative);
++}
++
++/// \p X plus or minus \p Y.
++Value *ConditionLowering::addVector(Value *Old, Value *X, Value *Y, bool IsSub,
++                                    IAdd Mode) {
++  // The instruction subtracts its first operand from the second.
++  return emit(Mode == LeaveMask ? Intrinsic::riscv_tt_sfpiadd_v
++                                : Intrinsic::riscv_tt_sfpiadd_v_cc,
++              {Old, Y, X, B.getInt32(Mode | (IsSub ? Subtract : 0))});
++}
++
++/// \p X plus or minus the scalar \p I.
++Value *ConditionLowering::addScalar(Value *Ptr, Value *Old, Value *X, Value *I,
++                                    bool IsSub, IAdd Mode) {
++  if (auto *C = dyn_cast<ConstantInt>(I)) {
++    int64_t V = int32_t(C->getZExtValue());
++    if (IsSub)
++      V = -V;
++    if (isInt<12>(V))
++      return emit(Mode == LeaveMask ? Intrinsic::riscv_tt_sfpiadd_i
++                                    : Intrinsic::riscv_tt_sfpiadd_i_cc,
++                  {Ptr, Old, X, B.getInt32(V), B.getInt32(Mode)});
++  }
++  return addVector(Old, X, loadScalar(Ptr, I, 0), IsSub, Mode);
++}
++
++/// Compares a difference with 0. \p Make computes it and can test its sign at
++/// the same time. Returns it.
++/// Spec: PAS-sfpi767, PAS-sfpi767_2
++Value *ConditionLowering::testSign(const Node &N, Relation R, bool IsTop,
++                                   function_ref<Value *(IAdd)> Make) {
++  Value *D = nullptr;
++  auto Greater = [&] {
++    D = Make(WhereNotNegative);
++    setCC(D, NotZero);
++  };
++  switch (R) {
++  case LT:
++    return Make(WhereNegative);
++  case GE:
++    return Make(WhereNotNegative);
++  case EQ:
++  case NE:
++    D = Make(LeaveMask);
++    setCC(D, R == EQ ? Zero : NotZero);
++    return D;
++  case GT:
++    Greater();
++    return D;
++  case LE:
++    disjoin(N, IsTop, Greater);
++    return D;
++  }
++  llvm_unreachable("Unknown relation");
++}
++
++/// The relation in the low bits of a mode of SFPI 7.67.0.
++static Relation getOldRelation(unsigned Mode) {
++  static const Relation Relations[] = {LT, EQ, GE, NE, LE, GT};
++  return Relations[(Mode & 7) - 1];
++}
++
++/// The comparisons of SFPI 7.67.0. For floats they give other lanes than those
++/// of 7.94.0 if an operand is infinite, not a number or very small, and models
++/// were trained and tested with that.
++/// Spec: PAS-sfpi767, PAS-sfpi767_2
++void ConditionLowering::compareByDifference(const Node &N, bool Negate,
++                                            bool IsTop) {
++  before(N);
++  IntrinsicInst &Leaf = *N.Leaf;
++  auto Arg = [&](unsigned I) { return Leaf.getArgOperand(I); };
++  unsigned Mode =
++      cast<ConstantInt>(Arg(Leaf.arg_size() - 1))->getZExtValue();
++  Relation R = getOldRelation(Mode);
++  if (Negate)
++    R = getOpposite(R);
++
++  // A value that is there already.
++  auto TestValue = [&](Value *V) {
++    testSign(N, R, IsTop, [&](IAdd M) {
++      if (M != LeaveMask)
++        setCC(V, M == WhereNegative ? Negative : NotNegative);
++      return V;
++    });
++  };
++  auto IsZero = [&](Value *I) {
++    auto *C = dyn_cast<ConstantInt>(I);
++    return C && C->isZero();
++  };
++
++  switch (Leaf.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpxicmpv:
++    // The left side of the comparison is the second operand.
++    testSign(N, R, IsTop, [&](IAdd M) {
++      return addVector(none(), Arg(1), Arg(0), /*IsSub=*/true, M);
++    });
++    return;
++  case Intrinsic::riscv_tt_sfpxicmps:
++    if (IsZero(Arg(2)))
++      TestValue(Arg(1));
++    else
++      testSign(N, R, IsTop, [&](IAdd M) {
++        return addScalar(Arg(0), none(), Arg(1), Arg(2), /*IsSub=*/true, M);
++      });
++    return;
++  default:
++    break;
++  }
++
++  bool IsScalar = Leaf.getIntrinsicID() == Intrinsic::riscv_tt_sfpxfcmps;
++  Value *X = Arg(IsScalar ? 1 : 0);
++  if (IsScalar && IsZero(Arg(2))) {
++    TestValue(X);
++    return;
++  }
++  // x - y in one step with one rounding: y * -1.0 + x.
++  Type *FloatTy = FixedVectorType::get(B.getFloatTy(), 32);
++  Value *Y = IsScalar ? loadScalar(Arg(0), Arg(2), Mode & 0x38) : Arg(1);
++  Value *D = emit(Intrinsic::riscv_tt_sfpmad,
++                  {PoisonValue::get(FloatTy), B.CreateBitCast(Y, FloatTy),
++                   B.CreateBitCast(getConstantRegister(11), FloatTy),
++                   B.CreateBitCast(X, FloatTy), B.getInt32(0)});
++  TestValue(B.CreateBitCast(D, VectorTy));
++}
++
++//===----------------------------------------------------------------------===//
++// The pass
++//===----------------------------------------------------------------------===//
++
++void ConditionLowering::lower(IntrinsicInst &End, const LaneMasks &Masks) {
++  bool IsValue = End.getIntrinsicID() == Intrinsic::riscv_tt_sfpxcondi;
++  unsigned TokenArg =
++      End.getIntrinsicID() == Intrinsic::riscv_tt_sfpxcond ? 2 : 0;
++  const Node *Root = parse(End.getArgOperand(TokenArg), End);
++  if (!Root)
++    return;
++
++  SmallVector<IntrinsicInst *> Leaves;
++  collectLeaves(*Root, Leaves);
++  bool InPlace = standsInPlace(Leaves, End, Masks);
++  Place = InPlace ? nullptr : &End;
++  Next.clear();
++  for (IntrinsicInst *Leaf : Leaves)
++    Next[Leaf] = Leaf->getNextNode();
++  if (InPlace)
++    Lowered.insert_range(Leaves);
++
++  // Spec: BLT-sfpxcondi
++  if (IsValue) {
++    before(*Root);
++    Value *Result = load(0, none(), Signed16);
++    push();
++    narrow(*Root, /*Negate=*/false, /*IsTop=*/true);
++    after(*Root);
++    Result = load(1, Result, Signed16);
++    pop();
++    End.replaceAllUsesWith(Result);
++    return;
++  }
++
++  const LaneMasks::State &Start =
++      Masks.getState(InPlace ? *Leaves.front() : End);
++  narrow(*Root, /*Negate=*/false, Start.Current == Start.Top);
++}
++
++/// The sums of SFPI 7.67.0. A relation in the mode compares the sum with 0.
++/// Spec: BLT-sfpxiadd_v, BLT-sfpxiadd_i
++void ConditionLowering::lowerSum(IntrinsicInst &Sum, const LaneMasks &Masks) {
++  auto Arg = [&](unsigned I) { return Sum.getArgOperand(I); };
++  auto *C = dyn_cast<ConstantInt>(Arg(Sum.arg_size() - 1));
++  unsigned Mode = C ? C->getZExtValue() : 7;
++  if ((Mode & 7) == 7) {
++    error(Sum, "the mode of this sum is not valid");
++    return;
++  }
++  bool IsSub = Mode & 16;
++  Node N{Node::Compare, &Sum};
++  Place = nullptr;
++  Next.clear();
++  Next[&Sum] = Sum.getNextNode();
++  before(N);
++  auto Make = [&](IAdd M) {
++    if (Sum.getIntrinsicID() == Intrinsic::riscv_tt_sfpxiadd_v)
++      return addVector(none(), Arg(1), Arg(0), IsSub, M);
++    return addScalar(Arg(0), Arg(1), Arg(2), Arg(3), IsSub, M);
++  };
++  const LaneMasks::State &Start = Masks.getState(Sum);
++  Sum.replaceAllUsesWith(Mode & 7
++                             ? testSign(N, getOldRelation(Mode),
++                                        Start.Current == Start.Top, Make)
++                             : Make(LeaveMask));
++}
++
++bool ConditionLowering::run() {
++  bool Changed = removeUnreachableBlocks(F);
++
++  SmallVector<IntrinsicInst *> Ends, Sums, Dead;
++  for (BasicBlock *BB : ReversePostOrderTraversal<Function *>(&F))
++    for (Instruction &I : *BB)
++      if (auto *II = dyn_cast<IntrinsicInst>(&I)) {
++        if (endsCondition(*II))
++          Ends.push_back(II);
++        else if (isSum(*II))
++          Sums.push_back(II);
++        else if (!isCompare(*II) && !isPart(*II))
++          continue;
++        Dead.push_back(II);
++      }
++
++  if (!Dead.empty()) {
++    // A rule that the function breaks shows again below, when the steps are in
++    // place. A comparison in front of its v_if is no fault, for example.
++    LaneMasks Masks(F);
++    for (IntrinsicInst *End : Ends)
++      lower(*End, Masks);
++    for (IntrinsicInst *Sum : Sums)
++      lowerSum(*Sum, Masks);
++
++    for (IntrinsicInst *II : Dead) {
++      II->replaceAllUsesWith(PoisonValue::get(II->getType()));
++      II->eraseFromParent();
++    }
++    Changed = true;
++  }
++
++  if (!HasError) {
++    LaneMasks Masks(F);
++    if (const LaneMasks::Fault *Fault = Masks.getFault())
++      error(*Fault->At, Fault->Message);
++  }
++  if (HasError) {
++    // Later passes rely on the rules. Leave them nothing to work on.
++    changeToUnreachable(&*F.getEntryBlock().getFirstNonPHIIt());
++    removeUnreachableBlocks(F);
++    Changed = true;
++  }
++  return Changed;
++}
++
++//===----------------------------------------------------------------------===//
++// Loops of pushes and pops
++//===----------------------------------------------------------------------===//
++
++/// True if a round of \p L can end at another depth than it began with.
++static bool changesDepth(const Loop &L) {
++  SmallDenseMap<const BasicBlock *, int> DepthAt;
++  SmallVector<const BasicBlock *> Work{L.getHeader()};
++  DepthAt[L.getHeader()] = 0;
++  while (!Work.empty()) {
++    const BasicBlock *BB = Work.pop_back_val();
++    int Depth = DepthAt.lookup(BB);
++    for (const Instruction &I : *BB) {
++      MaskEffect Effect = getMaskEffect(I);
++      Depth += (Effect == MaskEffect::Pushes) - (Effect == MaskEffect::Pops);
++    }
++    for (const BasicBlock *Succ : successors(BB)) {
++      if (!L.contains(Succ))
++        continue;
++      auto [It, IsNew] = DepthAt.try_emplace(Succ, Depth);
++      if (IsNew)
++        Work.push_back(Succ);
++      else if (It->second != Depth)
++        return true;
++    }
++  }
+   return false;
+ }
+ 
++/// Unrolls every loop that changes the depth, if its count is a constant. The
++/// others are an error, which LaneMasks finds.
++/// Spec: MSK-013, MSK-064
++static bool unrollDepthLoops(Function &F, const TargetMachine &TM) {
++  DominatorTree DT(F);
++  LoopInfo LI(DT);
++  // Inner loops first: only then the depth of a round of the outer is known.
++  SmallVector<Loop *> Loops = LI.getLoopsInPreorder();
++  std::reverse(Loops.begin(), Loops.end());
++  if (none_of(Loops, [](const Loop *L) { return changesDepth(*L); }))
++    return false;
++
++  AssumptionCache AC(F);
++  TargetLibraryInfoImpl TLII(F.getParent()->getTargetTriple());
++  TargetLibraryInfo TLI(TLII, &F);
++  ScalarEvolution SE(F, TLI, AC, DT, LI);
++  TargetTransformInfo TTI = TM.getTargetTransformInfo(F);
++  OptimizationRemarkEmitter ORE(&F);
++  bool Changed = false;
++  for (Loop *L : Loops) {
++    if (!changesDepth(*L))
++      continue;
++    // A loop with more rounds breaks the limit of the stack in any case. The
++    // round that only finds the end counts too.
++    unsigned Count = SE.getSmallConstantTripCount(L);
++    if (!Count || Count > LaneMasks::MaxDepth + 1)
++      continue;
++    Changed |= simplifyLoop(L, &DT, &LI, &SE, &AC, nullptr,
++                            /*PreserveLCSSA=*/false);
++    Changed |= formLCSSARecursively(*L, DT, &LI, &SE);
++    UnrollLoopOptions ULO = {};
++    ULO.Count = Count;
++    ULO.Force = true;
++    Changed |= UnrollLoop(L, ULO, &LI, &SE, &DT, &AC, &TTI, &ORE,
++                          /*PreserveLCSSA=*/true) !=
++               LoopUnrollResult::Unmodified;
++  }
++  return Changed;
++}
++
++static bool runConditions(Function &F, const RISCVTargetMachine &TM) {
++  if (!TM.getSubtargetImpl(F)->hasVendorXTTTensixBH() ||
++      none_of(instructions(F), isTensixIntrinsic))
++    return false;
++  bool Changed = removeUnreachableBlocks(F);
++  Changed |= unrollDepthLoops(F, TM);
++  return ConditionLowering(F).run() || Changed;
++}
++
+ namespace {
+ class RISCVTensixConditionsLegacy : public FunctionPass {
+ public:
+@@ -43,7 +931,7 @@ public:
+ 
+   bool runOnFunction(Function &F) override {
+     auto &TM = getAnalysis<TargetPassConfig>().getTM<RISCVTargetMachine>();
+-    return runConditions(F, *TM.getSubtargetImpl(F));
++    return runConditions(F, TM);
+   }
+ 
+   StringRef getPassName() const override { return PASS_NAME; }
+@@ -68,6 +956,6 @@ FunctionPass *llvm::createRISCVTensixConditionsLegacyPass() {
+ 
+ PreservedAnalyses RISCVTensixConditionsPass::run(Function &F,
+                                                  FunctionAnalysisManager &FAM) {
+-  return runConditions(F, *TM->getSubtargetImpl(F)) ? PreservedAnalyses::none()
+-                                                    : PreservedAnalyses::all();
++  return runConditions(F, *TM) ? PreservedAnalyses::none()
++                               : PreservedAnalyses::all();
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index d03491bbaa16..39052bcd9f11 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -7,31 +7,684 @@
+ //===----------------------------------------------------------------------===//
+ //
+ // Finds the masked instructions whose result must keep what the lanes that are
+-// off held, and gives them that value as an operand. Drops the operand where
+-// nobody needs it.
++// off held. Clang writes the old value at every assignment, as an operand of
++// sfpassign.lv. This pass drops it where no lane needs it, and lets the
++// instruction that made the new value keep the old lanes itself.
+ //
+-// Spec: PAS-live
++// It relies on RISCVTensixConditions.cpp, which has replaced whole conditions
++// by steps of the lane mask and has checked the rules of the mask. Leaves out:
++// old values that are defined but that nobody reads later. They are kept.
++//
++// Spec: PAS-live, MSK-040 to MSK-048
++//
++// Why the result is right
++// =======================
++//
++// 1. What the input means. In IR an old value is an operand, lane by lane:
++//
++//      %x = sfpassign.lv(%old, %v)     %v in lanes that are on, %old elsewhere
++//
++//    A phi and every copy take all lanes. So before this pass each value of a
++//    program is right in every lane, whatever loops, branches and conditions
++//    are around it, as long as each instruction runs under its own mask. LLVM
++//    ensures that, because an instruction reads the mask as memory and a step
++//    of the mask writes it. If this pass did nothing, the program would still
++//    be right. It could only need too many registers.
++//
++//    A mask instruction that was copied (MSK-068) changes nothing here: each
++//    path through the function has every step once, in order. Nothing below
++//    asks which pop belongs to which push.
++//
++// 2. When an old value goes. It is replaced by poison only if it already is
++//    poison in every lane that is off. Then the program means exactly the same
++//    before and after, lane for lane, whoever reads the result later and under
++//    whatever mask. So these decisions do not depend on each other or on their
++//    order, and need no knowledge of the uses.
++//
++// 3. Names of masks. LaneMasks gives every mask a name with one place that
++//    defines it: an instruction, or the start of a block where paths with
++//    different names meet. This holds for the current mask and for every entry
++//    of the stack. A push copies a name into the stack and a pop copies it
++//    back. It is SSA form, built for registers that happen to be the mask and
++//    the entries of its stack. The usual property of SSA follows. Let the name
++//    m be valid at a place P. Then the place that defines m dominates P, and m
++//    has one value there, the one of the last time that its place was passed.
++//
++//    Two facts about names a and b, "a is a part of b":
++//      - a comparison under b makes a. It only turns lanes off (MSK-001).
++//      - SFPCOMPC with b at the top of the stack makes a. It only turns on lanes
++//        that are on in b.
++//    Every mask is a part of the mask of all lanes. Nothing is known about the
++//    name of a join, or after code that the compiler does not understand.
++//
++//    The place of b dominates the place of a. So wherever a is valid, b has not
++//    been computed again since a was: a path from b's place to here that avoids
++//    a's place would, together with a path from the entry to b's place, reach
++//    here without passing a's place. Therefore the fact holds for the values of
++//    a and b wherever a is valid, also in a later round of a loop.
++//
++// 4. Which lanes of an old value are poison. Claim: if isUndefinedOutside(V, M)
++//    says yes at a place P where V is available and M is the mask, V is poison
++//    in all lanes outside M. By the kind of V:
++//      - poison itself: clear.
++//      - a masked instruction under the mask m with the old value W: its lanes
++//        outside m are W's. The function asks that m is a part of M and that the
++//        claim holds for W. Both hold with the values of m and M at the time
++//        when V was made. M's place dominates m's, m's dominates V's and V's
++//        dominates P, so by 3 neither has changed since.
++//      - a phi in block B: the function asks that M is defined outside of B in
++//        a place that dominates B, and that the claim holds for every incoming
++//        value at the end of its block. M is valid there, and going from there
++//        to B does not change it.
++//        This is where a value goes round a loop. A value of the last round
++//        was made under the mask of the last round. If the condition is inside
++//        the loop, its mask is defined in the loop, M cannot dominate B, and
++//        the answer is no: the old value stays. If the loop is inside the
++//        condition, M is the same mask in all rounds.
++//        The function may meet the same phi again on its way and then assumes
++//        the claim. That is induction over the time of execution: the value
++//        that comes in was made earlier than the phi's own.
++//      - anything else: no.
++//    A value that crosses a condition and a loop is a chain of these cases.
++//
++//    With a loop that contains a v_and (MSK-048), the mask at the start of the
++//    body is a join, which is a part of nothing known, so values of an earlier
++//    round stay. With a first value set two conditions deep (MSK-041), its mask
++//    is a part of the outer v_if's, but not of the v_else's: SFPCOMPC makes a
++//    new name whose only parent is the top of the stack.
++//
++// 5. The instruction itself keeps the old lanes. If %v is made by an
++//    instruction with poison as old value, right in front of the assignment and
++//    under the same mask name, %old becomes its operand and %x becomes %v. In
++//    the lanes that are on nothing changes. In the others %v was poison, so
++//    giving it a value is allowed, also if %v has other uses (MSK-066). By 3 the
++//    same name means the same lanes.
+ //
+ //===----------------------------------------------------------------------===//
+ 
++#include "RISCVTensixLanes.h"
+ #include "RISCV.h"
+ #include "RISCVTargetMachine.h"
+ #include "RISCVTensix.h"
++#include "llvm/ADT/PostOrderIterator.h"
++#include "llvm/ADT/STLExtras.h"
+ #include "llvm/CodeGen/TargetPassConfig.h"
++#include "llvm/IR/CFG.h"
++#include "llvm/IR/Dominators.h"
+ #include "llvm/IR/Function.h"
++#include "llvm/IR/IRBuilder.h"
++#include "llvm/IR/InlineAsm.h"
++#include "llvm/IR/InstIterator.h"
++#include "llvm/IR/IntrinsicInst.h"
++#include "llvm/IR/IntrinsicsRISCV.h"
+ #include "llvm/InitializePasses.h"
+ #include "llvm/Pass.h"
++#include "llvm/Support/ErrorHandling.h"
++#include "llvm/Transforms/Utils/Local.h"
+ 
+ using namespace llvm;
++using namespace llvm::RISCVTensix;
+ 
+ #define DEBUG_TYPE "riscv-tensix-lanes"
+ #define PASS_NAME "RISC-V Tensix: keep old lanes"
+ 
++//===----------------------------------------------------------------------===//
++// What an instruction does to the mask
++//===----------------------------------------------------------------------===//
++
++bool RISCVTensix::isTensixIntrinsic(const Instruction &I) {
++  auto *II = dyn_cast<IntrinsicInst>(&I);
++  return II && Intrinsic::getBaseName(II->getIntrinsicID())
++                   .starts_with("llvm.riscv.tt.");
++}
++
++/// A constant operand, or a number that no operand has.
++static uint64_t getConstantArg(const IntrinsicInst &II, unsigned Arg) {
++  auto *C = dyn_cast<ConstantInt>(II.getArgOperand(Arg));
++  return C ? C->getZExtValue() : ~0ull;
++}
++
++static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
++  switch (II.getIntrinsicID()) {
++  // Whole conditions. RISCVTensixConditions.cpp replaces them. A comparison
++  // takes effect where it stands, and so does the end of a condition if it has
++  // to compute the comparisons again.
++  case Intrinsic::riscv_tt_sfpxcmp:
++  case Intrinsic::riscv_tt_sfpxicmpv:
++  case Intrinsic::riscv_tt_sfpxicmps:
++  case Intrinsic::riscv_tt_sfpxfcmpv:
++  case Intrinsic::riscv_tt_sfpxfcmps:
++  case Intrinsic::riscv_tt_sfpxcond:
++  case Intrinsic::riscv_tt_sfpxcondb:
++  case Intrinsic::riscv_tt_sfpxcondi:
++    return MaskEffect::Narrows;
++  case Intrinsic::riscv_tt_sfpxiadd_v:
++    return getConstantArg(II, 2) & 7 ? MaskEffect::Narrows : MaskEffect::Uses;
++  case Intrinsic::riscv_tt_sfpxiadd_i:
++    return getConstantArg(II, 4) & 7 ? MaskEffect::Narrows : MaskEffect::Uses;
++  case Intrinsic::riscv_tt_sfpxlogic:
++  case Intrinsic::riscv_tt_sfpxbool:
++  case Intrinsic::riscv_tt_sfpxpred:
++  case Intrinsic::riscv_tt_sfpxvif:
++  case Intrinsic::riscv_tt_lreg_pressure:
++    return MaskEffect::None;
++
++  case Intrinsic::riscv_tt_sfpsetcc:
++  case Intrinsic::riscv_tt_sfpsetcc_i:
++  case Intrinsic::riscv_tt_sfpexexp_cc:
++  case Intrinsic::riscv_tt_sfplz_cc:
++  case Intrinsic::riscv_tt_sfpiadd_v_cc:
++  case Intrinsic::riscv_tt_sfpiadd_i_cc:
++  case Intrinsic::riscv_tt_sfpgt_cc:
++  case Intrinsic::riscv_tt_sfple_cc: {
++    if (getIntrinsicWithoutCC(II) != Intrinsic::not_intrinsic)
++      return MaskEffect::Uses;
++    const TensixIntrinsicInfo *Info =
++        getTensixIntrinsicInfo(II.getIntrinsicID());
++    uint64_t Mode = getConstantArg(II, Info->Mode);
++    // Selection reports a mode that does not exist.
++    if (Mode > 15 || !(Info->Modes >> Mode & 1))
++      return MaskEffect::Clobbers;
++    // These two can change the top of the stack too.
++    bool IsOrder = II.getIntrinsicID() == Intrinsic::riscv_tt_sfpgt_cc ||
++                   II.getIntrinsicID() == Intrinsic::riscv_tt_sfple_cc;
++    return IsOrder && Mode & 2 ? MaskEffect::Clobbers : MaskEffect::Narrows;
++  }
++
++  case Intrinsic::riscv_tt_sfpcompc:
++    return MaskEffect::Complements;
++  // The other modes of these two change the top of the stack or the mask in
++  // place. SFPI does not use them.
++  case Intrinsic::riscv_tt_sfppushc:
++    return getConstantArg(II, 0) == 0 ? MaskEffect::Pushes
++                                      : MaskEffect::Clobbers;
++  case Intrinsic::riscv_tt_sfppopc:
++    return getConstantArg(II, 0) == 0 ? MaskEffect::Pops : MaskEffect::Clobbers;
++  // Spec: BLT-sfpencc
++  case Intrinsic::riscv_tt_sfpencc:
++    return getConstantArg(II, 0) == 10 && getConstantArg(II, 1) == 3
++               ? MaskEffect::Enables
++               : MaskEffect::Clobbers;
++
++  // Registers 11 to 14 are constants. Register 15 can turn lanes off.
++  // Spec: INS-SFPCONFIG
++  case Intrinsic::riscv_tt_sfpwriteconfig_v:
++  case Intrinsic::riscv_tt_sfpwriteconfig_i: {
++    uint64_t Reg = getConstantArg(II, II.arg_size() - 1);
++    return Reg >= 11 && Reg <= 14 ? MaskEffect::Uses : MaskEffect::Clobbers;
++  }
++  case Intrinsic::riscv_tt_ttinsn:
++  case Intrinsic::riscv_tt_ttreplay:
++    return MaskEffect::Clobbers;
++  default:
++    return MaskEffect::Uses;
++  }
++}
++
++MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
++  auto *CB = dyn_cast<CallBase>(&I);
++  if (!CB)
++    return MaskEffect::None;
++  if (isTensixIntrinsic(I))
++    return getIntrinsicEffect(cast<IntrinsicInst>(I));
++  if (isa<IntrinsicInst>(I))
++    return MaskEffect::None;
++  // Nothing follows a call that does not return.
++  if (CB->doesNotReturn() ||
++      CB->getMemoryEffects().getModRef(IRMemLocation::TargetMem0) ==
++          ModRefInfo::NoModRef)
++    return MaskEffect::None;
++  if (auto *Asm = dyn_cast<InlineAsm>(CB->getCalledOperand()))
++    return Asm->getAsmString().empty() ? MaskEffect::None
++                                       : MaskEffect::Clobbers;
++  return MaskEffect::Calls;
++}
++
++//===----------------------------------------------------------------------===//
++// Names of masks
++//===----------------------------------------------------------------------===//
++
++// What a name stands for at the place that defines it. Entries of the stack
++// come after these.
++enum : unsigned { SlotCurrent, SlotBottom, SlotStack };
++
++LaneMasks::Mask *LaneMasks::getMask(const void *Place, unsigned Slot) {
++  Mask *&M = ByPlace[{Place, Slot}];
++  if (!M)
++    M = &Masks.emplace_back();
++  return M;
++}
++
++const LaneMasks::Mask *LaneMasks::join(const BasicBlock &BB, unsigned Slot) {
++  Mask *M = getMask(&BB, Slot);
++  M->Block = &BB;
++  M->IsJoin = true;
++  return M;
++}
++
++const LaneMasks::Mask *LaneMasks::unknown(const Instruction &I, unsigned Slot) {
++  Mask *M = getMask(&I, Slot);
++  M->Block = I.getParent();
++  M->Parent = nullptr;
++  M->IsPlain = false;
++  return M;
++}
++
++void LaneMasks::fail(const Instruction *At, const Twine &Message) {
++  if (Broken.At)
++    return;
++  Broken.At = At;
++  Broken.Message = Message.str();
++}
++
++/// Paths with different depths meet. The push of the first level that only one
++/// side has.
++template <typename StackA, typename StackB>
++static const Instruction *findUnmatchedPush(const StackA &A, const StackB &B) {
++  return A.size() > B.size() ? A[B.size()].Push : B[A.size()].Push;
++}
++
++LaneMasks::LaneMasks(const Function &F) {
++  All.IsPlain = true;
++  ReversePostOrderTraversal<const Function *> RPOT(&F);
++
++  // Assume that a mask which comes from an earlier round of a loop is the one
++  // that enters the loop. If that turns out to be wrong, the masks meet there.
++  // Then start again. The set of joins only grows, so this ends.
++  DenseMap<const BasicBlock *, Flow> Ins, Outs;
++  for (bool Changed = true; Changed;) {
++    Changed = false;
++    Broken = Fault();
++    Ins.clear();
++    Outs.clear();
++    for (const BasicBlock *BB : RPOT) {
++      Flow Now;
++      if (BB->isEntryBlock())
++        // Spec: MSK-002
++        Now.Current = Now.Bottom = &All;
++      else
++        Now = merge(*BB, Outs);
++      Ins[BB] = Now;
++      for (const Instruction &I : *BB)
++        step(I, Now);
++      Outs[BB] = std::move(Now);
++    }
++
++    for (const BasicBlock *BB : RPOT) {
++      const Flow &In = Ins[BB];
++      if (In.Mismatch)
++        continue;
++      for (const BasicBlock *Pred : predecessors(BB)) {
++        auto It = Outs.find(Pred);
++        if (It == Outs.end())
++          continue; // Not reachable.
++        const Flow &Out = It->second;
++        if (Out.Mismatch || Out.Stack.size() != In.Stack.size()) {
++          Mismatches[BB] = Out.Mismatch
++                               ? Out.Mismatch
++                               : findUnmatchedPush(Out.Stack, In.Stack);
++          Changed = true;
++          break;
++        }
++        auto Compare = [&](const Mask *A, const Mask *B, unsigned Slot) {
++          if (A != B && !(B->IsJoin && B->Block == BB))
++            Changed |= Joins.insert({BB, Slot}).second;
++        };
++        Compare(Out.Current, In.Current, SlotCurrent);
++        Compare(Out.Bottom, In.Bottom, SlotBottom);
++        for (unsigned I = 0, E = In.Stack.size(); I != E; ++I)
++          Compare(Out.Stack[I].Saved, In.Stack[I].Saved, SlotStack + I);
++      }
++      // Joins further down can be a consequence of this one.
++      if (Changed)
++        break;
++    }
++  }
++}
++
++LaneMasks::Flow
++LaneMasks::merge(const BasicBlock &BB,
++                 const DenseMap<const BasicBlock *, Flow> &Outs) {
++  Flow In;
++  bool IsFirst = true;
++  for (const BasicBlock *Pred : predecessors(&BB)) {
++    auto It = Outs.find(Pred);
++    if (It == Outs.end())
++      continue; // Comes later, or is not reachable.
++    const Flow &Out = It->second;
++    if (IsFirst) {
++      In = Out;
++      IsFirst = false;
++    } else if (Out.Mismatch) {
++      In.Mismatch = Out.Mismatch;
++    } else if (Out.Stack.size() != In.Stack.size()) {
++      In.Mismatch = findUnmatchedPush(Out.Stack, In.Stack);
++    } else {
++      if (Out.Current != In.Current)
++        In.Current = join(BB, SlotCurrent);
++      if (Out.Bottom != In.Bottom)
++        In.Bottom = join(BB, SlotBottom);
++      for (unsigned I = 0, E = In.Stack.size(); I != E; ++I)
++        if (Out.Stack[I].Saved != In.Stack[I].Saved)
++          In.Stack[I].Saved = join(BB, SlotStack + I);
++    }
++    if (In.Mismatch)
++      return In;
++  }
++
++  // What the paths that come later turned out to bring.
++  if (const Instruction *Push = Mismatches.lookup(&BB)) {
++    In.Mismatch = Push;
++    return In;
++  }
++  if (Joins.contains({&BB, SlotCurrent}))
++    In.Current = join(BB, SlotCurrent);
++  if (Joins.contains({&BB, SlotBottom}))
++    In.Bottom = join(BB, SlotBottom);
++  for (unsigned I = 0, E = In.Stack.size(); I != E; ++I)
++    if (Joins.contains({&BB, SlotStack + I}))
++      In.Stack[I].Saved = join(BB, SlotStack + I);
++  return In;
++}
++
++void LaneMasks::step(const Instruction &I, Flow &Now) {
++  // A block from which the function cannot return may have any depth, as long
++  // as nothing in it looks at the mask: LLVM merges calls of abort.
++  if (isa<ReturnInst>(I)) {
++    if (Now.Mismatch)
++      fail(Now.Mismatch, "control flow leaves or enters this v_if");
++    else if (!Now.Stack.empty())
++      fail(Now.Stack.back().Push,
++           "the function returns inside of this v_if");
++    return;
++  }
++
++  MaskEffect Effect = getMaskEffect(I);
++  if (Effect == MaskEffect::None)
++    return;
++  if (Now.Mismatch) {
++    // Spec: MSK-060, MSK-067
++    fail(Now.Mismatch, "control flow leaves or enters this v_if");
++    States[&I] = State();
++    return;
++  }
++
++  bool IsEmpty = Now.Stack.empty();
++  const Mask *Top = IsEmpty ? Now.Bottom : Now.Stack.back().Saved;
++  States[&I] = {Now.Current, Top, unsigned(Now.Stack.size())};
++
++  auto Define = [&](const Mask *Parent) {
++    Mask *M = getMask(&I, SlotCurrent);
++    M->Block = I.getParent();
++    M->Parent = Parent;
++    M->IsPlain = Now.Current->IsPlain && (!Parent || Parent->IsPlain);
++    Now.Current = M;
++  };
++
++  switch (Effect) {
++  case MaskEffect::None:
++  case MaskEffect::Uses:
++    return;
++  case MaskEffect::Narrows:
++    if (IsEmpty)
++      fail(&I, "a comparison that turns lanes off stands outside of a v_if");
++    Define(Now.Current);
++    return;
++  case MaskEffect::Complements:
++    if (IsEmpty)
++      fail(&I, "sfpcompc stands outside of a v_if");
++    if (Now.Current->IsPlain && Top->IsPlain)
++      Define(Top);
++    else
++      Now.Current = unknown(I, SlotCurrent);
++    return;
++  case MaskEffect::Pushes:
++    // Spec: MSK-061
++    if (Now.Stack.size() == MaxDepth)
++      fail(&I, "conditions are nested more than " + Twine(MaxDepth) +
++                   " deep, which the hardware cannot do");
++    Now.Stack.push_back({Now.Current, &I});
++    return;
++  case MaskEffect::Pops:
++    if (IsEmpty) {
++      fail(&I, "this v_endif has no v_if");
++      return;
++    }
++    Now.Current = Top;
++    Now.Stack.pop_back();
++    return;
++  case MaskEffect::Enables:
++    Now.Current = &All;
++    return;
++  case MaskEffect::Clobbers:
++    if (IsEmpty && isTensixIntrinsic(I)) {
++      Intrinsic::ID ID = cast<IntrinsicInst>(I).getIntrinsicID();
++      if (ID == Intrinsic::riscv_tt_sfppushc ||
++          ID == Intrinsic::riscv_tt_sfppopc)
++        fail(&I, "changes the top of the mask stack outside of a v_if");
++    }
++    Now.Current = unknown(I, SlotCurrent);
++    Now.Bottom = unknown(I, SlotBottom);
++    for (unsigned N = 0, E = Now.Stack.size(); N != E; ++N)
++      Now.Stack[N].Saved = unknown(I, SlotStack + N);
++    return;
++  case MaskEffect::Calls: {
++    // Spec: MSK-062, ADR-013
++    if (!IsEmpty) {
++      const Function *Callee = cast<CallBase>(I).getCalledFunction();
++      fail(&I, "a call of " +
++                   (Callee ? "'" + Callee->getName() + "'"
++                           : Twine("an unknown function")) +
++                   " inside of a v_if, which is not inlined and can change "
++                   "the lanes that are on");
++      return;
++    }
++    // The callee finds all lanes on and leaves them on (MSK-002). No vector
++    // value lives across the call.
++    Now.Current = Now.Bottom = &All;
++    return;
++  }
++  }
++}
++
++bool LaneMasks::isPartOf(const Mask *A, const Mask *B) const {
++  if (B == &All)
++    return true;
++  for (; A; A = A->Parent)
++    if (A == B)
++      return true;
++  return false;
++}
++
++//===----------------------------------------------------------------------===//
++// Old values
++//===----------------------------------------------------------------------===//
++
++/// The number of the operand that lanes which are off keep, if the instruction
++/// uses it for nothing else, or -1.
++static int getOldOperand(const IntrinsicInst &II) {
++  switch (II.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfplut:
++  case Intrinsic::riscv_tt_sfplutfp32_3r:
++  case Intrinsic::riscv_tt_sfplutfp32_6r:
++    return 0;
++  // The modes that load one half keep the other half, in lanes that are on.
++  case Intrinsic::riscv_tt_sfploadi: {
++    uint64_t Mode = getConstantArg(II, 3);
++    if (Mode != 0 && Mode != 1 && Mode != 2 && Mode != 4)
++      return -1;
++    break;
++  }
++  // Mode 10 ignores the mask.
++  // Spec: INS-SFPLOAD
++  case Intrinsic::riscv_tt_sfpload: {
++    uint64_t Mode = getConstantArg(II, 3);
++    if (Mode == 10 || Mode > 15)
++      return -1;
++    break;
++  }
++  default:
++    break;
++  }
++  const TensixIntrinsicInfo *Info = getTensixIntrinsicInfo(II.getIntrinsicID());
++  if (!Info || Info->Old == TensixIntrinsicInfo::NoOperand)
++    return -1;
++  return Info->Old;
++}
++
++bool LaneMasks::isUndefinedOutside(const Value *V, const Mask *M,
++                                   const DominatorTree &DT) const {
++  SmallPtrSet<const Value *, 8> Visited;
++  return isUndefinedOutside(V, M, DT, Visited);
++}
++
++// Point 4 of the proof at the top of this file.
++bool LaneMasks::isUndefinedOutside(
++    const Value *V, const Mask *M, const DominatorTree &DT,
++    SmallPtrSetImpl<const Value *> &Visited) const {
++  if (M == &All || isa<UndefValue>(V))
++    return true;
++  auto *I = dyn_cast<Instruction>(V);
++  if (!I)
++    return false;
++  if (isa<BitCastInst>(I))
++    return isUndefinedOutside(I->getOperand(0), M, DT, Visited);
++  if (auto *Select = dyn_cast<SelectInst>(I))
++    return isUndefinedOutside(Select->getTrueValue(), M, DT, Visited) &&
++           isUndefinedOutside(Select->getFalseValue(), M, DT, Visited);
++  if (auto *Phi = dyn_cast<PHINode>(I)) {
++    if (!Visited.insert(Phi).second)
++      return true;
++    if (!DT.properlyDominates(M->Block, Phi->getParent()))
++      return false;
++    return all_of(Phi->incoming_values(), [&](const Use &In) {
++      return isUndefinedOutside(In, M, DT, Visited);
++    });
++  }
++  auto *II = dyn_cast<IntrinsicInst>(I);
++  if (!II || !isTensixIntrinsic(*II))
++    return false;
++  int Old = getOldOperand(*II);
++  return Old >= 0 && isPartOf(getState(*II).Current, M) &&
++         isUndefinedOutside(II->getArgOperand(Old), M, DT, Visited);
++}
++
++/// The instruction that made \p V, if it can keep old lanes for the assignment
++/// \p Assign.
++/// Spec: MSK-045
++static IntrinsicInst *getMaker(Value *V, const IntrinsicInst &Assign,
++                               const LaneMasks &Masks) {
++  if (auto *Cast = dyn_cast<BitCastInst>(V))
++    V = Cast->getOperand(0);
++  auto *Maker = dyn_cast<IntrinsicInst>(V);
++  if (!Maker || Maker->getParent() != Assign.getParent() ||
++      !isTensixIntrinsic(*Maker))
++    return nullptr;
++  int Old = getOldOperand(*Maker);
++  if (Old < 0 || !isa<UndefValue>(Maker->getArgOperand(Old)))
++    return nullptr;
++  // GCC leaves lookups alone too: SFPI has no builtin for one with old lanes.
++  if (!getTensixIntrinsicInfo(Maker->getIntrinsicID()))
++    return nullptr;
++  if (Masks.getState(*Maker).Current != Masks.getState(Assign).Current)
++    return nullptr;
++  for (const Instruction *I = Maker->getNextNode(); I != &Assign;
++       I = I->getNextNode())
++    if (getMaskEffect(*I) != MaskEffect::None)
++      return nullptr;
++  return Maker;
++}
++
++/// The instruction writes over its first source. If the old value is the other
++/// one and their order does not matter, let them trade places. That saves a
++/// move.
++/// Spec: MSK-046
++static bool swapSources(IntrinsicInst &II) {
++  switch (II.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_sfpxor:
++    break;
++  case Intrinsic::riscv_tt_sfpiadd_v:
++  case Intrinsic::riscv_tt_sfpiadd_v_cc:
++    // Bit 1 subtracts.
++    if (getConstantArg(II, 3) & 2)
++      return false;
++    break;
++  default:
++    return false;
++  }
++  Value *A = II.getArgOperand(1), *B = II.getArgOperand(2);
++  if (II.getArgOperand(0) != B || A == B)
++    return false;
++  II.setArgOperand(1, B);
++  II.setArgOperand(2, A);
++  return true;
++}
++
+ static bool runLanes(Function &F, const RISCVSubtarget &ST) {
+-  if (!ST.hasVendorXTTTensixBH())
++  if (!ST.hasVendorXTTTensixBH() || none_of(instructions(F), isTensixIntrinsic))
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++
++  DominatorTree DT(F);
++  LaneMasks Masks(F);
++  // The conditions pass has reported what the program does wrong. This is a
++  // fault of the compiler.
++  if (const LaneMasks::Fault *Fault = Masks.getFault())
++    reportFatalInternalError("lane mask broken in " + F.getName() + ": " +
++                             Fault->Message);
++
++  // Decide everything on the program as it is, then change it.
++  SmallVector<IntrinsicInst *> WithOld, Unneeded;
++  for (BasicBlock *BB : ReversePostOrderTraversal<Function *>(&F))
++    for (Instruction &I : *BB) {
++      if (!isTensixIntrinsic(I))
++        continue;
++      auto &II = cast<IntrinsicInst>(I);
++      int Old = getOldOperand(II);
++      if (Old < 0)
++        continue;
++      WithOld.push_back(&II);
++      Value *V = II.getArgOperand(Old);
++      if (!isa<UndefValue>(V) &&
++          Masks.isUndefinedOutside(V, Masks.getState(II).Current, DT))
++        Unneeded.push_back(&II);
++    }
++
++  bool Changed = false;
++  for (IntrinsicInst *II : Unneeded) {
++    unsigned Old = getOldOperand(*II);
++    II->setArgOperand(Old,
++                      PoisonValue::get(II->getArgOperand(Old)->getType()));
++    Changed = true;
++  }
++
++  for (IntrinsicInst *II : WithOld) {
++    if (II->getIntrinsicID() != Intrinsic::riscv_tt_sfpassign_lv) {
++      Changed |= swapSources(*II);
++      continue;
++    }
++    Value *Old = II->getArgOperand(0), *New = II->getArgOperand(1);
++    Value *Result = nullptr;
++    if (isa<UndefValue>(Old) || Old == New) {
++      // Spec: MSK-042
++      Result = New;
++    } else if (isa<UndefValue>(New)) {
++      Result = Old;
++    } else if (IntrinsicInst *Maker = getMaker(New, *II, Masks);
++               Maker && DT.dominates(Old, Maker)) {
++      IRBuilder<> B(Maker);
++      unsigned Arg = getOldOperand(*Maker);
++      Maker->setArgOperand(
++          Arg, B.CreateBitCast(Old, Maker->getArgOperand(Arg)->getType()));
++      swapSources(*Maker);
++      Result = New;
++    }
++    if (!Result)
++      continue;
++    II->replaceAllUsesWith(Result);
++    II->eraseFromParent();
++    Changed = true;
++  }
++  return Changed;
+ }
+ 
+ namespace {
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.h b/llvm/lib/Target/RISCV/RISCVTensixLanes.h
+new file mode 100644
+index 000000000000..8c81a54567d9
+--- /dev/null
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.h
+@@ -0,0 +1,173 @@
++//===-- RISCVTensixLanes.h - Tensix: the lane mask in IR --------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// LaneMasks says which lane mask each instruction of a function runs under, and
++// which masks are part of others. The passes that lower conditions and that
++// keep old lanes use it. It follows the control flow and never pairs a push
++// with a pop, so copies of mask instructions do not disturb it.
++//
++// Leaves out: which lanes a comparison turns off. Two masks that no chain of
++// steps connects count as unrelated.
++//
++// Spec: MSK-001, MSK-002, MSK-060 to MSK-062, MSK-068
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_RISCV_RISCVTENSIXLANES_H
++#define LLVM_LIB_TARGET_RISCV_RISCVTENSIXLANES_H
++
++#include "llvm/ADT/DenseMap.h"
++#include "llvm/ADT/DenseSet.h"
++#include "llvm/ADT/SmallVector.h"
++#include "llvm/IR/Instructions.h"
++#include <deque>
++#include <string>
++
++namespace llvm {
++
++class BasicBlock;
++class DominatorTree;
++class Function;
++class IntrinsicInst;
++class Value;
++
++namespace RISCVTensix {
++
++/// What an instruction does to the lane mask and its stack.
++enum class MaskEffect {
++  /// Does not even read the mask.
++  None,
++  /// Reads it.
++  Uses,
++  /// Turns lanes off, never on: every comparison.
++  Narrows,
++  /// Exchanges the lanes that are on and off, within the top of the stack.
++  Complements,
++  Pushes,
++  Pops,
++  /// Turns all lanes on.
++  Enables,
++  /// Anything, but the depth of the stack stays.
++  Clobbers,
++  /// A call that may run vector code.
++  Calls,
++};
++MaskEffect getMaskEffect(const Instruction &I);
++
++/// True for a call of one of the coprocessor's intrinsics.
++bool isTensixIntrinsic(const Instruction &I);
++
++/// The names of the lane masks in a function, in the way of SSA: a mask has one
++/// place that defines it. That place is an instruction that changes the mask or
++/// the start of a block where different masks meet. A mask that has two names
++/// is possible, a name with two values at one time is not.
++class LaneMasks {
++public:
++  /// The depth of the hardware's mask stack.
++  // Spec: MSK-061
++  static constexpr unsigned MaxDepth = 8;
++
++  struct Mask {
++    /// The mask that this one is a part of, or null.
++    const Mask *Parent = nullptr;
++    /// Where it is defined. Null for the mask of all lanes.
++    const BasicBlock *Block = nullptr;
++    /// Defined where control flow meets, not by an instruction.
++    bool IsJoin = false;
++    /// Made by ordinary comparisons, pushes and pops only. Otherwise the
++    /// hardware may be in a state in which SFPCOMPC can turn on lanes that are
++    /// off at the top of the stack.
++    bool IsPlain = false;
++  };
++
++  /// The state in front of an instruction.
++  struct State {
++    const Mask *Current = nullptr;
++    /// What SFPCOMPC works against. With an empty stack this is not an entry.
++    const Mask *Top = nullptr;
++    unsigned Depth = 0;
++
++    bool operator==(const State &O) const {
++      return Current == O.Current && Top == O.Top && Depth == O.Depth;
++    }
++  };
++
++  /// A rule of the lane mask that the function breaks.
++  struct Fault {
++    const Instruction *At = nullptr;
++    std::string Message;
++  };
++
++  LaneMasks(const Function &F);
++
++  /// The first broken rule, or null. The other functions make no sense then.
++  const Fault *getFault() const { return Broken.At ? &Broken : nullptr; }
++
++  /// The state in front of \p I, which must have an effect other than None.
++  const State &getState(const Instruction &I) const {
++    auto It = States.find(&I);
++    assert(It != States.end() && "Instruction is unreachable or has no mask");
++    return It->second;
++  }
++
++  /// The mask that \p I makes, or null if it makes none.
++  const Mask *getMaskMadeBy(const Instruction &I) const {
++    return ByPlace.lookup({&I, 0});
++  }
++
++  /// True if every lane of \p A is known to be in \p B.
++  bool isPartOf(const Mask *A, const Mask *B) const;
++
++  /// True if every lane outside \p M of \p V, an old value at a place where \p M
++  /// is the mask, is known to be undefined. See RISCVTensixLanes.cpp for the
++  /// proof.
++  bool isUndefinedOutside(const Value *V, const Mask *M,
++                          const DominatorTree &DT) const;
++
++private:
++  struct Level {
++    const Mask *Saved;
++    /// One of the pushes that can have made this level, for messages.
++    const Instruction *Push;
++  };
++  struct Flow {
++    const Mask *Current = nullptr;
++    /// What the top counts as if the stack is empty.
++    const Mask *Bottom = nullptr;
++    SmallVector<Level, MaxDepth> Stack;
++    /// Paths with different depths meet here. The push of the level that only
++    /// some of them have.
++    const Instruction *Mismatch = nullptr;
++  };
++
++  Mask *getMask(const void *Place, unsigned Slot);
++  const Mask *join(const BasicBlock &BB, unsigned Slot);
++  const Mask *unknown(const Instruction &I, unsigned Slot);
++  Flow merge(const BasicBlock &BB,
++             const DenseMap<const BasicBlock *, Flow> &Outs);
++  void step(const Instruction &I, Flow &Now);
++  void fail(const Instruction *At, const Twine &Message);
++  bool isUndefinedOutside(const Value *V, const Mask *M,
++                          const DominatorTree &DT,
++                          SmallPtrSetImpl<const Value *> &Visited) const;
++
++  Mask All;
++  std::deque<Mask> Masks;
++  DenseMap<std::pair<const void *, unsigned>, Mask *> ByPlace;
++  /// Places where masks meet although the first look says that they are equal.
++  DenseSet<std::pair<const void *, unsigned>> Joins;
++  /// The same for depths, with the push of the level that is not on all paths.
++  DenseMap<const BasicBlock *, const Instruction *> Mismatches;
++  DenseMap<const Instruction *, State> States;
++  Fault Broken;
++};
++
++} // namespace RISCVTensix
++} // namespace llvm
++
++#endif

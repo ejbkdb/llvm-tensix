@@ -1,0 +1,86 @@
+{
+ "format": 2,
+ "check": "s2.sim",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/S2/sim.py",
+ "seed": "1 2 3",
+ "started": "2026-12-28T10:36:09Z",
+ "seconds": 23.9,
+ "counts": {
+  "programs": 31,
+  "as the spec says": 31
+ },
+ "failures": [],
+ "ids": [
+  "MRG-006",
+  "MRG-007",
+  "MRG-011",
+  "MRG-012",
+  "MRG-013",
+  "MRG-014",
+  "MRG-015",
+  "MRG-016",
+  "MRG-017",
+  "MRG-018",
+  "MRG-019",
+  "MRG-020",
+  "MRG-021",
+  "MRG-022",
+  "MRG-023",
+  "MRG-024",
+  "MRG-025",
+  "MRG-026",
+  "MRG-106",
+  "MSK-041",
+  "MSK-042",
+  "MSK-048",
+  "MSK-061",
+  "PAS-replay_7",
+  "PAS-schedule_3",
+  "PAS-sfpi767",
+  "PAS-sfpi767_5",
+  "PAS-sfpi767_6",
+  "PAS-sfpi767_7"
+ ],
+ "repo": {
+  "commit": "a999d0c689ee5c183d38aafb4f976104c4187dcf",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "c6003bb2c0f6df6344707918a4ed2b9ab4076a26",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 73
+   }
+  },
+  "sfpi_7.67.0": {
+   "program": "/ref/models/inkling/runtime/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "f13c2418084b18b5a7cac7bc1d0bab3c1b43db2163f2a803b2f5487f55e28e7f",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.67.0[761]) 15.1.0": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "s2.sim-20261228T103609Z-simulator-a999d0c.log",
+  "sha256": "2c848419855fed9dad0a7448b18c99b0f24aa509a41390d0503806a6f1f524f7",
+  "bytes": 191
+ },
+ "missing": {}
+}

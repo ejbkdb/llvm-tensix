@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:35:39 -0700
+Subject: [PATCH] [RISCV] Keep the optimiser from joining and moving vector operations of Tensix
+
+---
+diff --git a/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td b/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td
+index de5659773935..e5cf524012d1 100644
+--- a/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td
++++ b/llvm/include/llvm/IR/IntrinsicsRISCVXTTensix.td
+@@ -13,7 +13,11 @@
+ // program can observe is target_mem1. That state can also change through
+ // volatile accesses to registers of the core. LLVM lets those touch
+ // inaccessiblemem, so intrinsics that depend on it write that too.
+-// No intrinsic touches memory of the program.
++// No intrinsic touches memory of the program. One that only computes a value
++// still counts as writing inaccessible memory. Whether a multiply and an add
++// become one instruction, which changes the rounding, depends on the block they
++// are in and on the number of uses. So the optimiser must not join, sink or hoist
++// them.
+ //
+ // The old value is what the lanes that are off keep. poison means that nobody
+ // needs them.
+@@ -31,7 +35,9 @@ defvar TTCoreState = TargetMem1;
+ 
+ let TargetPrefix = "riscv" in {
+ class TTValue<list<LLVMType> ret, list<LLVMType> args>
+-    : DefaultAttrsIntrinsic<ret, args, [IntrReadMem, IntrRead<[TTLaneMask]>]>;
++    : DefaultAttrsIntrinsic<ret, args,
++        [IntrRead<[TTLaneMask, InaccessibleMem]>,
++                     IntrWrite<[InaccessibleMem]>]>;
+ class TTMask<list<LLVMType> ret, list<LLVMType> args>
+     : DefaultAttrsIntrinsic<ret, args,
+         [IntrRead<[TTLaneMask]>, IntrWrite<[TTLaneMask]>]>;

@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "v3.fixed_registers",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/test_fixed.py --cc work/out/T1/clang-tensix-c7fa02af7/bin/clang++ --count 500 --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T05:30:51Z",
+ "seconds": 105.5,
+ "counts": {
+  "programs of each kind": 500,
+  "C++: wrong": 13,
+  "C++: wrong, with the shape": 13,
+  "C++: other failures": 29,
+  "C++ with conditions: wrong": 3,
+  "C++ with conditions: wrong, with the shape": 3,
+  "C++ with conditions: other failures": 10,
+  "LLVM IR: wrong": 16,
+  "LLVM IR: wrong, with the shape": 15,
+  "LLVM IR: other failures": 0
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfplut"
+ ],
+ "repo": {
+  "commit": "06ca21b74a3b9e7f3f90695e9e19ffcaa32a0264",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "c7fa02af7971a03447f6cc0f1ecbbe5d687459d8",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/T1/clang-tensix-c7fa02af7/bin/clang++",
+   "sha256": "e87497d660511132c52e5ee7b200d2c6ee0b9c0e555bcf564e77e1213d50c0a6",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.fixed_registers-20261228T053051Z-simulator-06ca21b.log",
+  "sha256": "47d9faa32e28eb55dc263958b4a5330c8c9d15346426704b3d245c29c1a5a681",
+  "bytes": 512
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary"
+ }
+}

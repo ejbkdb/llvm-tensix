@@ -1,0 +1,725 @@
+# Every test of the project, once. tools/test.py runs and scores them from this file and writes the tables of docs/testing.md from it. The rules are in docs/testing.md.
+#
+#   what      what is compared with what, in one line
+#   proves    requirements, only to say where the test belongs. The IDs a run covers stand in its record
+#   run       the command. {cc} compiler under test, {seed} the run's seed plus `add`, {n} number of programs, {sample} --quick or --full
+#   n         [number for `quick`, number for `full`]
+#   suites    quick, full: both are tests of the compiler. self: tests of the tests themselves, with planted faults. card: needs the card
+#   cpus, mem what the container gets. The runner adds them up and never plans more than the machine has room for
+#   score     where the numbers come from:
+#               record: name of the evidence record, and for each outcome the counts in it. `rest` is what is left of the total. #text counts the failures with that text
+#               line:   a pattern on the output, with the outcomes as named groups
+#               exit:   the test has one answer, yes or no
+#   failures  file in $OUT with all failures, if the output does not have them
+# Outcomes: right, wrong, refused, not_built, neither, not_run. A script under checks/ that is not named here and not in `helpers` fails `tools/test.py check`.
+
+tests:
+  # --- encoding -------------------------------------------------------------------------------------------------------------
+  encoding.words:
+    what: Every Tensix instruction, words and text both ways, against Tenstorrent's assembler and disassembler
+    run: checks/v1/run.py --cc {cc} --seed {seed}
+    suites: [quick, full]
+    cpus: 24
+    mem: 10
+    score: {record: v1, total: [instructions], wrong: ['#'], right: rest}
+  encoding.kernels:
+    what: The disassembly of every kernel that GCC built for Inkling and Qwen
+    run: checks/v1/run.py --cc {cc} --elfs /ref/kernels/inkling /ref/kernels/qwen
+    suites: [full]
+    cpus: 24
+    mem: 10
+    score: {record: v1.elfs, total: [kernels], wrong: ['#'], right: rest}
+  encoding.gcc_text:
+    what: GCC's own assembly text through both assemblers
+    run: checks/B1/asmcmp.py --cc {cc} --seed {seed} --count {n}
+    n: [10, 300]
+    suites: [full]
+    cpus: 16
+    mem: 8
+    score: exit
+  encoding.any_word:
+    what: Any 32-bit word through both disassemblers
+    run: checks/B1/distest.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 16
+    mem: 8
+    score: exit
+  encoding.inline:
+    what: Every inline assembly statement of the kernels through both assemblers
+    run: checks/B1/inline.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 16
+    mem: 8
+    score: exit
+
+  # --- LLVM's own tests ---------------------------------------------------------------------------------------------------
+  llvm.riscv:
+    what: LLVM's and clang's tests for RISC-V code, ours for Tensix among them
+    run: llvm-lit {llvm}/llvm/test/CodeGen/RISCV {llvm}/llvm/test/MC/RISCV {llvm}/clang/test/CodeGen/RISCV {llvm}/clang/test/CodeGenCXX/RISCV
+    suites: [quick, full]
+    cpus: 26
+    mem: 14
+    score: {line: '(?m)^ *Passed *: *(?P<right>\d+)|^ *Expectedly Failed *: *(?P<right_2>\d+)|^ *Failed *: *(?P<wrong>\d+)|^ *Unexpectedly Passed *: *(?P<wrong_2>\d+)|^ *Timed Out *: *(?P<wrong_3>\d+)|^ *Unresolved *: *(?P<not_built>\d+)|^ *Skipped *: *(?P<not_run>\d+)|^ *Unsupported *: *(?P<not_run_2>\d+)'}
+  llvm.all:
+    what: All tests of LLVM, clang and lld that this build can run. They show whether the port broke something outside Tensix
+    run: llvm-lit --timeout 300 {llvm}/llvm/test {llvm}/clang/test {llvm}/lld/test
+    suites: [full]
+    cpus: 72
+    mem: 40
+    score: {line: '(?m)^ *Passed *: *(?P<right>\d+)|^ *Expectedly Failed *: *(?P<right_2>\d+)|^ *Failed *: *(?P<wrong>\d+)|^ *Unexpectedly Passed *: *(?P<wrong_2>\d+)|^ *Timed Out *: *(?P<wrong_3>\d+)|^ *Unresolved *: *(?P<not_built>\d+)|^ *Skipped *: *(?P<not_run>\d+)|^ *Unsupported *: *(?P<not_run_2>\d+)'}
+
+  # --- C++, objects and linking -------------------------------------------------------------------------------------------
+  binary.abi:
+    what: Types, object layout, sections and calls, against GCC
+    run: checks/B2/abi.py --cc {cc} --count {n} --seed {seed}
+    n: [40, 2000]
+    suites: [quick, full]
+    cpus: 16
+    mem: 8
+    score: exit
+  binary.float:
+    what: Hardware floating point and optimize("Os") for single functions, as tt-lab uses them
+    run: checks/B2/fp.py --cc {cc}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: {line: 'fp (PASS|FAIL): (?P<total>\d+) functions compared, (?P<wrong>\d+) differ'}
+  binary.char_member:
+    what: A byte stored in a structure is there when the structure is read as words, also with -flto
+    run: checks/B2/char_member.py --cc {cc}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: exit
+  binary.char_member_run:
+    what: The same programs on the simulator, with known answers
+    run: checks/v3/run.py checks/B2/char_member --expect checks/B2/char_member/expect.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: &v3 {record: v3, total: [programs], right: [agree], wrong: rest}
+  binary.runtime_words:
+    what: Instruction words built at run time are those of the same instruction with constants
+    run: checks/B2/runtime_words.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: exit
+  binary.helpers:
+    what: tt-metal's helper objects, rebuilt, link with lld and GNU ld, with and without link-time optimisation
+    run: checks/B2/helpers.sh {cc}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: exit
+  binary.moved:
+    what: tt-metal's loader takes programs that hold addresses of code, at two addresses, and they run
+    run: checks/B2/moved.py --cc {cc}
+    suites: [quick, full]
+    cpus: 8
+    mem: 6
+    score: {line: 'moved (PASS|FAIL): (?P<right>\d+) programs loaded .*, (?P<wrong>\d+) wrong'}
+
+  # --- small programs with known answers ----------------------------------------------------------------------------------
+  vector.hand:
+    what: The hand-written vector programs, against GCC and known answers
+    run: checks/v3/run.py --expect checks/v3/programs/expect.py --cc {cc} --seed {seed}
+    suites: [quick, full]
+    cpus: 8
+    mem: 6
+    score: *v3
+  vector.multiply:
+    what: One vector multiply, from C++ to the simulator
+    run: checks/v3/run.py checks/K1/multiply --expect checks/K1/multiply/expect.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 4
+    mem: 4
+    score: *v3
+  vector.v_if:
+    what: One value kept through a v_if, in every lane
+    run: checks/v3/run.py checks/K1/v_if --expect checks/K1/v_if/expect.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 4
+    mem: 4
+    score: *v3
+  vector.builtins:
+    what: The example program of every builtin, against GCC
+    run: checks/v3/builtins.py --cc {cc} --seed {seed}
+    suites: [quick, full]
+    cpus: 24
+    mem: 10
+    score: exit
+  vector.constants:
+    what: Programmable constants that a loop changes, known answers
+    run: checks/v3/run.py checks/B3/constants --expect checks/B3/constants/expect.py --cc {cc} --seed {seed}
+    suites: [full]
+    cpus: 4
+    mem: 4
+    score: *v3
+  vector.orders:
+    what: Values change places between fixed registers and groups, in every order
+    run: checks/B3/orders.py {cc} {seed}
+    suites: [full]
+    cpus: 24
+    mem: 10
+    score: *v3
+  vector.groups:
+    what: Lookups, swaps and transposes while all registers are in use
+    run: checks/B3/groups.sh {cc} {seed}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: exit
+  vector.muladd:
+    what: A sum assigned to the variable that holds the product, with and without a condition
+    run: checks/B3/muladd.sh {cc} {seed}
+    suites: [full]
+    cpus: 8
+    mem: 6
+    score: exit
+  vector.minus_one:
+    what: -1.0 gives the same bits as L10 with its sign changed (MRG-027)
+    run: checks/C1/minus_one.py
+    suites: [full]
+    cpus: 4
+    mem: 4
+    score: exit
+
+  # --- Tenstorrent's compiler tests ---------------------------------------------------------------------------------------
+  sfpi.tests:
+    what: Tenstorrent's own compiler tests are accepted or refused as they say, and each function gives GCC's lanes
+    run: checks/v2/run.py --cc {cc} --seed {seed}
+    suites: [quick, full]
+    cpus: 32
+    mem: 14
+    failures: v2-failures.txt
+    score: {record: v2, total: [tests judged by effect, functions run, functions not run], right: [accepted or rejected as they say, functions that agree], not_run: [functions not run], wrong: rest}
+
+  # --- random programs ----------------------------------------------------------------------------------------------------
+  random.plain:
+    what: SFPI without conditions. GCC is the answer key
+    run: checks/v3/gen/run.py --cc {cc} --count {n} --seed {seed} --shrink 0
+    add: 5
+    n: [200, 4000]
+    suites: [quick, full]
+    cpus: 26
+    mem: 14
+    score: &key {record: v3.random, total: [programs, refused by GCC or not in the simulator], right: [passed], wrong: [other failures], refused: [refused for registers], not_run: [refused by GCC or not in the simulator]}
+  random.conditions:
+    what: SFPI with conditions up to 6 deep. GCC is the answer key
+    run: checks/v3/gen/run.py --cc {cc} --conditions 6 --count {n} --seed {seed} --shrink 0
+    add: 1
+    n: [200, 4000]
+    suites: [quick, full]
+    cpus: 28
+    mem: 15
+    score: *key
+  random.conditions_same:
+    what: The same 6,000 programs in every run, so that two compilers can be compared
+    run: checks/v3/gen/run.py --cc {cc} --conditions 6 --count {n} --seed 5154 --shrink 0
+    n: [200, 6000]
+    suites: [full]
+    cpus: 28
+    mem: 15
+    score: *key
+  random.ir:
+    what: LLVM IR with ordinary vector arithmetic, up to 7 live values. GCC gets the same calculation in SFPI
+    run: checks/v3/gen/run.py --cc {cc} --ir --live 7 --count {n} --seed {seed} --shrink 0
+    add: 2
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 22
+    mem: 14
+    score: *key
+  random.ir_conditions:
+    what: LLVM IR with arithmetic inside conditions
+    run: checks/v3/gen/run.py --cc {cc} --ir --conditions 6 --count {n} --seed {seed} --shrink 0
+    add: 3
+    n: [200, 3000]
+    suites: [full]
+    cpus: 22
+    mem: 14
+    score: *key
+  random.registers:
+    what: Values in fixed registers. The meaning of the program is the answer key
+    run: checks/v3/gen/run.py --lregs --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 7
+    n: [200, 6000]
+    suites: [full]
+    cpus: 32
+    mem: 14
+    score: &meaning {record: v3.random, total: [programs, 'refused for registers, GCC not right either', not in the simulator], right: [passed], wrong: [other failures], refused: [refused for registers], neither: ['refused for registers, GCC not right either'], not_run: [not in the simulator]}
+  random.config:
+    what: Configuration registers that the program changes. The meaning is the answer key
+    run: checks/v3/gen/run.py --cregs --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 8
+    n: [200, 3000]
+    suites: [full]
+    cpus: 24
+    mem: 12
+    score: *meaning
+  random.raw:
+    what: Raw instructions beside vector code while many registers are in use. The meaning is the answer key
+    run: checks/v3/gen/run.py --raw --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 9
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 32
+    mem: 14
+    score: *meaning
+  random.raw_kernel:
+    what: Raw instructions beside vector code in the sizes that real kernels have. The meaning is the answer key
+    run: checks/v3/gen/run.py --raw kernel --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 10
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 24
+    mem: 12
+    score: *meaning
+  random.raw_chosen:
+    what: Raw instructions whose words a condition chooses at run time, beside vector code. The meaning is the answer key
+    run: checks/v3/gen/run.py --raw chosen --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 6
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 24
+    mem: 12
+    score: *meaning
+  random.raw_replay:
+    what: Raw code with recordings, MOPs, assembly text and calls that the compiler cannot see into. The meaning is the answer key
+    run: checks/v3/gen/run.py --raw replay --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 11
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 24
+    mem: 12
+    score: *meaning
+  random.raw_call:
+    what: Vector values that live across a call. The meaning is the answer key
+    run: checks/v3/gen/run.py --raw call --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 12
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 24
+    mem: 12
+    score: *meaning
+  random.raw_branched:
+    what: Raw instructions with an if/else around each word, beside vector code. The meaning is the answer key
+    run: checks/v3/gen/run.py --raw branched --cc {cc} --count {n} --shrink 0 --seed {seed}
+    add: 13
+    n: [200, 3000]
+    suites: [quick, full]
+    cpus: 24
+    mem: 12
+    score: *meaning
+  random.pushed:
+    what: Instructions that the program pushes itself, between vector code. The meaning is the answer key
+    run: checks/B4/pushed.py --cc {cc} --count {n} --seed {seed}
+    add: 4
+    n: [100, 2000]
+    suites: [full]
+    cpus: 20
+    mem: 12
+    score: {record: b4.pushed, total: [programs], right: [passed], refused: [refused for registers], neither: ['refused for registers, GCC not right either'], not_run: [refused by GCC], wrong: rest}
+  random.masks:
+    what: Conditions. The mask model, the simulator and the meaning agree in every lane
+    run: checks/masks/run.py --cc {cc} --count {n} --seed {seed}
+    n: [200, 6000]
+    suites: [full]
+    cpus: 20
+    mem: 12
+    score: {record: masks.model, total: [programs], right: [passed], refused: [refused for registers], wrong: rest}
+  random.l11:
+    what: What the program puts in L11 makes no difference to code that does not read it, headers of SFPI 7.67.0
+    run: checks/v3/gen/l11.py --cc {cc} --count {n} --seed {seed}
+    n: [50, 1000]
+    suites: [full]
+    cpus: 16
+    mem: 10
+    score: {record: v3.l11, total: [programs, no result], right: [passed], not_run: [no result], wrong: rest}
+  random.old_767:
+    what: Every form of SFPI with the headers of 7.67.0, which Inkling and Qwen use
+    run: checks/v3/gen/test_old.py --cc {cc}
+    suites: [full]
+    cpus: 16
+    mem: 10
+    score: exit
+  random.old_776:
+    what: The same with 7.76.0, which tt-lab uses
+    run: checks/v3/gen/test_old.py --cc {cc} --sfpi 7.76.0
+    suites: [full]
+    cpus: 16
+    mem: 10
+    score: exit
+  random.repeat:
+    what: The compiler gives the same object for the same file every time
+    run: checks/v3/gen/test_repeat.py --cc {cc}
+    suites: [full]
+    cpus: 16
+    mem: 10
+    score: exit
+
+  # --- hardware waits -----------------------------------------------------------------------------------------------------
+  waits.rows:
+    what: A program for every row of spec/hazards.md. S1's checker finds no missing wait
+    run: checks/B6/rows.py
+    suites: [quick, full]
+    cpus: 16
+    mem: 8
+    score: {record: b6.rows, total: [rows], wrong: ['#'], right: rest}
+  waits.random:
+    what: Random programs with branches, loops, calls and replays. S1's checker finds no missing wait
+    run: checks/B6/fuzz.py --count {n} --seed {seed}
+    n: [500, 10000]
+    suites: [full]
+    cpus: 36
+    mem: 16
+    score: {record: b6.fuzz, total: [programs], not_run: [refused], wrong: ['#'], right: rest}
+
+  # --- real kernels -------------------------------------------------------------------------------------------------------
+  kernels.build:
+    what: Every kernel of Inkling, Qwen, recursive_tbd and tt-lab builds, links, loads and is not much larger than GCC's
+    run: checks/v5/run.py --cc {cc} {sample} --keep {out}/elf --max-total 1.10
+    suites: [quick, full]
+    cpus: 44
+    mem: 26
+    score: {record: v5, total: [inkling, qwen, recursive_tbd, ttlab, '#'], right: [inkling, qwen, recursive_tbd, ttlab], not_built: ['#']}
+  kernels.gcc_size:
+    what: recursive_tbd built by GCC. The caches have no binary of it, and its size is needed for docs/what-works.md
+    run: checks/v5/run.py --full --sets recursive_tbd
+    suites: [full]
+    cpus: 8
+    mem: 8
+    score: {record: v5, total: [recursive_tbd, '#'], right: [recursive_tbd], not_built: ['#']}
+  kernels.lines:
+    what: The programs of tt-lab get their source lines, from a second build whose bytes are the same. kernels.waits needs them
+    after: kernels.build
+    run: checks/B6/lines.py {cc} {kernels}
+    suites: [full]
+    cpus: 8
+    mem: 8
+    score: exit
+  kernels.waits:
+    what: S1's checker finds no missing wait of the compiler in the kernels that kernels.build has built
+    after: kernels.lines
+    run: checks/hazards/kernels.py --judge --most 14 --mem 40 --jobs 14 --out {out}/judged {kernels}      # trisc1_pf of tt-lab needs more than the 4 GB of the default
+    suites: [full]
+    cpus: 14
+    mem: 44
+    score: exit
+  kernels.lost:
+    what: In the same kernels, S1's checker names the rule for every finding that it leaves out as impossible, and no step that adds ways removes one
+    after: kernels.build
+    run: checks/hazards/lost.py {kernels}
+    suites: [full]
+    cpus: 60
+    mem: 40
+    score: exit
+  kernels.gp:
+    what: The firmware sets the global pointer that S1's checker takes for these kernels
+    after: kernels.build
+    run: checks/hazards/test_gp.py {kernels}
+    suites: [full]
+    cpus: 4
+    mem: 8
+    score: exit
+  kernels.debug:
+    what: -g changes no byte that is loaded, in the same kernels
+    run: checks/C1/debug.py --cc {cc} {sample}
+    suites: [full]
+    cpus: 72
+    mem: 40
+    score: exit
+  kernels.library:
+    what: Tenstorrent's 144,965 kernel library tests on the simulator end as with GCC (V4a)
+    run: checks/v4/llk.py {sample} --cc {cc}
+    suites: [full]
+    cpus: 72
+    mem: 40
+    score: {record: v4a, total: [tests], right: [passed], not_built: ['#does not build'], wrong: ['#!does not build'], not_run: rest}      # not run: skipped by the tests themselves, or not passing with GCC either. The record has both numbers
+  kernels.metal:
+    what: 19 tt-metal operations with reader, writer and compute kernels give GCC's bits on the simulator (V4b)
+    run: checks/v4/metal.py --cc {cc}
+    suites: [quick, full]
+    cpus: 20
+    mem: 12
+    score: &v4b {record: v4b, total: [programs], right: [equal], wrong: rest}
+
+  # --- the specs, against GCC ---------------------------------------------------------------------------------------------
+  spec.gcc_examples:
+    what: Every example of GCC's code in the specs, against GCC
+    run: bash -c 'python3 checks/S2/examples.py spec/*.md spec/passes/*.md spec/builtins.yaml'
+    suites: [self]
+    cpus: 12
+    mem: 8
+    score: {record: s2.examples, total: [examples], right: [equal], wrong: rest}
+  spec.predictions:
+    what: GCC's mask code as the specs predict it
+    run: checks/S2/predict/compare.py checks/S2/predict/round2
+    suites: [self]
+    cpus: 4
+    mem: 4
+    score: {record: s2.predict, total: [predictions], right: [equal], wrong: rest}
+  spec.gcc_waits:
+    what: Which waits GCC puts in and which it leaves out, three SFPI releases
+    run: checks/S2/waits.py
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: {record: s2.waits, total: [programs], right: [as the spec says], wrong: rest}
+  spec.merge_values:
+    what: Which results merging changes, on special values
+    run: checks/S2/merge_values.py
+    suites: [self]
+    cpus: 4
+    mem: 4
+    score: {record: s2.merge_values, total: [rules], right: [as the spec says], wrong: rest}
+  spec.instructions:
+    what: What instructions do on the simulator, as the specs say
+    run: checks/S2/sim.py
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: {record: s2.sim, total: [programs], right: [as the spec says], wrong: rest}
+  spec.programs:
+    what: Programs of the specs with known answers, GCC at -O3
+    run: checks/v3/run.py checks/S2/sim --opt=-O3 --seed {seed} --expect checks/S2/sim/expect.py
+    suites: [self]
+    cpus: 4
+    mem: 4
+    score: *v3
+  spec.encoding:
+    what: The encodings in spec/instructions.yaml, against Tenstorrent's assembler
+    run: checks/hazards/encoding.py --count 1000 --seed {seed}
+    suites: [self]
+    cpus: 12
+    mem: 8
+    score: {record: s1.encoding, total: [instructions], wrong: ['#'], right: rest}
+  spec.sources:
+    what: Every instruction and every wait in the specs names a real source
+    run: checks/hazards/lint.py
+    suites: [self]
+    cpus: 2
+    mem: 4
+    score: {record: s1.lint, total: [instructions, hazard_rows], wrong: ['#'], right: rest}
+  spec.generated:
+    what: The generated LLVM files follow from the tables in spec/
+    run: python3 checks/K1/gen.py --check
+    suites: [quick, full]
+    cpus: 2
+    mem: 4
+    score: exit
+
+  # --- the tests themselves, with planted faults --------------------------------------------------------------------------
+  self.gcc_both_sides:
+    what: Random programs with GCC on both sides agree. So a difference with LLVM is no fault of the test
+    run: checks/v3/gen/run.py --conditions 6 --count {n} --seed {seed}
+    add: 20
+    n: [200, 4000]
+    suites: [self]
+    cpus: 28
+    mem: 14
+    score: *key
+  self.planted_code:
+    what: Every planted fault in the code of random programs is found
+    run: checks/v3/gen/run.py --faults
+    suites: [self]
+    cpus: 32
+    mem: 14
+    score: exit
+  self.gcc_faults:
+    what: GCC still has each fault that the random programs found, and LLVM does not
+    run: checks/v3/gen/found.py --cc {cc}
+    suites: [full, self]
+    cpus: 8
+    mem: 6
+    score: {record: v3.found, total: [cases], right: [passed], wrong: rest}
+  self.generator_ir:
+    what: The generator's LLVM IR means what the generator says
+    run: env HOST_CLANG=clang checks/v3/gen/test_ir.py
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.merging:
+    what: The rule that explains differences by merging accepts no other difference
+    run: checks/v3/gen/test_merge.py --cc {cc}
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.draw:
+    what: A run without the conditions that were asked for fails
+    run: checks/v3/gen/test_draw.py
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.counts:
+    what: A refusal is counted apart from other failures and stays a failure
+    run: checks/v3/gen/test_counts.py
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: exit
+  self.seams:
+    what: The count of places where raw and compiled code meet finds each planted form
+    run: checks/v3/gen/test_seams.py
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: exit
+  self.shrink:
+    what: A failing program gets smaller and still fails
+    run: checks/v3/gen/test_shrink.py
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.places:
+    what: Results never change places between programs of a group
+    run: checks/v3/gen/test_groups.py
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.sfpi_tests:
+    what: V2 finds each planted fault
+    run: checks/v2/test.py
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.library_rule:
+    what: V4a excuses a test only if it ends the same way with GCC on the same target
+    run: checks/v4/test_judge.py
+    suites: [self]
+    cpus: 4
+    mem: 4
+    score: exit
+  self.wait_checker:
+    what: S1's checker finds a missing wait planted for every row of spec/hazards.md, and is silent once the wait is there
+    run: checks/hazards/test_check.py
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: {record: s1.test_check, total: [planted, clean], wrong: ['#'], right: rest}
+  self.wait_ways:
+    what: Random programs run step by step, and S1's checker has every step and every recorded instruction. It leaves out ways that it can show to be impossible
+    run: checks/hazards/test_ways.py 2000 --seed {seed}
+    suites: [self]
+    cpus: 16
+    mem: 8
+    score: exit
+  self.wait_judge:
+    what: The judge says of planted missing waits whose fault they are
+    run: checks/hazards/test_judge.py
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: {record: s1.test_judge, total: [cases], wrong: ['#'], right: rest}
+  self.trace:
+    what: The trace tool finds each planted fault, such as a broken link or an entry without a check
+    run: tools/trace/test_trace.py
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: exit
+  self.evidence:
+    what: The library that writes records
+    run: tools/trace/test_evidence.py
+    suites: [self]
+    cpus: 4
+    mem: 4
+    score: exit
+  self.compiler_choice:
+    what: Every binary names the compiler that built it, and an unknown one is an error
+    run: checks/cc/test_choice.sh
+    suites: [self]
+    cpus: 8
+    mem: 6
+    score: exit
+
+  # --- the repository -----------------------------------------------------------------------------------------------------
+  repo.trace:
+    what: Every ID, link and record holds together, and docs/status.md is up to date
+    run: tools/trace/trace.py --check
+    suites: [quick, full]
+    cpus: 4
+    mem: 4
+    score: exit
+  repo.catalogue:
+    what: Every script under checks/ is a test or a named helper, and docs/testing.md is up to date
+    run: bash -c 'tools/test.py check && tools/test.py doc --check'
+    suites: [quick, full]
+    cpus: 2
+    mem: 4
+    score: exit
+  repo.comparison:
+    what: docs/what-works.md says what the newest records say
+    run: tools/compare/compare.py --check
+    suites: [quick, full]
+    cpus: 2
+    mem: 4
+    score: exit
+  repo.form:
+    what: No page has a paragraph over 50 words, a table cell over 40 or a table row that a stray | splits (docs/STANDARD.md)
+    run: tools/form.py
+    suites: [quick, full]
+    cpus: 1
+    mem: 1
+    score: exit
+  repo.gcc_text:
+    what: No text of GCC in this repository or in the LLVM changes (REQ-019)
+    host: true
+    run: python3 checks/K1/gcctext.py --test
+    suites: [full]
+    cpus: 4
+    mem: 4
+    score: {record: k1.gcctext, total: [planted], right: [found], wrong: rest}
+
+  # --- the card. checks/hw/release.sh runs them in a card session, see docs/testing.md. It leaves their output in one folder, which tools/test.py score reads -------------
+  card.vector:
+    what: The hand-written vector programs on the card, two seeds, against GCC and known answers
+    run: checks/hw/release.sh card.vector <commit>
+    suites: [card]
+    score: *v3
+  card.waits:
+    what: The waits that LLVM puts in itself, against the same programs without them and with GCC's. The numbers are those of own_waits, three seeds. foreign, late and increment can make the test fail too
+    run: checks/hw/release.sh card.waits <commit>
+    suites: [card]
+    score: {record: own_waits, total: [expressions], wrong: [wrong_with_waits], right: rest}
+  card.metal:
+    what: The 19 tt-metal operations on the card, all five processors from LLVM (V4b). A program that the gate refuses counts as wrong
+    run: checks/hw/release.sh card.metal <commit>
+    suites: [card]
+    score: *v4b
+  card.recursive_tbd:
+    what: recursive_tbd, every frame and the final state against GCC. Counted in runs. Too many cycles a frame make the test fail too
+    run: checks/hw/release.sh card.recursive_tbd <commit>
+    suites: [card]
+    score: {record: v6, total: [runs_test], right: [runs_test_equal], wrong: rest}
+  card.library:
+    what: Tenstorrent's kernel library tests on the card, as far as the gate lets the programs through (V4a, small samples). Counted in tests, the record has the variants that ran
+    run: checks/hw/release.sh card.library <commit>
+    suites: [card]
+    score: {record: hw_v4a_ran, total: [tests], right: [tests_passed], refused: [tests_refused], not_built: [tests_does_not_build], not_run: [tests_skipped, tests_not_reached], wrong: rest}
+  card.inkling:
+    what: Inkling's answers against GCC's, then its speed. Counted in answers. The speed and the rest of the comparison show in the exit code
+    run: checks/hw/release.sh judge.inkling <commit>, without the card, then checks/hw/release.sh card.inkling <commit> in a card session. It uses checks/v7/run.py
+    suites: [card]
+    score: {record: v7, total: [answers], right: [answers_equal], wrong: rest}
+  card.qwen:
+    what: The fast Qwen's answers against GCC's, then its speed, with LLVM's firmware. Counted in answers. The speed and the rest of the comparison show in the exit code
+    run: checks/hw/release.sh judge.qwen <commit>, without the card, then checks/hw/release.sh card.qwen <commit> in a card session. It uses checks/v8/run.py
+    suites: [card]
+    score: {record: v8, total: [answers], right: [answers_equal], wrong: rest}
+
+# Scripts that are no test of their own: parts, tools, and experiments whose result is a finding in docs/findings.md or spec/hazards.md.
+helpers:
+  parts: [checks/B1/both.py, checks/B3/kernels.py, checks/B6/rows.sh, checks/S2/run.sh, checks/hazards/check.py, checks/hazards/program.py, checks/lib/binaries.py, checks/lib/steps.sh, checks/masks/model.py,
+          checks/cc/helpers.sh, checks/v3/gen/gen.py, checks/v3/gen/seams.py, checks/v3/gen/runs.py, checks/v3/gen/bound.py, checks/v3/gen/keep.py, checks/v4/programs.py, checks/v5/recover.py, checks/v6/speed.py, checks/v6/job.py, checks/v6/run.py, checks/v7/kernels.py, checks/v8/job.py,
+          checks/H0/bad/flip.py, checks/H0/negative.sh, checks/v2/ids.py, checks/v3/step.py, checks/v5/solve.py]
+  not run in a suite: [checks/v3/gen/refusals.py, checks/B2/objdump.py, checks/B3/kernels.sh, checks/B4/luck.py, checks/B6/foreign.py, checks/v3/gen/llvm_ir.py, checks/v3/gen/test_fixed.py]
+  packages: checks/*/run.sh
+  card: checks/hw/*

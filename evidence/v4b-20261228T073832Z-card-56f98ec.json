@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v4b",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-26334d348-v4b --kind v4b --check v4b --first 300 --log work/hw/logs/20261228T073832Z-g1-26334d348-v4b.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -- checks/hw/gated.py --cc work/out/HW/clang-tensix-26334d348/bin/clang++ --gcc work/out/HW/again-gcc-4 --gate work/out/HW/g1-26334d348-v4b --target card --notes 'rehearsal of G1, for the outputs; other agents work on the host, so its speed says nothing. All 19, all five processors. The host before it: 134 GB of memory free, load 144.53 134.59 131.93' -- checks/v4/metal.py --card",
+ "seed": null,
+ "started": "2026-12-28T07:38:32Z",
+ "seconds": 69.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 38
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "56f98ec7c61649bac9a60660325444c8c9359d30",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-26334d348/bin/clang++ --gcc work/out/HW/again-gcc-4 --gate work/out/HW/g1-26334d348-v4b --target card --notes rehearsal of G1, for the outputs; other agents work on the host, so its speed says nothing. All 19, all five processors. The host before it: 134 GB of memory free, load 144.53 134.59 131.93 -- checks/v4/metal.py --card\nThe host before it: 134 GB of memory free, load 144.53 134.59 131.93\nIts summary: V4b gcc: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 95 | V4b test: kernels built by clang version 24.0.0git: 95 | V4b PASS: 19 of 19 programs equal bit for bit, card, 59 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 95",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4b-20261228T073832Z-card-56f98ec.log",
+  "sha256": "da3643757112da7f139b5a743a1c593350a6f16a1b391ee90fabe673e8c883ea",
+  "bytes": 9187
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

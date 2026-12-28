@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:54:34 -0700
+Subject: [PATCH] [RISCV] Cut run-time exponents and signs to the width of the Tensix builtin
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td
+index 0ce8d41668fc..05b94f9f14f0 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td
+@@ -2710,14 +2710,14 @@ def PseudoSFPSETEXP_I_RT : TTPseudoRT<(outs SFPR:$vd, GPR:$tmp),
+   let Constraints = "@earlyclobber $tmp, $vd = $old";
+   let Uses = [LANEMASK];
+ }
+-def : TTRuntime<PseudoSFPSETEXP_I_RT, SFPSETEXP_I_CG, 12, 12>;
++def : TTRuntime<PseudoSFPSETEXP_I_RT, SFPSETEXP_I_CG, 12, 8>;
+ 
+ def PseudoSFPSETSGN_I_RT : TTPseudoRT<(outs SFPR:$vd, GPR:$tmp),
+     (ins SFPR:$old, GPR:$ptr, GPR:$field, SFPRC:$vc, TTMode<0x0003>:$mod1)> {
+   let Constraints = "@earlyclobber $tmp, $vd = $old";
+   let Uses = [LANEMASK];
+ }
+-def : TTRuntime<PseudoSFPSETSGN_I_RT, SFPSETSGN_I_CG, 12, 12>;
++def : TTRuntime<PseudoSFPSETSGN_I_RT, SFPSETSGN_I_CG, 12, 1>;
+ 
+ def PseudoSFPSTOCHRND_I_RT : TTPseudoRT<(outs SFPR:$vd, GPR:$tmp),
+     (ins SFPR:$old, GPR:$ptr, GPR:$field, SFPRC:$vc, TTMode<0x30ff>:$mod1, TTUImm<2>:$rounding)> {

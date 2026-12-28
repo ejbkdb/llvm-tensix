@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --full --sets recursive_tbd",
+ "seed": null,
+ "started": "2026-12-28T16:43:45Z",
+ "seconds": 3.9,
+ "counts": {
+  "recursive_tbd": 5,
+  "programs recursive_tbd trisc0": 1,
+  "bytes recursive_tbd trisc0": 1884,
+  "programs recursive_tbd trisc1": 1,
+  "bytes recursive_tbd trisc1": 4440,
+  "programs recursive_tbd trisc2": 1,
+  "bytes recursive_tbd trisc2": 2664,
+  "programs recursive_tbd brisc": 1,
+  "bytes recursive_tbd brisc": 22132,
+  "programs recursive_tbd ncrisc": 1,
+  "bytes recursive_tbd ncrisc": 2376
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "442d55fe15ff6ce5bff62646a7548a15aa73d1f8",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": null,
+   "sha256": null,
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 5
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "recursive_tbd: 5 programs built; compilers: 5 by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "log": {
+  "name": "v5-20261228T164345Z-none-442d55f.log",
+  "sha256": "2444af9c054810f643649d0ae5a8370031ded92f36e71a7fe15d3991e4a7ffc2",
+  "bytes": 107
+ },
+ "missing": {
+  "compilers.test.sha256": "the compiler is not a file that can be read here",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

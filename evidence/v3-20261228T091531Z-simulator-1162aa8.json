@@ -1,0 +1,71 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/run.py checks/S2/sim --opt=-O3 --seed 1 --expect checks/S2/sim/expect.py",
+ "seed": 1,
+ "started": "2026-12-28T09:15:31Z",
+ "seconds": 1.3,
+ "counts": {
+  "programs": 8,
+  "agree": 8
+ },
+ "failures": [],
+ "ids": [
+  "MSK-015",
+  "MSK-020",
+  "MSK-021",
+  "MSK-022",
+  "MSK-023",
+  "MSK-024",
+  "MSK-025",
+  "MSK-032",
+  "MSK-034",
+  "MSK-061",
+  "MSK-062",
+  "PAS-synth_opcode",
+  "PAS-synth_renumber",
+  "PAS-synth_split"
+ ],
+ "repo": {
+  "commit": "1162aa84ac01b52e1e9716f2497076740ef2c4d5",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 8
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 8
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3-20261228T091531Z-simulator-1162aa8.log",
+  "sha256": "88349fd515feaf7234e4eb06f2fe21fc228fb667f54cf0e3f8a2fd9471e494e8",
+  "bytes": 129
+ },
+ "missing": {}
+}

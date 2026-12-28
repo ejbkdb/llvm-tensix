@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:54:34 -0700
+Subject: [PATCH] [RISCV] Keep the vector types of Tensix out of the code of the core
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+index 34292764e096..9ee89bfe5dc1 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+@@ -2100,6 +2100,12 @@ RISCVTargetLowering::getPreferredVectorAction(MVT VT) const {
+     if (VT == MVT::v2i16 || VT == MVT::v4i8)
+       return TypeWidenVector;
+ 
++  // The two vector types of Tensix hold a register of the coprocessor, not data
++  // of the core. Vectors of the core are taken apart as without it, and not
++  // widened to such a register.
++  if (Subtarget.hasVendorXTTTensixBH() && VT.getVectorMinNumElements() != 1)
++    return TypeSplitVector;
++
+   return TargetLoweringBase::getPreferredVectorAction(VT);
+ }
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.h b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+index f463107cc2c8..0718c2f242d4 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.h
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+@@ -515,6 +515,8 @@ private:
+   SDValue lowerTensixOperation(SDValue Op, SelectionDAG &DAG) const;
+   void addTensixStateOperands(MachineFunction &MF) const;
+   bool isTensixVector(EVT VT) const;
++  bool canMergeStoresTo(unsigned AS, EVT MemVT,
++                        const MachineFunction &MF) const override;
+   template <class ArgT>
+   bool hasTensixVector(const SmallVectorImpl<ArgT> &Args) const {
+     return any_of(Args, [&](const ArgT &A) { return isTensixVector(A.VT); });
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index ed0e9ac7325c..a07ddccfb7f9 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -53,6 +53,14 @@ bool RISCVTargetLowering::isTensixVector(EVT VT) const {
+          (VT == MVT::v32i32 || VT == MVT::v32f32);
+ }
+ 
++// The types of vector registers are legal, but there is no load or store for them
++// that works on memory of the core. So neighbouring stores of the core must not
++// become one of these.
++bool RISCVTargetLowering::canMergeStoresTo(unsigned AS, EVT MemVT,
++                                           const MachineFunction &MF) const {
++  return !isTensixVector(MemVT);
++}
++
+ // All vector registers are lost at a call, and a vector cannot go through
+ // memory. Tenstorrent's compiler refuses this too.
+ void RISCVTargetLowering::reportTensixVectorArg(const SDLoc &DL,

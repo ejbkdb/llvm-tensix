@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Stands in for GCC's assembler, to keep the text that GCC gives it. asmcmp.py copies it as `as` into a folder that it passes to GCC with -B,
+# and puts STORE (where to keep the text) and REAL (the assembler) in the second line, because tt-lab's build clears the environment.
+# Beside each text it writes the options, and the path of the real assembler and the folder it ran in, which names the program. The debug information is cut off: it is most of the text, and
+# nothing in it reaches the chip. Files that hold only GCC's own link-time format are not kept.
+in="" out="" prev="" opts=()
+for a in "$@"; do
+  if [ "$prev" = -o ]; then out=$a
+  elif [ "$a" = -o ]; then :
+  elif [[ $a != -* && $prev != -I && -f $a ]]; then in=$a
+  else opts+=("$a"); fi
+  prev=$a
+done
+[ -n "$in" ] || { echo "keep-as: no input file in: $*" >&2; exit 1; }
+if ! grep -q 'gnu\.lto_\.lto' "$in"; then
+  h=$({ cat "$in"; echo "${opts[*]}"; } | sha256sum | cut -c1-20)
+  sed '/^\t\.section\t\.debug_info/,$d' "$in" > "$STORE/$h.$$" && printf '%s\n%s\n%s\n' "$REAL" "${opts[*]}" "$PWD" > "$STORE/$h.opt" && mv "$STORE/$h.$$" "$STORE/$h.s"
+fi
+exec "$REAL" "$@"

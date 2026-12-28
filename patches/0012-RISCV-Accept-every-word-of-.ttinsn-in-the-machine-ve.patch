@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:59:07 -0700
+Subject: [PATCH] [RISCV] Accept every word of .ttinsn in the machine verifier
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+index 1e9abf226c50..5afd7046cffe 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+@@ -275,10 +275,16 @@ defvar TTAllState = [LANEMASK, MASKSTACK, SFPCFG, L11, L12, L13, L14];
+ 
+ include "RISCVInstrInfoXTTensixGen.td"
+ 
++// The word of any instruction. Selection holds an i32 as a signed number, so a
++// word with an opcode from 0x80 on is negative there, and so is the text of it.
++def TTWord : Operand<XLenVT> {
++  let OperandType = "OPERAND_IMMEDIATE";
++}
++
+ // Any word. The compiler does not know what it does.
+ let isCodeGenOnly = 1, hasSideEffects = 1,
+     Uses = [LANEMASK, MASKSTACK, SFPCFG], Defs = TTAllState in
+-def TTINSN : TTInstBase<0, (outs), (ins uimm32:$word), ".ttinsn", "$word"> {
++def TTINSN : TTInstBase<0, (outs), (ins TTWord:$word), ".ttinsn", "$word"> {
+   bits<32> word;
+   let Word = word;
+ }

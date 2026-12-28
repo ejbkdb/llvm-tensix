@@ -1,0 +1,57 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v6/run.py --tbd /tbd --runs 1 --mode resident",
+ "seed": null,
+ "started": "2026-12-28T10:22:44Z",
+ "seconds": 45.8,
+ "counts": {
+  "runs_test": 1,
+  "runs_test_equal": 1,
+  "runs_ref": 1,
+  "runs_ref_equal": 1,
+  "frames_each": 2400,
+  "modes_with_speed_judged": 0,
+  "modes_too_slow": 0,
+  "kilocycles_per_frame_median_resident_ref": 5619,
+  "kilocycles_per_frame_median_resident_test": 5619
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "9a3bdab508d39f859f1eae9425a0f0ced5e6e601",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 14
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "command: checks/v6/run.py --tbd /tbd --runs 1 --mode resident. The host: ref resident 1: 133 GB of memory free, load 64.50 92.08 101.95, and after it 133 GB of memory free, load 59.66 89.16 100.78; test resident 1: 133 GB of memory free, load 59.66 89.16 100.78, and after it 131 GB of memory free, load 66.75 88.42 100.22",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T102244Z-card-9a3bdab.log",
+  "sha256": "26bc84e83f3574ef29b4b3f20d7953bf94addfdf9220609b6581f98ef5c1bc24",
+  "bytes": 3924
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

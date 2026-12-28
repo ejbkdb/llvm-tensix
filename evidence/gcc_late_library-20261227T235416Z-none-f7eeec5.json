@@ -1,0 +1,68 @@
+{
+ "format": 1,
+ "check": "gcc_late_library",
+ "result": "pass",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/hw/late/library.py --out ../../out/HW/lib794 --workers 8",
+ "seed": 1,
+ "started": "2026-12-27T23:54:16Z",
+ "seconds": 1.8,
+ "counts": {
+  "files": 140,
+  "programs": 21153,
+  "tests_that_share_a_kernel": 644,
+  "pairs_certain": 0,
+  "tests_skipped": 3583,
+  "tests_passed": 140738
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-001",
+  "HAZ-002",
+  "HAZ-003",
+  "HAZ-004",
+  "HAZ-005",
+  "HAZ-006",
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009",
+  "HAZ-010",
+  "HAZ-011",
+  "HAZ-012",
+  "HAZ-013",
+  "HAZ-014",
+  "HAZ-015",
+  "HAZ-016",
+  "HAZ-017"
+ ],
+ "repo": {
+  "commit": "f7eeec5a9956bd22cab05b16be4e4e3364b087d3",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "compile only, nothing was run",
+ "log": {
+  "name": "gcc_late_library-20261227T235416Z-none-f7eeec5.log",
+  "sha256": "9762dae7432b8073eb22a104552e9248bdf7c440b68ff3905afd58065e7ea631",
+  "bytes": 236
+ },
+ "missing": {}
+}

@@ -1,0 +1,970 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 03:28:14 -0700
+Subject: [PATCH] Merge pkg/B5: vectors that were never set are found after inlining, a warning for operands that are not used
+
+- [B5] [clang][RISCV] Look for Tensix vectors without a value after inlining
+- [B5] [clang][RISCV] Report reads of vector memory that nobody wrote
+- [B5] [clang][RISCV] Find Tensix vectors that were never set in a pass of LLVM
+- [B5] [RISCV] Tensix: keep the unset pass within 80 columns
+---
+diff --git a/clang/include/clang/Basic/DiagnosticSemaKinds.td b/clang/include/clang/Basic/DiagnosticSemaKinds.td
+index 5e4f8326d6b2..3072d669dabf 100644
+--- a/clang/include/clang/Basic/DiagnosticSemaKinds.td
++++ b/clang/include/clang/Basic/DiagnosticSemaKinds.td
+@@ -13928,14 +13928,12 @@ def err_tensix_builtin_mode : Error<
+   "mode %0 is not valid for %1, which takes %2">;
+ def err_tensix_builtin_range : Error<
+   "argument %0 of %1 is %2, but must be from %3 to %4">;
++def warn_tensix_builtin_unused_operand : Warning<
++  "argument %0 of %1 is not used; the instruction is built from argument %2">,
++  InGroup<DiagGroup<"tensix-unused-operand">>;
+ // Found in CodeGen. The category lets it go on to the next function, so that
+ // one compilation reports all of them.
+ let CategoryName = "Codegen ABI Check" in {
+-def err_tensix_builtin_uninitialized : Error<
+-  "argument %0 of %1 is a vector that has no value yet">;
+-def err_tensix_vector_in_memory : Error<
+-  "cannot %select{read a vector from|write a vector to}0 memory; a Tensix "
+-  "vector exists only in a register">;
+ def err_tensix_vector_call : Error<
+   "%0 is not inlined, so it cannot %select{take|return}1 a Tensix vector">;
+ } // CategoryName
+diff --git a/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp b/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp
+index 019822f73821..57415fc69702 100644
+--- a/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp
++++ b/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp
+@@ -17,9 +17,10 @@
+ // Older releases of Tenstorrent's library have other names for a few builtins.
+ // That ends here: the intrinsics are those of 7.94.0.
+ //
+-// The second half checks how a function uses vectors, as far as that is certain
+-// before inlining: a vector exists only in a register, does not cross a call,
+-// and needs a value before a builtin reads it. The backend finds the rest.
++// The second half checks how a function uses vectors: a vector exists only in a
++// register and does not cross a call, and it needs a value before a builtin
++// reads it. The first two are left to the backend as far as they depend on
++// inlining. For the third, clang only says which programs need a closer look.
+ //
+ //===----------------------------------------------------------------------===//
+ 
+@@ -243,287 +244,116 @@ static bool isTensixVector(QualType Ty) {
+   }
+ }
+ 
+-namespace {
+-/// Looks through the body of a function that is about to be compiled.
+-class TensixFunctionChecker : public ConstDynamicRecursiveASTVisitor {
+-  CodeGenModule &CGM;
+-  const FunctionDecl *FD;
+-  /// The function is compiled for itself, so what its caller passes is not
+-  /// known. Any other function may disappear into its callers.
+-  bool Standalone;
+-
+-  /// The body is visited in the order in which it runs. These are the local
+-  /// vectors that may have a value at the current place.
+-  SmallPtrSet<const VarDecl *, 8> HasValue;
+-  /// The loops around the current place. What follows there also comes before.
+-  SmallVector<const Stmt *, 4> Loops;
+-  /// Uses of a local vector that has no value yet: a builtin reads it, or it is
+-  /// copied to another one. A later assignment in the same loop reaches them.
+-  struct EarlyUse {
+-    const VarDecl *Var;
+-    SmallVector<const Stmt *, 4> Loops;
+-    const VarDecl *CopyTo; ///< null if a builtin reads it
+-    const CallExpr *Call;
+-    unsigned Arg;
+-  };
+-  SmallVector<EarlyUse, 4> EarlyUses;
+-  /// A goto makes any order possible.
+-  bool HasLabel = false;
+-  /// Pointers that the function changes.
+-  SmallPtrSet<const VarDecl *, 4> Changed;
+-  /// Vectors that are read from (0) or written to (1) what a parameter or a
+-  /// global variable refers to, or a fixed address.
+-  struct Access {
+-    const VarDecl *Base; ///< null for an address
+-    const Expr *E;
+-    unsigned Write;
+-  };
+-  SmallVector<Access, 4> Accesses;
+-
+-  static const VarDecl *getVar(const Expr *E) {
+-    const auto *Ref = dyn_cast<DeclRefExpr>(E->IgnoreParens());
+-    return Ref ? dyn_cast<VarDecl>(Ref->getDecl()) : nullptr;
+-  }
+-
+-  bool isLocalVector(const VarDecl *Var) const {
+-    return Var && Var->isLocalVarDecl() && Var->getDeclContext() == FD;
+-  }
+-
+-  /// The variable that \p E reads a vector from. A member of a struct and a
+-  /// fixed element of an array count as the whole variable.
+-  const VarDecl *getReadVar(const Expr *E) const {
+-    const auto *Load = dyn_cast<ImplicitCastExpr>(E->IgnoreParens());
+-    if (!Load || Load->getCastKind() != CK_LValueToRValue ||
+-        !isTensixVector(Load->getType()))
+-      return nullptr;
+-    const Expr *From = Load->getSubExpr()->IgnoreParens();
+-    while (true) {
+-      if (const auto *Member = dyn_cast<MemberExpr>(From);
+-          Member && !Member->isArrow()) {
+-        From = Member->getBase()->IgnoreParens();
+-        continue;
+-      }
+-      if (const auto *Element = dyn_cast<ArraySubscriptExpr>(From);
+-          Element && !Element->getIdx()->isValueDependent() &&
+-          Element->getIdx()->isIntegerConstantExpr(CGM.getContext())) {
+-        const auto *Decay =
+-            dyn_cast<ImplicitCastExpr>(Element->getBase()->IgnoreParens());
+-        if (Decay && Decay->getCastKind() == CK_ArrayToPointerDecay) {
+-          From = Decay->getSubExpr()->IgnoreParens();
+-          continue;
+-        }
+-      }
+-      return getVar(From);
+-    }
+-  }
+-
+-  /// Whether \p Var has a value where it is declared.
+-  static bool isInitialized(const VarDecl *Var) {
+-    const auto *Construct = dyn_cast_or_null<CXXConstructExpr>(Var->getInit());
+-    return Var->hasInit() &&
+-           !(Construct && Construct->getConstructor()->isTrivial() &&
+-             Construct->getConstructor()->isDefaultConstructor() &&
+-             !Construct->requiresZeroInitialization());
+-  }
+-
+-  void addValue(const VarDecl *Var) {
+-    HasValue.insert(Var);
+-    if (Loops.empty())
+-      return;
+-    SmallVector<const VarDecl *, 2> Copies;
+-    erase_if(EarlyUses, [&](const EarlyUse &Use) {
+-      // Loops nest, so two places share one if they share the outermost.
+-      if (Use.Var != Var || Use.Loops.empty() ||
+-          Use.Loops.front() != Loops.front())
+-        return false;
+-      if (Use.CopyTo)
+-        Copies.push_back(Use.CopyTo);
++/// Whether an object of type \p Ty holds a vector.
++static bool containsTensixVector(QualType Ty) {
++  Ty = QualType(Ty->getBaseElementTypeUnsafe(), 0);
++  if (isTensixVector(Ty))
++    return true;
++  const auto *Record = Ty->getAsRecordDecl();
++  if (!Record || !Record->getDefinition())
++    return false;
++  if (const auto *Class = dyn_cast<CXXRecordDecl>(Record))
++    if (any_of(Class->getDefinition()->bases(), [](const CXXBaseSpecifier &B) {
++          return containsTensixVector(B.getType());
++        }))
+       return true;
+-    });
+-    for (const VarDecl *Copy : Copies)
+-      addValue(Copy);
+-  }
+-
+-  /// \p Var becomes a copy of \p From. A copy of a vector without a value has
+-  /// none either.
+-  void assign(const VarDecl *Var, const Expr *From) {
+-    const VarDecl *Source = getReadVar(From);
+-    if (isLocalVector(Source) && !HasValue.contains(Source))
+-      EarlyUses.push_back({Source, Loops, Var, nullptr, 0});
+-    else
+-      addValue(Var);
+-  }
+-
+-  /// Visit \p S as the inside of a loop.
+-  template <typename Fn> bool inLoop(const Stmt *S, Fn Traverse) {
+-    Loops.push_back(S);
+-    bool Result = Traverse();
+-    Loops.pop_back();
+-    return Result;
+-  }
++  return any_of(Record->getDefinition()->fields(), [](const FieldDecl *Field) {
++    return containsTensixVector(Field->getType());
++  });
++}
+ 
+-  void addAccess(const Expr *E, bool Write) {
+-    const Expr *Base = E->IgnoreParens();
+-    while (const auto *Member = dyn_cast<MemberExpr>(Base)) {
+-      Base = Member->getBase()->IgnoreParens();
+-      if (Member->isArrow())
+-        break;
+-    }
+-    if (const auto *Deref = dyn_cast<clang::UnaryOperator>(Base)) {
+-      if (Deref->getOpcode() == clang::UO_Deref)
+-        Base = Deref->getSubExpr();
+-    } else if (const auto *Element = dyn_cast<ArraySubscriptExpr>(Base)) {
+-      Base = Element->getBase();
+-    }
+-    // An address that is a number.
+-    Base = Base->IgnoreParenCasts();
+-    if (Base->getType()->isIntegerType() && Base->isPRValue()) {
+-      if (!Base->isValueDependent() &&
+-          Base->isIntegerConstantExpr(CGM.getContext()))
+-        Accesses.push_back({nullptr, E, Write});
+-      return;
+-    }
+-    const VarDecl *Var = getVar(Base);
+-    if (!Var)
+-      return;
+-    bool IsParam = isa<ParmVarDecl>(Var) && Var->getDeclContext() == FD &&
+-                   (Var->getType()->isReferenceType() ||
+-                    Var->getType()->isPointerType());
+-    if (Var->hasGlobalStorage() || (IsParam && Standalone))
+-      Accesses.push_back({Var, E, Write});
+-  }
++namespace {
++/// Finds out whether a builtin may read a vector that was never set, or one
++/// behind an address that was never set. This is quick and says yes too often.
++/// The library sets its vectors, so most kernels are not suspect.
++class TensixSuspicion : public ConstDynamicRecursiveASTVisitor {
++  ASTContext &Context;
+ 
+ public:
+-  TensixFunctionChecker(CodeGenModule &CGM, const FunctionDecl *FD)
+-      : CGM(CGM), FD(FD),
+-        Standalone(FD->hasAttr<NoInlineAttr>() ||
+-                   CGM.getContext().GetGVALinkageForFunction(FD) ==
+-                       GVA_StrongExternal) {}
+-
+-  // Code that is never reached may hold anything, as in Tenstorrent's compiler.
+-  bool TraverseIfStmt(const IfStmt *If) override {
+-    bool Value;
+-    if (If->getCond() && !If->isConsteval() &&
+-        If->getCond()->EvaluateAsBooleanCondition(Value, CGM.getContext()))
+-      return TraverseStmt(Value ? If->getThen() : If->getElse());
+-    return ConstDynamicRecursiveASTVisitor::TraverseIfStmt(If);
+-  }
++  bool Found = false;
+ 
+-  bool TraverseImplicitCastExpr(const ImplicitCastExpr *E) override {
+-    if (E->getCastKind() == CK_LValueToRValue) {
+-      if (isTensixVector(E->getType()))
+-        addAccess(E->getSubExpr(), /*Write=*/false);
+-      if (getVar(E->getSubExpr()) || isLocalVector(getReadVar(E)))
+-        return true;
+-    }
+-    return ConstDynamicRecursiveASTVisitor::TraverseImplicitCastExpr(E);
+-  }
++  explicit TensixSuspicion(ASTContext &Context) : Context(Context) {}
+ 
+-  bool TraverseBinaryOperator(const clang::BinaryOperator *E) override {
+-    if (E->getOpcode() == clang::BO_Assign && isTensixVector(E->getType())) {
+-      addAccess(E->getLHS(), /*Write=*/true);
+-      const VarDecl *Var = getVar(E->getLHS());
+-      if (isLocalVector(Var)) {
+-        bool Result = TraverseStmt(E->getRHS());
+-        assign(Var, E->getRHS());
+-        return Result;
+-      }
+-    }
+-    return ConstDynamicRecursiveASTVisitor::TraverseBinaryOperator(E);
+-  }
+-
+-  bool TraverseVarDecl(const VarDecl *Var) override {
+-    bool Result = ConstDynamicRecursiveASTVisitor::TraverseVarDecl(Var);
+-    if (isInitialized(Var) && isLocalVector(Var))
+-      assign(Var, Var->getInit());
+-    return Result;
+-  }
+-
+-  bool TraverseForStmt(const ForStmt *S) override {
+-    return inLoop(S, [&] {
+-      return ConstDynamicRecursiveASTVisitor::TraverseForStmt(S);
+-    });
+-  }
+-  bool TraverseWhileStmt(const WhileStmt *S) override {
+-    return inLoop(S, [&] {
+-      return ConstDynamicRecursiveASTVisitor::TraverseWhileStmt(S);
+-    });
+-  }
+-  bool TraverseDoStmt(const DoStmt *S) override {
+-    return inLoop(S, [&] {
+-      return ConstDynamicRecursiveASTVisitor::TraverseDoStmt(S);
+-    });
+-  }
+-  bool TraverseCXXForRangeStmt(const CXXForRangeStmt *S) override {
+-    return inLoop(S, [&] {
+-      return ConstDynamicRecursiveASTVisitor::TraverseCXXForRangeStmt(S);
+-    });
+-  }
+-
+-  // Not a plain read or a plain assignment: a reference, an address, or an
+-  // operand of assembly.
+-  bool VisitDeclRefExpr(const DeclRefExpr *E) override {
+-    if (const auto *Var = dyn_cast<VarDecl>(E->getDecl())) {
+-      addValue(Var);
+-      Changed.insert(Var);
++  bool VisitVarDecl(const VarDecl *Var) override {
++    if (!Var->isLocalVarDecl() || Var->hasGlobalStorage())
++      return true;
++    QualType Ty = Var->getType();
++    const Expr *Init = Var->getInit();
++    if (Ty->isPointerType()) {
++      if (containsTensixVector(Ty->getPointeeType()) &&
++          (!Init || (!Init->isValueDependent() &&
++                     Init->isNullPointerConstant(
++                         Context, Expr::NPC_ValueDependentIsNotNull))))
++        Found = true;
++      return !Found;
+     }
+-    return true;
++    if (!containsTensixVector(Ty))
++      return true;
++    // A constructor that leaves something out is seen on its own.
++    const auto *Construct = dyn_cast_or_null<CXXConstructExpr>(Init);
++    if (!Init || (Construct && Construct->getConstructor()->isTrivial() &&
++                  Construct->getConstructor()->isDefaultConstructor() &&
++                  !Construct->requiresZeroInitialization()))
++      Found = true;
++    // A variable that is set to itself.
++    else if (const auto *Ref =
++                 dyn_cast<DeclRefExpr>(Init->IgnoreParenImpCasts()))
++      Found = Ref->getDecl() == Var;
++    return !Found;
+   }
+ 
+-  bool VisitLabelStmt(const LabelStmt *) override {
+-    HasLabel = true;
+-    return true;
++  // Memory that is allocated here, or an array of numbers.
++  bool VisitCXXNewExpr(const CXXNewExpr *E) override {
++    Found |= containsTensixVector(E->getAllocatedType());
++    return !Found;
+   }
+-
+-  bool VisitCallExpr(const CallExpr *E) override {
+-    if (E->getBuiltinCallee())
+-      for (auto [I, Arg] : enumerate(E->arguments()))
+-        if (const VarDecl *Var = getReadVar(Arg);
+-            isLocalVector(Var) && !HasValue.contains(Var))
+-          EarlyUses.push_back({Var, Loops, nullptr, E, unsigned(I)});
+-    return true;
+-  }
+-
+-  void check() {
+-    // Spec: PAS-check_early_3
+-    if (Standalone) {
+-      if (isTensixVector(FD->getReturnType()))
+-        CGM.getDiags().Report(FD->getLocation(), diag::err_tensix_vector_call)
+-            << FD << /*return*/ 1;
+-      if (any_of(FD->parameters(), [](const ParmVarDecl *P) {
+-            return isTensixVector(P->getType());
+-          }))
+-        CGM.getDiags().Report(FD->getLocation(), diag::err_tensix_vector_call)
+-            << FD << /*take*/ 0;
+-    }
+-
+-    TraverseStmt(FD->getBody());
+-
+-    // Spec: PAS-check_late_3
+-    for (const Access &A : Accesses)
+-      if (!A.Base || A.Base->hasGlobalStorage() ||
+-          A.Base->getType()->isReferenceType() || !Changed.contains(A.Base))
+-        CGM.getDiags().Report(A.E->getBeginLoc(),
+-                              diag::err_tensix_vector_in_memory)
+-            << A.Write << A.E->getSourceRange();
+-
+-    // Spec: PAS-check_early_2
+-    if (!HasLabel)
+-      for (const EarlyUse &Use : EarlyUses)
+-        if (Use.Call)
+-          CGM.getDiags().Report(Use.Call->getBeginLoc(),
+-                                diag::err_tensix_builtin_uninitialized)
+-              << Use.Arg + 1 << Use.Call->getDirectCallee()
+-              << Use.Call->getArg(Use.Arg)->getSourceRange();
++  bool VisitCastExpr(const clang::CastExpr *E) override {
++    Found |= E->getCastKind() == CK_BitCast && E->getType()->isPointerType() &&
++             containsTensixVector(E->getType()->getPointeeType());
++    return !Found;
+   }
+ };
+ } // namespace
+ 
+ namespace clang::CodeGen {
+ void checkTensixFunction(CodeGenModule &CGM, const FunctionDecl *FD) {
+-  if (FD && FD->hasBody() &&
+-      CGM.getTarget().hasFeature("xtttensixbh"))
+-    TensixFunctionChecker(CGM, FD).check();
++  if (!FD || !FD->hasBody() || !CGM.getTarget().hasFeature("xtttensixbh"))
++    return;
++  // The function is compiled for itself. Any other may disappear into its
++  // callers.
++  // Spec: PAS-check_early_3
++  if (FD->hasAttr<NoInlineAttr>() ||
++      CGM.getContext().GetGVALinkageForFunction(FD) == GVA_StrongExternal) {
++    if (isTensixVector(FD->getReturnType()))
++      CGM.getDiags().Report(FD->getLocation(), diag::err_tensix_vector_call)
++          << FD << /*return*/ 1;
++    if (any_of(FD->parameters(), [](const ParmVarDecl *P) {
++          return isTensixVector(P->getType());
++        }))
++      CGM.getDiags().Report(FD->getLocation(), diag::err_tensix_vector_call)
++          << FD << /*take*/ 0;
++  }
++
++  // An error here would stop the backend, which finds more errors, and only
++  // inlining shows what is one. So this leaves a note for the backend's pass
++  // riscv-tensix-unset.
++  // Spec: PAS-check_early_2
++  bool Suspect = false;
++  // A member that the constructor does not mention has no value.
++  if (const auto *Constructor = dyn_cast<CXXConstructorDecl>(FD))
++    Suspect = any_of(Constructor->getParent()->fields(), [&](FieldDecl *Field) {
++      return containsTensixVector(Field->getType()) &&
++             none_of(Constructor->inits(), [&](const CXXCtorInitializer *Init) {
++               return Init->getAnyMember() == Field;
++             });
++    });
++  if (!Suspect) {
++    TensixSuspicion Look(CGM.getContext());
++    Look.TraverseStmt(FD->getBody());
++    Suspect = Look.Found;
++  }
++  if (Suspect)
++    CGM.getModule().getOrInsertNamedMetadata("riscv.tensix.unset");
+ }
+ 
+ // The error at the definition does not cover a function that is defined
+@@ -531,8 +361,12 @@ void checkTensixFunction(CodeGenModule &CGM, const FunctionDecl *FD) {
+ // Spec: PAS-check_early_3
+ void checkTensixCall(CodeGenModule &CGM, SourceLocation Loc,
+                      const FunctionDecl *Callee) {
+-  if (!Callee || Callee->getBuiltinID() ||
+-      (Callee->isDefined() && !Callee->hasAttr<NoInlineAttr>()))
++  if (!Callee || Callee->getBuiltinID())
++    return;
++  // The body of a template may be instantiated only after this call.
++  const FunctionDecl *Pattern = Callee->getTemplateInstantiationPattern();
++  if ((Callee->isDefined() || (Pattern && Pattern->isDefined())) &&
++      !Callee->hasAttr<NoInlineAttr>())
+     return;
+   if (isTensixVector(Callee->getReturnType()))
+     CGM.getDiags().Report(Loc, diag::err_tensix_vector_call)
+diff --git a/clang/lib/Sema/SemaRISCVTensix.cpp b/clang/lib/Sema/SemaRISCVTensix.cpp
+index c89412e9fe76..612a42380a81 100644
+--- a/clang/lib/Sema/SemaRISCVTensix.cpp
++++ b/clang/lib/Sema/SemaRISCVTensix.cpp
+@@ -14,6 +14,8 @@
+ // Tenstorrent's compiler, because templates choose between builtins with an
+ // ordinary `if`.
+ //
++// Operands that the compiler ignores give a warning if they are not 0.
++//
+ // Immediates that are cut to their width without a message, or loaded into a
+ // register if they are too long, are not checked at all.
+ //
+@@ -210,6 +212,29 @@ bool SemaRISCV::CheckTensixBuiltinFunctionCall(unsigned BuiltinID,
+                       << Arg + 1 << Callee << llvm::itostr(I) << Lo << Hi);
+   };
+ 
++  // A builtin whose immediate may be known only at run time takes a pointer
++  // first, and after the immediate two operands for GCC's own use. The word of
++  // the instruction is one of them. Code generation drops both by the same
++  // rule, so a program that passes a word gets another instruction than it asks
++  // for if the word contradicts the immediate.
++  // Spec: PAS-synth_split
++  if (BuiltinID != RISCV::BI__builtin_rvtt_ttinsn && TheCall->getNumArgs() &&
++      Callee->getParamDecl(0)->getType()->isPointerType()) {
++    unsigned Imm = 1;
++    while (!Callee->getParamDecl(Imm)->getType()->isIntegerType())
++      ++Imm;
++    for (unsigned Arg : {Imm + 1, Imm + 2}) {
++      const Expr *E = TheCall->getArg(Arg);
++      if (std::optional<llvm::APSInt> V = Constant(Arg);
++          E->isValueDependent() || (V && V->isZero()))
++        continue;
++      SemaRef.DiagRuntimeBehavior(
++          E->getBeginLoc(), TheCall,
++          SemaRef.PDiag(diag::warn_tensix_builtin_unused_operand)
++              << Arg + 1 << Callee << Imm + 1 << E->getSourceRange());
++    }
++  }
++
+   // Only with an old value can it write one half of the register.
+   // Spec: BLT-sfploadi, BLT-sfploadi_lv
+   if (Base == "sfploadi")
+diff --git a/llvm/lib/Target/RISCV/CMakeLists.txt b/llvm/lib/Target/RISCV/CMakeLists.txt
+index a018686f4a95..3a86b3a82da9 100644
+--- a/llvm/lib/Target/RISCV/CMakeLists.txt
++++ b/llvm/lib/Target/RISCV/CMakeLists.txt
+@@ -95,6 +95,7 @@ add_llvm_target(RISCVCodeGen
+   RISCVTensixReplay.cpp
+   RISCVTensixRuntimeWords.cpp
+   RISCVTensixScheduler.cpp
++  RISCVTensixUnset.cpp
+   RISCVVectorMaskDAGMutation.cpp
+   RISCVVectorPeephole.cpp
+   RISCVVLOptimizer.cpp
+diff --git a/llvm/lib/Target/RISCV/RISCV.h b/llvm/lib/Target/RISCV/RISCV.h
+index e7cb731f8411..0224048bf7a7 100644
+--- a/llvm/lib/Target/RISCV/RISCV.h
++++ b/llvm/lib/Target/RISCV/RISCV.h
+@@ -374,6 +374,12 @@ void initializeRISCVQCRelaxMarkingLegacyPass(PassRegistry &);
+ 
+ // The Tensix coprocessor.
+ 
++class RISCVTensixUnsetPass
++    : public RequiredPassInfoMixin<RISCVTensixUnsetPass> {
++public:
++  PreservedAnalyses run(Module &M, ModuleAnalysisManager &MAM);
++};
++
+ class RISCVTensixPinPass : public RequiredPassInfoMixin<RISCVTensixPinPass> {
+   const RISCVTargetMachine *TM;
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp b/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp
+index 1c273efc1537..0d77ca1f29e8 100644
+--- a/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp
++++ b/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp
+@@ -379,6 +379,7 @@ void RISCVTargetMachine::registerPassBuilderCallbacks(PassBuilder &PB) {
+   if (getTargetTriple().isRISCV32())
+     PB.registerPipelineStartEPCallback([this](ModulePassManager &MPM,
+                                               OptimizationLevel Level) {
++      MPM.addPass(RISCVTensixUnsetPass());
+       MPM.addPass(createModuleToFunctionPassAdaptor(RISCVTensixPinPass(this)));
+     });
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVPassRegistry.def b/llvm/lib/Target/RISCV/RISCVPassRegistry.def
+index 69074bc438b6..7fc535deaa04 100644
+--- a/llvm/lib/Target/RISCV/RISCVPassRegistry.def
++++ b/llvm/lib/Target/RISCV/RISCVPassRegistry.def
+@@ -19,6 +19,7 @@
+ MODULE_PASS("riscv-asm-printer-begin", RISCVAsmPrinterBeginPass())
+ MODULE_PASS("riscv-asm-printer-end", RISCVAsmPrinterEndPass())
+ MODULE_PASS("riscv-promote-constant", RISCVPromoteConstantPass(this))
++MODULE_PASS("riscv-tensix-unset", RISCVTensixUnsetPass())
+ #undef MODULE_PASS
+ 
+ #ifndef FUNCTION_PASS
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixUnset.cpp b/llvm/lib/Target/RISCV/RISCVTensixUnset.cpp
+new file mode 100644
+index 000000000000..d22624433ce9
+--- /dev/null
++++ b/llvm/lib/Target/RISCV/RISCVTensixUnset.cpp
+@@ -0,0 +1,421 @@
++//===-- RISCVTensixUnset.cpp - Tensix: vectors that were never set --------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// Reports intrinsics that read a vector to which the program never gave a
++// value, and accesses to a vector through an address that was never set.
++// Changes nothing. The compiler goes on, so one run shows all errors.
++//
++// Only inlining shows what an intrinsic reads, but after the general optimiser
++// it is too late. That may choose any value for an unset vector, and it takes
++// what follows the use of an unset address for unreachable. It also peels the
++// first iteration off a loop, and that one reads unset what a later one has set
++// in the program, which Tenstorrent's compiler accepts. So this pass runs
++// first, and does the inlining on a copy of the module.
++//
++// There, a variable that was never set is undef after SROA. The library's "no
++// value" (MSK-042) is poison, and so is an old value that nobody needs. That
++// tells mistake and intention apart, but only before SROA: a phi of undef and
++// poison becomes undef.
++//
++// Relies on the frontend: only a module with the named metadata
++// riscv.tensix.unset is looked at, because the copy takes time.
++//
++// Leaves out: vectors in memory. riscv-tensix-pin reports those that are still
++// there after optimisation.
++//
++// Spec: PAS-check_early_2
++//
++//===----------------------------------------------------------------------===//
++
++#include "RISCV.h"
++#include "RISCVTensix.h"
++#include "llvm/ADT/SmallPtrSet.h"
++#include "llvm/ADT/SmallSet.h"
++#include "llvm/ADT/StringExtras.h"
++#include "llvm/Analysis/AliasAnalysis.h"
++#include "llvm/Analysis/ValueTracking.h"
++#include "llvm/IR/DebugInfoMetadata.h"
++#include "llvm/IR/DiagnosticInfo.h"
++#include "llvm/IR/InstIterator.h"
++#include "llvm/IR/IntrinsicInst.h"
++#include "llvm/IR/Module.h"
++#include "llvm/Passes/PassBuilder.h"
++#include "llvm/Support/VirtualFileSystem.h"
++#include "llvm/Transforms/IPO/AlwaysInliner.h"
++#include "llvm/Transforms/Scalar/SCCP.h"
++#include "llvm/Transforms/Scalar/SROA.h"
++#include "llvm/Transforms/Utils/Cloning.h"
++#include <optional>
++
++using namespace llvm;
++
++#define DEBUG_TYPE "riscv-tensix-unset"
++
++/// The frontend's note that a module needs this pass.
++static constexpr StringLiteral NoteName = "riscv.tensix.unset";
++/// Metadata in the copy: this instruction is a builtin or an assignment of the
++/// program, not one that a pass has made. Inlining keeps it. On an intrinsic it
++/// means that the program gave the old value.
++static constexpr StringLiteral BuiltinName = "tensix.builtin";
++
++/// A vector or a group of vectors.
++static bool isVector(Type *Ty) {
++  if (auto *Group = dyn_cast<StructType>(Ty))
++    return Group->isLiteral() && Group->getNumElements() != 0 &&
++           all_of(Group->elements(), isVector);
++  auto *Vec = dyn_cast<FixedVectorType>(Ty);
++  return Vec && Vec->getNumElements() == 32 && Vec->getScalarSizeInBits() == 32;
++}
++
++/// The operand of \p II that is an old value, if there is one.
++static std::optional<unsigned> getOldOperand(const IntrinsicInst &II) {
++  const auto *Info = RISCVTensix::getTensixIntrinsicInfo(II.getIntrinsicID());
++  if (!Info || Info->Old == RISCVTensix::TensixIntrinsicInfo::NoOperand)
++    return std::nullopt;
++  return Info->Old;
++}
++
++namespace {
++class UnsetFinder {
++  std::unique_ptr<Module> M;
++
++  struct Read {
++    const Instruction *I;
++    const Value *V;
++    std::string What;
++  };
++  /// What a builtin took from a group that has no value. The error is at that
++  /// builtin, so what follows counts as set.
++  SmallPtrSet<const Value *, 8> Reported;
++  /// Places with an error. A function can be inlined many times.
++  SmallSet<std::tuple<const DIFile *, unsigned, unsigned, std::string>, 8> Done;
++
++  void markBuiltins();
++  void nameNoValue(Function &F);
++  void prepareInlining();
++  void nameUnsetValues(Function &F);
++  bool isUnset(const Value *V, SmallPtrSetImpl<const Value *> &Seen) const;
++  bool isUnset(const Value *V) const {
++    SmallPtrSet<const Value *, 8> Seen;
++    return isUnset(V, Seen);
++  }
++  static void addReads(const Instruction &I, SmallVectorImpl<Read> &Reads);
++  void checkAddress(const Instruction &I);
++  void checkFunction(const Function &F);
++  void report(const Instruction &I, const Twine &What);
++
++public:
++  explicit UnsetFinder(const Module &Program) : M(CloneModule(Program)) {}
++  void run();
++};
++} // namespace
++
++/// Before anything changes: which instructions are the program's, and which
++/// intrinsics got their old value from the program. All others have poison
++/// there.
++void UnsetFinder::markBuiltins() {
++  MDNode *Mark = MDNode::get(M->getContext(), {});
++  for (Function &F : *M)
++    for (Instruction &I : instructions(F)) {
++      if (auto *II = dyn_cast<IntrinsicInst>(&I)) {
++        std::optional<unsigned> Old = getOldOperand(*II);
++        if (Old && !isa<PoisonValue>(II->getArgOperand(*Old)))
++          II->setMetadata(BuiltinName, Mark);
++      } else if (auto *Extract = dyn_cast<ExtractValueInst>(&I)) {
++        if (isVector(Extract->getAggregateOperand()->getType()))
++          Extract->setMetadata(BuiltinName, Mark);
++      } else if (auto *Insert = dyn_cast<InsertValueInst>(&I)) {
++        if (isVector(Insert->getType()))
++          Insert->setMetadata(BuiltinName, Mark);
++      } else if (auto *Store = dyn_cast<StoreInst>(&I)) {
++        // SROA makes stores from the copy of a whole class, where a member may
++        // have no value.
++        if (isVector(Store->getValueOperand()->getType()))
++          Store->setMetadata(BuiltinName, Mark);
++      }
++    }
++}
++
++/// Vectors cross no call, so every function that hands one on must disappear
++/// into its callers, whether it says so or not.
++void UnsetFinder::prepareInlining() {
++  for (Function &F : *M) {
++    if (F.isDeclaration() || F.hasFnAttribute(Attribute::NoInline) ||
++        !(F.hasLocalLinkage() || F.hasLinkOnceLinkage()))
++      continue;
++    if (isVector(F.getReturnType()) || any_of(F.args(), [](const Argument &A) {
++          return A.getType()->isPointerTy() || isVector(A.getType());
++        }))
++      F.addFnAttr(Attribute::AlwaysInline);
++  }
++  // A variable inside a loop keeps its register from one iteration to the next.
++  // Tenstorrent's compiler says nothing if only the first one reads it unset.
++  for (Function &F : *M)
++    for (Instruction &I : make_early_inc_range(instructions(F)))
++      if (I.isLifetimeStartOrEnd())
++        I.eraseFromParent();
++}
++
++/// A value of type \p Ty that no pass knows anything about.
++static Value *createUnknown(Function &F, Type *Ty, StringRef Name) {
++  auto *Callee =
++      Function::Create(FunctionType::get(Ty, false),
++                       GlobalValue::ExternalLinkage, Name, *F.getParent());
++  return CallInst::Create(Callee, "", F.getEntryBlock().getFirstInsertionPt());
++}
++
++/// The library's "no value" is a value.
++/// Spec: MSK-042
++void UnsetFinder::nameNoValue(Function &F) {
++  SmallVector<Use *, 16> Uses;
++  for (Instruction &I : instructions(F)) {
++    auto *II = dyn_cast<IntrinsicInst>(&I);
++    std::optional<unsigned> Old = II ? getOldOperand(*II) : std::nullopt;
++    for (Use &U : I.operands())
++      if (isa<PoisonValue>(U) && isa<VectorType>(U->getType()) &&
++          isVector(U->getType()) && Old != U.getOperandNo())
++        Uses.push_back(&U);
++  }
++  SmallDenseMap<Type *, Value *, 2> NoValue;
++  for (Use *U : Uses) {
++    Value *&V = NoValue[U->get()->getType()];
++    if (!V)
++      V = createUnknown(F, U->get()->getType(), "riscv.tensix.novalue");
++    U->set(V);
++  }
++}
++
++static bool isUnsetCall(const Value *V) {
++  const auto *Call = dyn_cast<CallInst>(V);
++  return Call && Call->getCalledFunction() &&
++         Call->getCalledFunction()->getName().starts_with(NoteName);
++}
++
++/// Replace each undef vector, and each address of a vector that is unset or
++/// null, by the result of an unknown function. Else constant propagation would
++/// choose a value for it.
++void UnsetFinder::nameUnsetValues(Function &F) {
++  SmallDenseMap<Type *, Value *, 4> Unset;
++  auto GetUnset = [&](Type *Ty) {
++    Value *&V = Unset[Ty];
++    if (!V)
++      V = createUnknown(F, Ty, NoteName);
++    return V;
++  };
++  for (Instruction &I : make_early_inc_range(instructions(F))) {
++    for (Use &U : I.operands())
++      if (isa<UndefValue>(U) && !isa<PoisonValue>(U) && isVector(U->getType()))
++        U.set(GetUnset(U->getType()));
++    const Value *Ptr = getLoadStorePointerOperand(&I);
++    if (Ptr && isVector(getLoadStoreType(&I)) &&
++        isa<UndefValue, ConstantPointerNull>(Ptr))
++      I.setOperand(isa<LoadInst>(I) ? LoadInst::getPointerOperandIndex()
++                                    : StoreInst::getPointerOperandIndex(),
++                   GetUnset(Ptr->getType()));
++  }
++}
++
++/// Whether \p V has no value on any path.
++bool UnsetFinder::isUnset(const Value *V,
++                          SmallPtrSetImpl<const Value *> &Seen) const {
++  if (Reported.contains(V))
++    return false;
++  if (!Seen.insert(V).second)
++    return true;
++  if (isUnsetCall(V))
++    return true;
++  if (const auto *Cast = dyn_cast<BitCastInst>(V))
++    return isUnset(Cast->getOperand(0), Seen);
++  if (const auto *Phi = dyn_cast<PHINode>(V))
++    return all_of(Phi->incoming_values(),
++                  [&](const Use &U) { return isUnset(U, Seen); });
++  if (const auto *Select = dyn_cast<SelectInst>(V))
++    return isUnset(Select->getTrueValue(), Seen) &&
++           isUnset(Select->getFalseValue(), Seen);
++  if (const auto *Extract = dyn_cast<ExtractValueInst>(V)) {
++    const Value *Group = Extract->getAggregateOperand();
++    while (const auto *Insert = dyn_cast<InsertValueInst>(Group)) {
++      if (Insert->getIndices() == Extract->getIndices())
++        return isUnset(Insert->getInsertedValueOperand(), Seen);
++      Group = Insert->getAggregateOperand();
++    }
++    return isUnset(Group, Seen);
++  }
++  // SROA puts a group together from its vectors.
++  if (isa<InsertValueInst>(V)) {
++    SmallSet<unsigned, 8> Elements;
++    while (const auto *Insert = dyn_cast<InsertValueInst>(V)) {
++      if (Elements.insert(Insert->getIndices().front()).second &&
++          !isUnset(Insert->getInsertedValueOperand(), Seen))
++        return false;
++      V = Insert->getAggregateOperand();
++    }
++    return Elements.size() == V->getType()->getStructNumElements() ||
++           isUnset(V, Seen);
++  }
++  return false;
++}
++
++/// Adds the vectors that \p I reads if it is a builtin, with the number that
++/// the argument has in the program.
++void UnsetFinder::addReads(const Instruction &I, SmallVectorImpl<Read> &Reads) {
++  auto Add = [&](const Value *V, unsigned Arg, const Twine &Name) {
++    Reads.push_back({&I, V,
++                     ("argument " + Twine(Arg) + " of '__builtin_rvtt_" + Name +
++                      "' is a vector that has no value yet")
++                         .str()});
++  };
++  if (const auto *II = dyn_cast<IntrinsicInst>(&I)) {
++    // Not every intrinsic for a builtin is in the table of instructions. All
++    // have the builtin's name.
++    StringRef Base = II->getCalledFunction()->getName();
++    if (!Base.consume_front("llvm.riscv.tt."))
++      return;
++    std::optional<unsigned> Old = getOldOperand(*II);
++    bool OldGiven = I.hasMetadata(BuiltinName);
++    Base.consume_back(".cc");
++    std::string Name = Base.str();
++    std::replace(Name.begin(), Name.end(), '.', '_');
++    if (OldGiven && !Base.ends_with(".lv"))
++      Name += "_lv";
++    for (const Use &U : II->args()) {
++      unsigned Op = II->getArgOperandNo(&U);
++      if (isVector(U->getType()))
++        Add(U, Op + 1 - (Old && !OldGiven && Op > *Old), Name);
++    }
++    return;
++  }
++  if (!I.hasMetadata(BuiltinName))
++    return;
++  if (const auto *Extract = dyn_cast<ExtractValueInst>(&I)) {
++    const Value *Group = Extract->getAggregateOperand();
++    Add(Group, 1,
++        "sfpselect" + Twine(Group->getType()->getStructNumElements()));
++  } else if (const auto *Insert = dyn_cast<InsertValueInst>(&I)) {
++    Add(Insert->getInsertedValueOperand(), Insert->getIndices().front() + 1,
++        "sfpconcat" + Twine(Insert->getType()->getStructNumElements()));
++  }
++}
++
++/// Whether the program only reads the memory that \p Object allocates.
++static bool isNeverWritten(const Value *Object) {
++  SmallVector<const Value *, 8> Pointers = {Object};
++  SmallPtrSet<const Value *, 8> Seen;
++  while (!Pointers.empty()) {
++    const Value *Ptr = Pointers.pop_back_val();
++    if (!Seen.insert(Ptr).second)
++      continue;
++    for (const User *U : Ptr->users()) {
++      if (isa<GetElementPtrInst, CastInst, PHINode, SelectInst>(U))
++        Pointers.push_back(U);
++      else if (!isa<LoadInst, ICmpInst>(U))
++        return false;
++    }
++  }
++  return true;
++}
++
++/// Accesses to memory that are gone after optimisation, so that nothing else
++/// reports them: through an unset address, reads of memory that is allocated
++/// here and never written, and writes of an unset vector.
++/// Spec: PAS-check_late_3
++void UnsetFinder::checkAddress(const Instruction &I) {
++  const Value *Ptr = getLoadStorePointerOperand(&I);
++  // The optimiser removes a load that nobody uses.
++  if (!Ptr || !isVector(getLoadStoreType(&I)) ||
++      (isa<LoadInst>(I) && I.use_empty() && !I.isVolatile()))
++    return;
++  const Value *Object = getUnderlyingObject(Ptr);
++  if (isUnsetCall(Object))
++    report(I, "a vector is accessed through an address that has no value");
++  else if (isa<LoadInst>(I) &&
++           (isa<AllocaInst>(Object) || isNoAliasCall(Object)) &&
++           isNeverWritten(Object))
++    report(I, "a vector is read from memory that has no value yet");
++  else if (const auto *Store = dyn_cast<StoreInst>(&I);
++           Store && Store->hasMetadata(BuiltinName) &&
++           !isa<AllocaInst>(Object) &&
++           isUnset(Store->getValueOperand()))
++    report(I, "a vector that has no value yet is written to memory");
++}
++
++void UnsetFinder::report(const Instruction &I, const Twine &What) {
++  std::string Text = What.str();
++  const DebugLoc &DL = I.getDebugLoc();
++  if (DL &&
++      !Done.insert({DL->getFile(), DL.getLine(), DL.getCol(), Text}).second)
++    return;
++  I.getContext().diagnose(
++      DiagnosticInfoUnsupported(*I.getFunction(), Text, DL));
++}
++
++void UnsetFinder::checkFunction(const Function &F) {
++  SmallVector<Read, 16> Reads;
++  for (const Instruction &I : instructions(F))
++    addReads(I, Reads);
++  erase_if(Reads, [&](const Read &R) { return !isUnset(R.V); });
++  for (const Read &R : Reads)
++    if (isa<ExtractValueInst>(R.I))
++      Reported.insert(R.I);
++
++  for (const Instruction &I : instructions(F)) {
++    checkAddress(I);
++    for (const Read &R : Reads)
++      if (R.I == &I && isUnset(R.V))
++        report(I, R.What);
++  }
++}
++
++void UnsetFinder::run() {
++  markBuiltins();
++  for (Function &F : *M)
++    if (!F.isDeclaration())
++      nameNoValue(F);
++  prepareInlining();
++
++  LoopAnalysisManager LAM;
++  FunctionAnalysisManager FAM;
++  CGSCCAnalysisManager CGAM;
++  ModuleAnalysisManager MAM;
++  // These passes read no file, and clang forbids it here.
++  PassBuilder PB(M->getContext(), /*TM=*/nullptr, /*PTO=*/std::nullopt,
++                 /*PGOOpt=*/std::nullopt, /*PIC=*/nullptr,
++                 makeIntrusiveRefCnt<vfs::InMemoryFileSystem>());
++  PB.registerModuleAnalyses(MAM);
++  PB.registerCGSCCAnalyses(CGAM);
++  PB.registerFunctionAnalyses(FAM);
++  PB.registerLoopAnalyses(LAM);
++  PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
++
++  AlwaysInlinerPass(/*InsertLifetimeIntrinsics=*/false).run(*M, MAM);
++  MAM.clear();
++  FAM.clear();
++
++  SmallVector<Function *> Functions;
++  for (Function &F : *M)
++    if (!F.isDeclaration())
++      Functions.push_back(&F);
++  for (Function *F : Functions) {
++    SROAPass(SROAOptions::PreserveCFG).run(*F, FAM);
++    nameUnsetValues(*F);
++    FAM.clear();
++    // Finds the code that never runs. An unset vector there is no error.
++    SCCPPass().run(*F, FAM);
++    checkFunction(*F);
++  }
++}
++
++PreservedAnalyses RISCVTensixUnsetPass::run(Module &M,
++                                            ModuleAnalysisManager &) {
++  NamedMDNode *Note = M.getNamedMetadata(NoteName);
++  if (!Note)
++    return PreservedAnalyses::all();
++  Note->eraseFromParent();
++  UnsetFinder(M).run();
++  return PreservedAnalyses::all();
++}

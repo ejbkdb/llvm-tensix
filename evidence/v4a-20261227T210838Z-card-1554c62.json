@@ -1,0 +1,52 @@
+{
+ "format": 1,
+ "check": "v4a",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4a-few --kind v4a --check v4a -- checks/v4/llk.py --card --quick --files test_fused.py,test_unary_sfpu_ulp.py,test_eltwise_unary_sfpu.py,test_topk_xl.py",
+ "seed": null,
+ "started": "2026-12-27T21:08:38Z",
+ "seconds": 66.3,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 57
+ },
+ "failures": [
+  "FAIL test_eltwise_unary_sfpu.py::test_eltwise_unary_sfpu[formats:Float16_b->Float16_b-approx_mode:No-mathop:Mish-fast_mode:No-dest_acc:No-input_dimensions:[64, 64]-DestSync.Half]: skipped, GCC passed: Skipped: This combination is not supported on BH architecture",
+  "FAIL test_eltwise_unary_sfpu.py::test_eltwise_unary_sfpu[formats:Float32->Float16_b-approx_mode:No-mathop:Prelu-fast_mode:No-dest_acc:No-input_dimensions:[64, 64]-DestSync.Half]: skipped, GCC passed: Skipped: This combination is not supported on BH architecture",
+  "FAIL test_eltwise_unary_sfpu.py::test_eltwise_unary_sfpu_edges[formats:Float16_b->Float16_b-mathop:Hardtanh-dest_acc:No-input_dimensions:[64, 64]]: skipped, GCC passed: Skipped: This combination is not supported on BH architecture",
+  "FAIL test_eltwise_unary_sfpu.py::test_eltwise_unary_sfpu_edges[formats:Float16_b->Float32-mathop:Cbrt-dest_acc:Yes-input_dimensions:[64, 64]]: skipped, GCC passed: Skipped: Cbrt has no edge values for this pipeline (no domain boundary, no op knee, specials not preserved)",
+  "FAIL test_eltwise_unary_sfpu.py::test_eltwise_unary_sfpu_edges[formats:Float16_b->Float32-mathop:Softshrink-dest_acc:No-input_dimensions:[64, 64]]: skipped, GCC passed: Skipped: This combination is not supported on BH architecture",
+  "FAIL test_eltwise_unary_sfpu.py::test_eltwise_unary_sfpu_polygamma_order[formats:Float32->Float32-polygamma_order:2-dest_acc:No-input_dimensions:[64, 64]]: skipped, GCC passed: Skipped: Float32 reaches a 16-bit Dest as Float16_b, which is swept already",
+  "FAIL test_unary_sfpu_ulp.py::test_unary_sfpu_ulp_sweep[I1-in:Float32-out:Float16_b-approx:Yes-dest_acc:Yes]: skipped, GCC passed: Skipped: I1 Float32->Float16_b approx=Yes dest_acc=Yes: measured, not gated -- not measurable: lanes disagreeing with the golden about being finite (golden -> result: x=-3.40282e+38: -inf -> -1.15477e+37; x=-3.38132e+38: -inf -> -1.15477e+37): 31120 such lane(s); max 612 ULP",
+  "FAIL test_unary_sfpu_ulp.py::test_unary_sfpu_ulp_sweep[Polygamma-in:Float16_b-out:Float32-approx:Yes-dest_acc:Yes]: skipped, GCC passed: Skipped: Polygamma Float16_b->Float32 approx=Yes dest_acc=Yes: measured, not gated -- not measurable: lanes disagreeing with the golden about being finite (golden -> result: x=-5.42101e-20: inf -> 3.37629e+38; x=5.42101e-20: inf -> 3.37629e+38): 2 such lane(s); max 24",
+  "FAIL test_unary_sfpu_ulp.py::test_unary_sfpu_ulp_sweep[Rpow-in:Float16_b-out:Float16_b-approx:Yes-dest_acc:Yes]: skipped, GCC passed: Skipped: Rpow Float16_b->Float16_b approx=Yes dest_acc=Yes: measured, not gated -- not measurable: lanes disagreeing with the golden about being finite (golden -> result: x=-3.38953e+38: 0 -> inf; x=-3.37624e+38: 0 -> inf): 1536 such lane(s); max 0 ULP over the 63489 mea"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "1554c62473062e63d82dd65d45ff2a1cb3999061",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v4/llk.py --card --quick --files test_fused.py,test_unary_sfpu_ulp.py,test_eltwise_unary_sfpu.py,test_topk_xl.py\nIts summary: V4a {'passed': 87, 'skipped': 9}; binaries: {'GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0': 274} | V4a FAIL: 9 problems, logs in work/out/HW/v4-llk-5pvz7b1c\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261227T210838Z-card-1554c62.log",
+  "sha256": "529ec5f611bbdc8bfc50ecafeb5d87f50d3c560fac5a76f2e0ddc6e5edf89f73",
+  "bytes": 15358
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

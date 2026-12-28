@@ -1,0 +1,708 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 06:49:22 -0700
+Subject: [PATCH] Merge pkg/B6: recordings are followed into called functions, and a warning for instructions that nobody counts
+
+- [B6] Follow hand-written recordings into called functions, and warn about what the compiler chose in them
+- [B6] With a length made at run time only what is recorded for certain gets the warning
+- [B6] recorded-pairs.mir has the whole text of the messages again, as checks/B6/rows.py writes it
+- [B6] A wait that one recording takes in for certain is an error, whichever recording comes first
+- [B6] No warning for an SFPLOAD or SFPSTORE behind a MOP
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 05be718f61fd..abf15c2eecc2 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -75,6 +75,12 @@
+ //     Code of other compilers does not keep to that. Hazards without a late
+ //     result are followed inside one function only. A library call that the
+ //     compiler makes itself holds no Tensix instruction and is passed through.
++//   - A recording that goes on in another function. When the last function of
++//     the module is done, each recording is followed through calls and returns,
++//     with the number of instructions that are left (class Recordings). A wait
++//     that this pass has put into it is an error: the recording would end too
++//     early. Any vector instruction that the compiler chose is a warning, also
++//     without a call, because its author cannot know the number (FND-063).
+ //   - Replays. Recorded instructions are put down by slot, and each REPLAY is
+ //     followed instruction by instruction. If it plays slots that this function
+ //     did not fill, it counts as a hand-written stretch of any code. A
+@@ -97,13 +103,16 @@
+ //     volatile store to an unknown address. It may start with a reader of every
+ //     register, end with a late writer of every register, and it does not count
+ //     as a wait. If a selected SFPLOAD or SFPSTORE follows with no STALLWAIT in
+-//     between there is a warning, but not for assembly and unknown addresses.
+-//     Four things are missed without one. The first three, because most
+-//     programs with such a second half would get it: a semaphore that is
+-//     released there while vector code still runs (HAZ-059), an SFPLOADMACRO
+-//     there whose schedule still runs (HAZ-025), and a new random seed there
+-//     (HAZ-030). The last only for assembly: a SETC16 at its end that selects a
+-//     configuration state (HAZ-088).
++//     between there is a warning, but not for a MOP, assembly and unknown
++//     addresses. Five things are missed without one. The first is a MOP that
++//     unpacks to Dst or writes the configuration directly in front of such an
++//     access (HAZ-041, HAZ-042, HAZ-047, HAZ-100). The project's checker reads
++//     what a MOP issues and finds that. The next three are missed because most
++//     programs with such a second half would get the warning: a semaphore that
++//     is released there while vector code still runs (HAZ-059), an
++//     SFPLOADMACRO there whose schedule still runs (HAZ-025), and a new random
++//     seed there (HAZ-030). The last only for assembly: a SETC16 at its end
++//     that selects a configuration state (HAZ-088).
+ //
+ // RISC-V instructions between two pushes never count as a wait, because the
+ // queue in front of the coprocessor closes such gaps.
+@@ -120,6 +129,7 @@
+ #include "llvm/ADT/DenseMap.h"
+ #include "llvm/ADT/MapVector.h"
+ #include "llvm/ADT/PostOrderIterator.h"
++#include "llvm/ADT/STLExtras.h"
+ #include "llvm/ADT/SetVector.h"
+ #include "llvm/ADT/SmallPtrSet.h"
+ #include "llvm/ADT/SmallVector.h"
+@@ -132,7 +142,9 @@
+ #include "llvm/CodeGen/MachineInstrBuilder.h"
+ #include "llvm/CodeGen/MachinePassManager.h"
+ #include "llvm/CodeGen/PseudoSourceValue.h"
++#include "llvm/Demangle/Demangle.h"
+ #include "llvm/IR/Constants.h"
++#include "llvm/IR/DebugInfoMetadata.h"
+ #include "llvm/IR/DiagnosticInfo.h"
+ #include "llvm/IR/InlineAsm.h"
+ #include "llvm/IR/Instructions.h"
+@@ -143,8 +155,11 @@
+ #include "llvm/MC/TargetRegistry.h"
+ #include "llvm/Support/CommandLine.h"
+ #include "llvm/Support/KnownBits.h"
++#include "llvm/Support/Path.h"
+ #include "llvm/Target/TargetMachine.h"
+ #include <bitset>
++#include <map>
++#include <set>
+ #include <tuple>
+ #include <utility>
+ 
+@@ -361,9 +376,11 @@ struct Event {
+   }
+ 
+   // Certainly instructions for the coprocessor. A store to an unknown address
+-  // hardly ever is one, and assembly mostly orders memory accesses.
++  // hardly ever is one, and assembly mostly orders memory accesses. A MOP is
++  // one, but the warning was false in every kernel of tt-metal that got it: its
++  // MOP neither unpacks to Dst nor writes the configuration.
+   bool isUnreadable() const {
+-    return MI && isAnyCode() && !MaybeOne && !MI->isInlineAsm();
++    return MI && isAnyCode() && !MaybeOne && !MI->isInlineAsm() && Op != OpMOP;
+   }
+ 
+   // Hand-written, and it writes a register late that the stall logic does not
+@@ -820,6 +837,41 @@ struct Fill {
+   unsigned Nops = 0;
+ };
+ 
++// What is kept of a function until the whole module is known: the Tensix
++// instructions in their order, and where control leaves the function.
++// Spec: PAS-replay_8
++struct Flow {
++  struct Item {
++    enum KindTy {
++      Words,  // hand-written, or an SFPNOP or INCRWC that the program names
++      Chosen, // a vector instruction that the compiler selected
++      Wait,   // put in by this pass
++      Replay, // begins a recording of Least to Most instructions, or none
++      Call,
++      Leave
++    } Kind;
++    // How many instructions the coprocessor receives.
++    unsigned Least = 1, Most = 1;
++    // Replay: the smallest length that the word can have. Least is 0 instead
++    // if that is not the only one.
++    unsigned Smallest = 0;
++    // Wait: the instruction that needs it, and on which side of it it stands.
++    std::string Name;
++    bool Behind = false;
++    DebugLoc DL;
++    // Call: null if it is not known here.
++    const Function *Callee = nullptr;
++  };
++  struct Block {
++    SmallVector<Item, 4> Items;
++    SmallVector<unsigned, 2> Successors;
++  };
++  const Function *F = nullptr;
++  std::vector<Block> Blocks;
++  // It has an error already, so its recordings get no warning.
++  bool Failed = false;
++};
++
+ class Hazards {
+   MachineFunction &MF;
+   const RISCVInstrInfo &TII;
+@@ -877,12 +929,14 @@ class Hazards {
+   SetVector<unsigned> AtStart, AtEnd;
+   // What is reported now rests on a recording that may be over already.
+   bool Unsure = false;
++  bool Failed = false; // An error was reported.
+ 
+ public:
+   Hazards(MachineFunction &MF)
+       : MF(MF), TII(*MF.getSubtarget<RISCVSubtarget>().getInstrInfo()),
+         TRI(*MF.getSubtarget().getRegisterInfo()) {}
+   bool run();
++  Flow Result; // Of run().
+ 
+ private:
+   // Reading the code.
+@@ -999,6 +1053,8 @@ private:
+               const DebugLoc &DL, const Fill &F);
+   void insertLoop(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
+                   const DebugLoc &DL, unsigned Nops);
++  Flow::Item getItem(ArrayRef<unsigned> Alternatives) const;
++  void keepFlow();
+ };
+ 
+ } // namespace
+@@ -1790,8 +1846,7 @@ void Hazards::resolve(Past &S, unsigned E, Place P) {
+       if (Final && Warned.insert(F.First).second)
+         diagnose(X,
+                  Twine("a wait after ") +
+-                     (First.Op == OpMOP ? "'ttmop'"
+-                      : First.MI->getOpcode() == RISCV::REPLAY
++                     (First.MI->getOpcode() == RISCV::REPLAY
+                           ? "'ttreplay'"
+                           : "a store to the instruction buffer"),
+                  "the compiler cannot read what that issues", Facts[K].Doubt,
+@@ -2409,9 +2464,19 @@ void Hazards::report(const Event &X, const Twine &Message,
+     return;
+   if (Unsure && Doubt.empty())
+     Doubt = "the recording is still going on there";
+-  diagnose(X, Message,
+-           "inside a recording made by 'ttreplay' the compiler inserts nothing",
+-           Doubt, Repair);
++  // GCC adds its own SFPNOP next to one that the source names, and so makes the
++  // recording longer. Without instructions that a compiler chose, the length is
++  // the same for all.
++  // Spec: PAS-replay_8
++  std::string Reason =
++      "inside a recording made by 'ttreplay' the compiler inserts nothing";
++  std::string Advice = Repair.str();
++  if (Doubt.empty())
++    Reason += "; write everything in the recording with TTI_ macros, the waits "
++              "too";
++  else if (!X.Hand || First)
++    Advice += ", and write everything in the recording with TTI_ macros";
++  diagnose(X, Message, Reason, Doubt, Advice);
+ }
+ 
+ void Hazards::diagnose(const Event &X, const Twine &Message, StringRef Reason,
+@@ -2422,6 +2487,7 @@ void Hazards::diagnose(const Event &X, const Twine &Message, StringRef Reason,
+   if (!Doubt.empty())
+     Text += ("; it does not know whether " + Doubt + ": if so, put " + Repair)
+                 .str();
++  Failed |= Doubt.empty();
+   const Function &F = MF.getFunction();
+   F.getContext().diagnose(DiagnosticInfoUnsupported(
+       F, Text, X.MI->getDebugLoc(), Doubt.empty() ? DS_Error : DS_Warning));
+@@ -2500,6 +2566,122 @@ void Hazards::insert(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
+     insertLoop(MBB, I, DL, F.Nops);
+ }
+ 
++// One instruction, or one of several.
++Flow::Item Hazards::getItem(ArrayRef<unsigned> Alternatives) const {
++  Flow::Item I;
++  I.Kind = Flow::Item::Words;
++  bool Any = false, All = true;
++  unsigned Longest = 0, Smallest = ReplayBuffer::Size;
++  for (unsigned E : Alternatives) {
++    const Event &X = Events[E];
++    I.DL = X.MI->getDebugLoc();
++    if (X.Opaque) {
++      I.Least = 0;
++      I.Most = X.MaybeOne ? 1 : ReplayBuffer::Size;
++    }
++    if (X.Op == OpREPLAY) {
++      std::optional<unsigned> Load = X.field(0, 1), Count = X.field(4, 6);
++      Any = true;
++      if (!Load || *Load)
++        Longest = std::max(Longest, Count && *Count ? *Count : 64);
++      if (Load && *Load)
++        Smallest = std::min(Smallest, !Count ? 1 : *Count ? *Count : 64);
++      else
++        Smallest = 0;
++      All &= Load && *Load && Count;
++    } else {
++      All = false;
++      Smallest = 0;
++    }
++    if (!X.Hand && X.isVector() && X.Op != OpSFPNOP) {
++      I.Kind = Flow::Item::Chosen;
++      I.Name = getName(X);
++    }
++  }
++  if (Any) {
++    I.Kind = Flow::Item::Replay;
++    I.Most = Longest;
++    I.Least = All && Alternatives.size() == 1 ? Longest : 0;
++    I.Smallest = Smallest;
++  }
++  return I;
++}
++
++void Hazards::keepFlow() {
++  using Item = Flow::Item;
++  Result.F = &MF.getFunction();
++  Result.Failed = Failed;
++  Result.Blocks.resize(MF.getNumBlockIDs());
++  for (MachineBasicBlock &MBB : MF) {
++    Flow::Block &B = Result.Blocks[MBB.getNumber()];
++    for (MachineBasicBlock *Succ : MBB.successors())
++      B.Successors.push_back(Succ->getNumber());
++    Item Last; // The last one that the compiler chose.
++    Last.Name = "a vector instruction";
++    const MachineInstr *Previous = nullptr;
++    for (const Step &T : Steps[MBB.getNumber()]) {
++      SmallVector<unsigned, 4> Alternatives;
++      if (T.Kind == Step::Issue)
++        Alternatives.push_back(T.E);
++      else if (T.Kind == Step::Choice)
++        Alternatives = Choices[T.E].Events;
++      bool Leaves = T.Kind == Step::Call || T.Kind == Step::Leave;
++      // Inline assembly can give several steps, some without an instruction.
++      if (Alternatives.empty() && !Leaves)
++        continue;
++      Item I;
++      if (!Leaves)
++        I = getItem(Alternatives);
++      // A wait in front of inline assembly stands in front of its first
++      // instruction.
++      if (auto F = Before.find(T.MI);
++          F != Before.end() && T.MI != std::exchange(Previous, T.MI)) {
++        Item W = Leaves ? Last : I;
++        W.Kind = Item::Wait;
++        W.Behind = Leaves;
++        W.Least = W.Most = F->second.Nops + (F->second.VectorStall ? 1 : 0);
++        if (W.Name.empty())
++          W.Name = getName(Events[Alternatives.front()]);
++        if (W.Least)
++          B.Items.push_back(W);
++      }
++      if (Leaves) {
++        I.DL = T.MI->getDebugLoc();
++        if (T.MI->isCall()) {
++          I.Kind = Item::Call;
++          for (const MachineOperand &MO : T.MI->explicit_operands())
++            if (MO.isGlobal())
++              I.Callee = dyn_cast<Function>(
++                  MO.getGlobal()->stripPointerCastsAndAliases());
++          B.Items.push_back(I);
++        }
++        if (T.Kind == Step::Leave) {
++          I.Kind = Item::Leave;
++          B.Items.push_back(I);
++        }
++        continue;
++      }
++      if (T.Kind == Step::Choice && Choices[T.E].MaybeNone)
++        I.Least = I.Smallest = 0;
++      B.Items.push_back(I);
++      if (I.Kind == Item::Chosen)
++        Last = I;
++      unsigned Behind = 0;
++      for (unsigned E : Alternatives)
++        if (!NopBehind.empty())
++          Behind = std::max<unsigned>(Behind, NopBehind[E] + StallBehind[E]);
++      if (Behind) {
++        I.Kind = Item::Wait;
++        I.Behind = true;
++        I.Least = I.Most = Behind;
++        if (I.Name.empty())
++          I.Name = getName(Events[Alternatives.front()]);
++        B.Items.push_back(I);
++      }
++    }
++  }
++}
++
+ bool Hazards::run() {
+   Event Unread;
+   Unread.Hand = Unread.Opaque = true;
+@@ -2515,8 +2697,10 @@ bool Hazards::run() {
+   if (none_of(Events, [](const Event &E) {
+         return (!E.Hand && E.isVector() && E.Op != OpSFPNOP) ||
+                E.isUnexpected();
+-      }))
++      })) {
++    keepFlow();
+     return false;
++  }
+ 
+   NopBehind.resize(Events.size());
+   Played.resize(Events.size());
+@@ -2538,6 +2722,7 @@ bool Hazards::run() {
+   }
+   reportEdges();
+   assert(!PlacedMore && "the states were final");
++  keepFlow(); // Before the waits change the blocks.
+   for (auto &[MI, F] : Before)
+     insert(*MI->getParent(), MI->getIterator(), MI->getDebugLoc(), F);
+   for (unsigned E = 0; E != Events.size(); ++E) {
+@@ -2579,22 +2764,344 @@ void Hazards::solve(ReversePostOrderTraversal<MachineFunction *> &RPOT) {
+   }
+ }
+ 
+-static bool runHazards(MachineFunction &MF) {
++//===----------------------------------------------------------------------===//
++// Recordings that go on in other functions
++//===----------------------------------------------------------------------===//
++
++namespace {
++
++// Follows every recording of a module, instruction by instruction, with the
++// number of instructions that it still takes. A recorded function is followed
++// from its entry. Behind the call the recording goes on, shorter by what the
++// function pushes from its entry to its return. That number can depend on the
++// path, so it is an interval, and what is left of the recording is one too.
++class Recordings {
++  // Longer than any recording. As a lower bound: it never gets there.
++  static constexpr unsigned Never = 65;
++  struct Span {
++    unsigned Least = Never, Most = 0;
++  };
++  // What a recording still takes. It is over on every path if Most is 0, and
++  // goes on for certain if Least is not.
++  // Sure is what it still takes on every path if it has its smallest length.
++  struct Rest {
++    unsigned Least, Most, Sure;
++    // Returns whether this changed.
++    bool join(const Rest &O) {
++      Rest Old = *this;
++      Least = std::min(Least, O.Least);
++      Most = std::max(Most, O.Most);
++      Sure = std::min(Sure, O.Sure);
++      return Least != Old.Least || Most != Old.Most || Sure != Old.Sure;
++    }
++    void take(unsigned AtLeast, unsigned AtMost) {
++      Most -= std::min(Most, AtLeast);
++      Least -= std::min(Least, AtMost);
++      Sure -= std::min(Sure, AtMost);
++    }
++  };
++  struct Point {
++    unsigned Function, Block, Item;
++    // Not inside a function that was called while it records. When this one
++    // returns, the recording goes on behind the calls of it.
++    bool Outside;
++    bool operator<(const Point &O) const {
++      return std::tie(Function, Block, Item, Outside) <
++             std::tie(O.Function, O.Block, O.Item, O.Outside);
++    }
++  };
++
++  std::vector<Flow> Flows;
++  DenseMap<const Function *, unsigned> Index;
++  SmallVector<Span, 0> Spans; // By function, from its entry to its return.
++  std::vector<SmallVector<Point, 1>> CallSites; // By function, behind the call.
++  // What to say about a recording, or about a wait that recordings reach
++  // through calls. Of several recordings that reach a wait one that records it
++  // for certain decides, whichever comes first: then it is an error. So nothing
++  // is said before all of them are followed.
++  struct Message {
++    bool Error;
++    std::string Text;
++  };
++  std::map<Point, Message> Messages;
++
++  const Flow::Item &getItem(const Point &P) const {
++    return Flows[P.Function].Blocks[P.Block].Items[P.Item];
++  }
++  const unsigned *getCallee(const Flow::Item &I) const {
++    auto It = Index.find(I.Callee);
++    return I.Callee && It != Index.end() ? &It->second : nullptr;
++  }
++  void findCallSites();
++  Span measure(const Flow &F) const;
++  void measureAll();
++  void follow(const Point &Start);
++  void explain(const Point &Start, const std::map<Point, Rest> &Inside);
++  void say(const Point &P, bool Error, const Twine &Text);
++  static std::string getPlace(DebugLoc DL);
++
++public:
++  void add(Flow F) {
++    Index[F.F] = Flows.size();
++    Flows.push_back(std::move(F));
++  }
++  void check();
++};
++
++} // namespace
++
++void Recordings::findCallSites() {
++  CallSites.assign(Flows.size(), {});
++  for (unsigned F = 0; F != Flows.size(); ++F)
++    for (unsigned B = 0; B != Flows[F].Blocks.size(); ++B)
++      for (auto [N, I] : enumerate(Flows[F].Blocks[B].Items))
++        if (const unsigned *Callee =
++                I.Kind == Flow::Item::Call ? getCallee(I) : nullptr)
++          CallSites[*Callee].push_back({F, B, unsigned(N) + 1, true});
++}
++
++// Shortest and longest path. The longest one ends at the length of a recording,
++// so a loop makes no difference to that.
++Recordings::Span Recordings::measure(const Flow &F) const {
++  SmallVector<Span, 0> In(F.Blocks.size());
++  Span Result;
++  if (In.empty())
++    return Result;
++  In[0].Least = 0;
++  auto Join = [](Span &S, const Span &O) {
++    bool Changed = O.Least < S.Least || O.Most > S.Most;
++    S.Least = std::min(S.Least, O.Least);
++    S.Most = std::max(S.Most, O.Most);
++    return Changed;
++  };
++  SmallVector<unsigned, 8> Work = {0};
++  while (!Work.empty()) {
++    const Flow::Block &B = F.Blocks[Work.back()];
++    Span S = In[Work.pop_back_val()];
++    for (const Flow::Item &I : B.Items) {
++      if (I.Kind == Flow::Item::Leave) {
++        Join(Result, S);
++        break;
++      }
++      unsigned Least = I.Least, Most = I.Most;
++      // A REPLAY ends a recording and is not part of one.
++      if (I.Kind == Flow::Item::Replay)
++        Least = Most = 1;
++      if (I.Kind == Flow::Item::Call) {
++        const unsigned *Callee = getCallee(I);
++        Least = Callee ? Spans[*Callee].Least : 0;
++        Most = Callee ? Spans[*Callee].Most : Never;
++      }
++      S.Least = std::min(Never, S.Least + Least);
++      S.Most = std::min(Never, S.Most + Most);
++      if (S.Least == Never)
++        break;
++    }
++    if (S.Least != Never)
++      for (unsigned Succ : B.Successors)
++        if (Join(In[Succ], S))
++          Work.push_back(Succ);
++  }
++  return Result;
++}
++
++// A function that calls itself needs its own result, so this goes on until
++// nothing changes. Least only falls and Most only rises.
++void Recordings::measureAll() {
++  Spans.assign(Flows.size(), Span());
++  for (bool Changed = true; std::exchange(Changed, false);)
++    for (unsigned F = 0; F != Flows.size(); ++F) {
++      Span New = measure(Flows[F]);
++      Changed |= New.Least != Spans[F].Least || New.Most != Spans[F].Most;
++      Spans[F] = New;
++    }
++}
++
++// Start is the REPLAY that records.
++void Recordings::follow(const Point &Start) {
++  // What is left at the points where control arrives, and at each instruction.
++  std::map<Point, Rest> At, Inside;
++  SetVector<Point, std::vector<Point>, std::set<Point>> Work;
++  auto Reach = [&](const Point &P, const Rest &R) {
++    if (!R.Most)
++      return;
++    auto [It, New] = At.try_emplace(P, R);
++    if (New || It->second.join(R))
++      Work.insert(P);
++  };
++  const Flow::Item &Record = getItem(Start);
++  Reach({Start.Function, Start.Block, Start.Item + 1, true},
++        {Record.Least, Record.Most, Record.Smallest});
++  while (!Work.empty()) {
++    Point P = Work.pop_back_val();
++    Rest R = At.find(P)->second;
++    const Flow::Block &B = Flows[P.Function].Blocks[P.Block];
++    for (; R.Most && P.Item != B.Items.size(); ++P.Item) {
++      const Flow::Item &I = B.Items[P.Item];
++      if (I.Kind == Flow::Item::Replay)
++        break;
++      if (I.Kind == Flow::Item::Leave) {
++        if (P.Outside)
++          for (const Point &Site : CallSites[P.Function])
++            Reach(Site, R);
++        break;
++      }
++      if (auto [It, New] = Inside.try_emplace(P, R); !New)
++        It->second.join(R);
++      if (I.Kind != Flow::Item::Call) {
++        R.take(I.Least, I.Most);
++        continue;
++      }
++      const unsigned *Callee = getCallee(I);
++      // Of the way behind a function that is not in this file nothing is known.
++      if (!Callee)
++        break;
++      Reach({*Callee, 0, 0, false}, R);
++      if (Spans[*Callee].Least == Never)
++        break;
++      R.take(Spans[*Callee].Least, Spans[*Callee].Most);
++    }
++    if (R.Most && P.Item == B.Items.size())
++      for (unsigned Succ : B.Successors)
++        Reach({P.Function, Succ, 0, P.Outside}, R);
++  }
++  explain(Start, Inside);
++}
++
++// Of an inlined REPLAY the line itself says little: it is in a header that all
++// recordings use.
++std::string Recordings::getPlace(DebugLoc DL) {
++  std::string Text;
++  raw_string_ostream OS(Text);
++  for (const DILocation *L = DL.get(); L; L = L->getInlinedAt())
++    OS << (Text.empty() ? " at " : ", called from ")
++       << sys::path::filename(L->getFilename()) << ':' << L->getLine();
++  return Text;
++}
++
++// It has to be right for GCC too, which adds its own SFPNOP next to one that
++// the source names.
++// Spec: PAS-replay_8
++static const char Advice[] =
++    "write everything in the recording with TTI_ macros";
++
++void Recordings::say(const Point &P, bool Error, const Twine &Text) {
++  auto [It, New] = Messages.try_emplace(P, Message{Error, ""});
++  if (New || (Error && !It->second.Error))
++    It->second = {Error, Text.str()};
++}
++
++void Recordings::explain(const Point &Start,
++                         const std::map<Point, Rest> &Inside) {
++  using Item = Flow::Item;
++  const Item &Record = getItem(Start);
++  std::string Replay = "'ttreplay'" + getPlace(Record.DL);
++
++  // The author of a loop knows that it records what the length says, and here
++  // nobody does: tt-metal's reduce records twice as many instructions as a tile
++  // has faces in a row. So with a length that is not one constant only what is
++  // recorded for certain counts, or the code behind the recording would seem to
++  // be in it.
++  bool Constant = Record.Least == Record.Most;
++  auto IsRecorded = [&](const Rest &R) { return Constant || R.Sure; };
++
++  // A recording gets one message. One about a wait says what to do, and that is
++  // the same as here, so also one that only may be recorded is enough.
++  bool Quiet = Flows[Start.Function].Failed;
++  const std::pair<const Point, Rest> *First = nullptr;
++  for (const auto &Entry : Inside) {
++    const auto &[P, R] = Entry;
++    const Item &I = getItem(P);
++    if (I.Kind == Item::Wait) {
++      Quiet = true;
++      // The same wait, whether the recording goes on behind this function or
++      // not.
++      Point Once = P;
++      Once.Outside = false;
++      bool Certain = R.Least != 0;
++      say(Once, Certain,
++          "'" + I.Name + "' in '" + demangle(Flows[P.Function].F->getName()) +
++              "' needs a wait " + (I.Behind ? "behind" : "in front of") +
++              " it, but " + Replay +
++              (Certain ? " records it" : " may record it") +
++              " through a call and does not count the wait; " + Advice +
++              ", the waits too, or do not record this function");
++      continue;
++    }
++    // The first one is where most of the recording is left.
++    if (I.Kind == Item::Chosen && IsRecorded(R) &&
++        (!First || R.Most > First->second.Most))
++      First = &Entry;
++  }
++  if (Quiet)
++    return;
++  if (First)
++    return say(Start, false,
++               "the recording made by " + Replay + " has '" +
++                   getItem(First->first).Name + "'" +
++                   getPlace(getItem(First->first).DL) +
++                   ", which the compiler chose; how many instructions it "
++                   "makes of the source is not fixed, and nobody compares it "
++                   "with the length of the recording; " +
++                   Advice);
++  for (const auto &Entry : Inside) {
++    const Item &I = getItem(Entry.first);
++    if (I.Kind == Item::Call && !getCallee(I) && IsRecorded(Entry.second))
++      return say(Start, false,
++                 "the recording made by " + Replay + " goes on in " +
++                     (I.Callee ? "'" + demangle(I.Callee->getName()) + "'"
++                               : "a function called through a pointer") +
++                     ", which the compiler does not see here; if it has "
++                     "vector instructions that the compiler chooses, their "
++                     "number is not fixed; " +
++                     Advice);
++  }
++}
++
++void Recordings::check() {
++  findCallSites();
++  measureAll();
++  for (unsigned F = 0; F != Flows.size(); ++F)
++    for (unsigned B = 0; B != Flows[F].Blocks.size(); ++B)
++      for (auto [N, I] : enumerate(Flows[F].Blocks[B].Items))
++        if (I.Kind == Flow::Item::Replay && I.Most)
++          follow({F, B, unsigned(N), true});
++  for (const auto &[P, M] : Messages) {
++    const Function &F = *Flows[P.Function].F;
++    F.getContext().diagnose(DiagnosticInfoUnsupported(
++        F, M.Text, getItem(P).DL, M.Error ? DS_Error : DS_Warning));
++  }
++  *this = Recordings();
++}
++
++static bool runHazards(MachineFunction &MF, Recordings &Recorded) {
+   if (!InsertWaits ||
+       !MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
+     return false;
+-  return Hazards(MF).run();
++  Hazards H(MF);
++  bool Changed = H.run();
++  Recorded.add(std::move(H.Result));
++  return Changed;
+ }
+ 
+ namespace {
+ class RISCVTensixHazardsLegacy : public MachineFunctionPass {
++  Recordings Recorded;
++
+ public:
+   static char ID;
+ 
+   RISCVTensixHazardsLegacy() : MachineFunctionPass(ID) {}
+ 
+   bool runOnMachineFunction(MachineFunction &MF) override {
+-    return runHazards(MF);
++    return runHazards(MF, Recorded);
++  }
++
++  // The number of instructions is final only now, and the caller can come
++  // before or after the function that it calls.
++  bool doFinalization(Module &) override {
++    Recorded.check();
++    return false;
+   }
+ 
+   StringRef getPassName() const override { return PASS_NAME; }
+@@ -2612,6 +3119,11 @@ FunctionPass *llvm::createRISCVTensixHazardsLegacyPass() {
+ PreservedAnalyses
+ RISCVTensixHazardsPass::run(MachineFunction &MF,
+                             MachineFunctionAnalysisManager &MFAM) {
+-  return runHazards(MF) ? getMachineFunctionPassPreservedAnalyses()
+-                        : PreservedAnalyses::all();
++  // This pass manager shows one function at a time, so no recording is followed
++  // into another one.
++  Recordings Recorded;
++  bool Changed = runHazards(MF, Recorded);
++  Recorded.check();
++  return Changed ? getMachineFunctionPassPreservedAnalyses()
++                 : PreservedAnalyses::all();
+ }

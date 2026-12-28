@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name word-bits --kind same-lines-few --check same_lines --first 60 -- checks/hw/same_lines/run.py --card --tries 200000 --only b084_1,b084_2,b084_4,b084_5,d083_4c,d083_4d,d083_7c,d083_7d,p083,p084",
+ "seed": null,
+ "started": "2026-12-28T15:52:05Z",
+ "seconds": 38.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 24
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "802090b8766602776f029d3bee72cc97cddf81ab",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/same_lines/run.py --card --tries 200000 --only b084_1,b084_2,b084_4,b084_5,d083_4c,d083_4d,d083_7c,d083_7d,p083,p084\nThe host before it: 127 GB of memory free, load 121.85 120.74 150.56\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T155205Z-card-802090b.log",
+  "sha256": "700949b3e572595e0387ac56d80d372b2fc78cbb1f999cd03891b4a1e37b2c36",
+  "bytes": 8410
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

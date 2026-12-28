@@ -1,0 +1,68 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v6/run.py --tbd /tbd --runs 3 --cc work/out/HW/v6-aeeb-dispatch/clang++",
+ "seed": null,
+ "started": "2026-12-28T04:19:13Z",
+ "seconds": 496.9,
+ "counts": {
+  "runs": 12,
+  "runs_equal": 12,
+  "frames_each": 2400,
+  "kilocycles_per_frame_median_resident_ref": 5302,
+  "kilocycles_per_frame_median_resident_test": 5654,
+  "kilocycles_per_frame_median_stream_ref": 8464,
+  "kilocycles_per_frame_median_stream_test": 7720
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a4864ac30e29ad60ce7959d9720334bb94b130a5",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "aeeb4e9eb714989892fcbf583b9cc9fd0f447bc9",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 30
+   }
+  },
+  "test": {
+   "program": "work/out/HW/v6-aeeb-dispatch/clang++",
+   "sha256": "4141b7731aa76a11d88f29b0bbe520c9282131d37420827064927a1f26cd9507",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 30
+   },
+   "stands_before": "work/out/HW/clang-tensix-aeeb4e9eb/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "command: checks/v6/run.py --tbd /tbd --runs 3 --cc work/out/HW/v6-aeeb-dispatch/clang++",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T041913Z-card-a4864ac.log",
+  "sha256": "861a162f556f2f19ab7e7fa2f1e110735b038e2d0bbe8da204210aedd39a70a2",
+  "bytes": 20054
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

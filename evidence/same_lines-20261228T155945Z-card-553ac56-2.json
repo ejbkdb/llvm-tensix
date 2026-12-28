@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name engine-pairs --kind same-lines-engine --check same_lines --first 60 -- checks/hw/same_lines/run.py --card --tries 1000000 --engine",
+ "seed": null,
+ "started": "2026-12-28T15:59:45Z",
+ "seconds": 124.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 50
+ },
+ "failures": [
+  "exit code 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "553ac56f39ce1d6ed1f2a559e2ee6efdcd6fa489",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/same_lines/run.py --card --tries 1000000 --engine\nThe host before it: 123 GB of memory free, load 103.86 108.64 133.22\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T155945Z-card-553ac56-2.log",
+  "sha256": "27228d12c83486854bd1a459aa327127b9d86c6384241ce36b0f156a38322f25",
+  "bytes": 10863
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

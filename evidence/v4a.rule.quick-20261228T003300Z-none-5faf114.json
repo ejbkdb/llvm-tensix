@@ -1,0 +1,41 @@
+{
+ "format": 1,
+ "check": "v4a.rule.quick",
+ "result": "pass",
+ "target": "none",
+ "package": "H0",
+ "command": "python3 tools/trace/evidence.py run --target none --ids FND-037 --check v4a.rule.quick -- checks/v4/test_judge.py --quick --replay work/out/H0/card-quick",
+ "seed": null,
+ "started": "2026-12-28T00:33:00Z",
+ "seconds": 0.1,
+ "counts": {
+  "commands": 1
+ },
+ "failures": [],
+ "ids": [
+  "FND-037"
+ ],
+ "repo": {
+  "commit": "5faf114fe2e0f22244924f95ddc0eb9ba861ded2",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v4a.rule.quick-20261228T003300Z-none-5faf114.log",
+  "sha256": "4e3a0f3c014efc9dea10435618ebc8752c90b4e2aa672dc5a2b79e99946a17c5",
+  "bytes": 1650
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""GCC with one planted fault, for testing V2. FAULT says which, FAULT_IN is a pattern for the test it hits, by path.
+
+  operand   one operand of one vector instruction in every function is wrong. The number of each instruction stays the same
+  scalar    one constant of every function without vector instructions is wrong
+  extra     every function has one wait too many. Its results stay the same
+  mask      every function loses its last instruction that switches all lanes on
+  saved     every function spoils a register that it must keep
+  config    a write to configuration register 0 goes to 6. In one test that is what the program asks for, and GCC's 0 is the fault
+  draw      every function takes one random number more, last, into a register that nobody reads. Its own results stay the same
+  accept    accepts what must be rejected
+  reject    rejects what must be accepted
+  crash     rejects by crashing
+  line      rejects, but blames another line
+  disguise  claims to be clang, and the output is GCC's
+"""
+import fnmatch, os, re, subprocess, sys
+REAL = '/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++'
+fault, args = os.environ['FAULT'], sys.argv[1:]
+if fault == 'disguise':
+    if '--version' in args:
+        print('clang version 99 (planted)')
+        sys.exit(0)
+    args = [x for x in args if not x.startswith(('--target=', '--gcc-install-dir=', '--sysroot=')) and x != '-fno-struct-path-tbaa']      # what checks/cc/setup adds for clang and GCC does not know
+hit = any(x.endswith('.C') and fnmatch.fnmatch(x, f'*/{os.environ.get("FAULT_IN", "*")}.C') for x in args)
+if not hit or '-S' not in args:
+    sys.exit(subprocess.run([REAL, *args]).returncode)
+src, out = next(x for x in args if x.endswith('.C')), args[args.index('-o') + 1]
+r = subprocess.run([REAL, *args], capture_output=True, text=True)
+if fault == 'reject':
+    print(f'{src}:1:1: error: planted', file=sys.stderr)
+    sys.exit(1)
+if fault == 'crash' and r.returncode:
+    print(f'{src}:1:1: internal compiler error: planted', file=sys.stderr)
+    sys.exit(1)
+if fault == 'line' and r.returncode:
+    print(re.sub(rf'({re.escape(src)}):(\d+):', lambda m: f'{m[1]}:{int(m[2]) + 1}:', r.stderr), file=sys.stderr)
+    sys.exit(1)
+if fault == 'accept' and r.returncode:
+    open(out, 'w').close()
+    sys.exit(0)
+sys.stderr.write(r.stderr)
+if r.returncode:
+    sys.exit(r.returncode)
+
+
+def change(m):
+    body = m[2].split('\n')
+    was = list(body)
+    vec = [i for i, l in enumerate(body) if re.match(r'\tSFP', l)]
+    if fault == 'operand':
+        for i in reversed(vec):
+            # The last source register of a store or a computation: L0 becomes L1 and so on. Not its destination, and not a comment.
+            code, mark, note = body[i].partition('\t#')
+            new = code
+            for pattern in (r'^(\tSFP\w+\tL\d+, .*L)([0-6])\b(?!\d)', r'^(\tSFPSTORE\tL)([0-6])\b'):
+                if new == code:
+                    new = re.sub(pattern, lambda x: x[1] + str(int(x[2]) + 1), code)
+            if new == code:
+                new = re.sub(r'^(\tSFPLOADI\tL\d, )(\d+)', lambda x: x[1] + str(int(x[2]) ^ 1), code)
+            new += mark + note
+            if new != body[i]:
+                body[i] = new
+                break
+    elif fault == 'extra' and vec:
+        body.insert(vec[-1], '\tSFPNOP')
+    elif fault == 'mask':
+        on = [i for i in vec if re.match(r'\tSFPENCC\t3, 10', body[i])]
+        if on:
+            del body[on[-1]]
+    elif fault == 'draw' and '\tret' in body:
+        body.insert(body.index('\tret'), '\tSFPMOV\tL7, L9, 8')
+    elif fault == 'config':
+        body = [re.sub(r'^(\tSFPCONFIG\t)0,', r'\g<1>6,', l) for l in body]
+    elif fault == 'saved' and '\tret' in body:
+        body.insert(body.index('\tret'), '\tli\ts3,0')
+    elif fault == 'scalar' and not vec:
+        for i, l in enumerate(body):
+            new = re.sub(r'^(\tli\t\w+,)(-?\d+)$', lambda x: x[1] + str(int(x[2]) ^ 4096), l)
+            if new != l:
+                body[i] = new
+                break
+    if body != was and 'FAULT_LOG' in os.environ:
+        with open(os.environ['FAULT_LOG'], 'a') as f:
+            f.write(f'{src.split("/riscv/tt/")[1][:-2]}: {m[1].split()[1].rstrip(",")}: {" ".join(x for x, y in zip(body, was) if x != y)}\n')
+    return m[1] + '\n'.join(body) + m[3]
+
+
+text = open(out).read()
+text = re.sub(r'(^\t\.type\t(?:\S+), @function\n\S+:\n)(.*?)(^\t\.size\t)', change, text, flags=re.M | re.S)
+open(out, 'w').write(text)

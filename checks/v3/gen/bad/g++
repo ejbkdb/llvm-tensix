@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""GCC with one fault planted in the vector code of each object, to test the checks that must find it. FAULT says which:
+  merge    a value that keeps old lanes loses them: they are set to zero just before the masked instruction
+  move     an all-lanes move inside a condition becomes an ordinary one, so lanes that are off miss the copy
+  operand  the two operands of a comparison, a subtraction or a multiply-add change places
+  sign     a float calculation gets another mode bit: a product or one summand has the wrong sign. No merge rule gives that,
+           except for x - x, which is its own negation: c - (x - x) and c + (x - x) are both legal. Those places are left out,
+           251 of 16,209 in 4,000 programs, seeds 11 and 12. test_merge.py counts them in every run and fails above 4%
+  half     a load of one half of a register sets the other half to zero, as a compiler does that forgets the old value (LLVM 9231e7c36)
+  else     an SFPCOMPC is missing, so v_else runs in the lanes of v_if
+It works on the assembly text, at one place chosen by the hash of the text. The object gets a note beside it, <object>.fault, with the
+line that was changed, and for sign a second line: how many places were left out, of how many. Without such a place the object is GCC's own and there is no note.
+"""
+import hashlib, os, re, subprocess, sys, tempfile
+
+GXX = '/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++'
+SETS = re.compile(r'\s(SFPSETCC|SFPGT|SFPLE|SFPCOMPC|SFPPUSHC|SFPIADD.*, (1|9|2|10)\b)')
+
+
+LEFT = []  # places where a flipped sign is no fault
+
+
+def places(lines, fault):
+    """(line number, new text) for every place where the fault can be planted."""
+    masked, own = False, set()  # own: registers that hold x - x
+    for i, l in enumerate(lines):
+        if re.search(r'\sSFPENCC\s', l):
+            masked = False
+        elif SETS.search(l):
+            masked = True
+        op, _, rest = l.partition('#')[0].strip().partition('\t')
+        args = [x.strip() for x in rest.split(',')]
+        if fault == 'merge' and 'LV:' in l:
+            if op == 'SFPMOV' and args[2] == '0':
+                yield i, f'\tSFPMOV\t{args[0]}, {args[1]}, 2\n'
+            elif args[0] not in args[1:] and op in ('SFPLOADI', 'SFPLOAD', 'SFPMAD', 'SFPADD', 'SFPMUL', 'SFPSHFT', 'SFPABS', 'SFPNOT', 'SFPAND',
+                                                    'SFPOR', 'SFPLZ', 'SFPEXEXP', 'SFPEXMAN', 'SFPCAST', 'SFPDIVP2') and args[-1] != '8':
+                yield i, f'\tSFPMOV\t{args[0]}, L9, 2\n{l}'
+        elif fault == 'move' and masked and op == 'SFPMOV' and args[2] == '2':
+            yield i, f'\tSFPMOV\t{args[0]}, {args[1]}, 0\n'
+        elif fault == 'operand' and op in ('SFPGT', 'SFPLE') and args[0] != args[1] and args[3] == '1':
+            yield i, f'\t{op}\t{args[1]}, {args[0]}, 0, 1\n'
+        elif fault == 'operand' and op == 'SFPMAD' and args[1] != args[3]:
+            yield i, f'\tSFPMAD\t{args[0]}, {args[3]}, {args[2]}, {args[1]}, {args[4]}\n'
+        elif fault == 'operand' and op == 'SFPADD' and args[3] in '12':
+            yield i, f'\tSFPADD\t{args[0]}, {args[2]}, {args[1]}, {args[3]}\n'
+        elif fault == 'sign' and op in ('SFPMAD', 'SFPADD', 'SFPMUL'):
+            signs = {1: args[1:2] if op == 'SFPADD' else args[1:3], 2: args[2:3] if op == 'SFPADD' else args[3:4]}
+            for bit in (1,) if op == 'SFPMUL' else (1, 2):
+                if own & set(signs[bit]):
+                    LEFT.append(i)
+                    continue
+                yield i, f'\t{op}\t{", ".join(args[:-1])}, {int(args[-1]) ^ bit}\n'
+        elif fault == 'half' and op == 'SFPLOAD' and args[2] in ('14', '15'):
+            yield i, f'\tSFPLOAD\t{args[0]}, {args[1]}, {9 if args[2] == "14" else 7}, {args[3]}\n'
+        elif fault == 'half' and op == 'SFPLOADI' and args[2] in ('8', '10') and '# LV' in l:
+            yield i, f'\tSFPLOADI\t{args[0]}, {args[1]}, {0 if args[2] == "8" else 2}\n'
+        elif fault == 'else' and op == 'SFPCOMPC':
+            yield i, ''
+        if op == 'SFPADD' and args[1] == args[2] and args[3] in '12':
+            own.add(args[0])
+        elif op.startswith('SFP') and op != 'SFPSTORE':
+            own.discard(args[0])
+
+
+args, fault = sys.argv[1:], os.environ.get('FAULT')
+if '-c' not in args or not fault or not any(x.endswith('.cc') for x in args):
+    os.execv(GXX, [GXX, *args])
+out = args[args.index('-o') + 1]
+with tempfile.TemporaryDirectory() as t:
+    text = f'{t}/a.s'
+    r = subprocess.run([GXX, *['-S' if x == '-c' else text if x == out else x for x in args]])
+    if r.returncode:
+        sys.exit(r.returncode)
+    lines = open(text).readlines()
+    can = list(places(lines, fault))
+    if can:
+        i, new = can[int(hashlib.sha256(''.join(lines).encode()).hexdigest()[:8], 16) % len(can)]
+        with open(out + '.fault', 'w') as f:
+            f.write(f'{fault}: line {i + 1}: {" ".join(lines[i].split())} -> {" ".join(new.split()) or "(removed)"}\n' + (f'left out: {len(LEFT)} of {len(LEFT) + len(can)}\n' if fault == 'sign' else ''))
+        lines[i] = new
+        open(text, 'w').writelines(lines)
+    sys.exit(subprocess.run([GXX, '-mcpu=tt-bh-tensix', '-c', '-o', out, text]).returncode)

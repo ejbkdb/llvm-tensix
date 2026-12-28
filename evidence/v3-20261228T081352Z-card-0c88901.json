@@ -1,0 +1,49 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name b4-rows-2 --kind v3 --check v3 -- checks/v3/run.py work/out/HW/b4rows-3e65401/checks/B4/rows --card --cc work/out/HW/clang-tensix-d67e154c3/bin/clang++ --expect work/out/HW/b4rows-3e65401/checks/B4/rows/expect.py --seed 2",
+ "seed": null,
+ "started": "2026-12-28T08:13:52Z",
+ "seconds": 2.4,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL constant (seed 2): 8 lanes differ, first dst_reg[32] lane 0: GCC bff40cfa (-1.90665), under test 0000004d (1.079e-43)",
+  "FAIL constant: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got bff40cfa (-1.90665), want 0000004d (1.079e-43)",
+  "FAIL old_value (seed 2): 8 lanes differ, first dst_reg[32] lane 0: GCC bf800000 (-1), under test bf800001 (-1)",
+  "FAIL old_value: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got bf800000 (-1), want bf800001 (-1)",
+  "FAIL old_value_word (seed 2): 8 lanes differ, first dst_reg[32] lane 0: GCC c0b08614 (-5.51637), under test c0b08615 (-5.51637)",
+  "FAIL old_value_word: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got c0b08614 (-5.51637), want c0b08615 (-5.51637)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "0c88901f096aea3175abae52c57ca277be58eabb",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py work/out/HW/b4rows-3e65401/checks/B4/rows --card --cc work/out/HW/clang-tensix-d67e154c3/bin/clang++ --expect work/out/HW/b4rows-3e65401/checks/B4/rows/expect.py --seed 2\nThe host before it: 134 GB of memory free, load 56.20 46.02 69.82\nIts summary: V3: 1 of 4 programs agree, seed 2, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 FAIL in 1 s (0 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T081352Z-card-0c88901.log",
+  "sha256": "7fe9ccf4d183e4bf7437fdae9aa4cb954b701c922e4fdff30f0437ccb4412dc5",
+  "bytes": 1443
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

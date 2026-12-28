@@ -1,0 +1,303 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 20:05:04 -0700
+Subject: [PATCH] Merge pkg/B6-foreign-schedule: no SFPNOP in functions without a selected vector instruction (FND-043)
+
+- [RISCV][Tensix] Put an SFPNOP only next to an instruction that the compiler chose
+- [RISCV][Tensix] Keep looking for a place for a wait after a warning
+- [RISCV][Tensix] Warn about a hand-written SFPLUTFP32 with INDIRECT_VD at a return
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 36d63d1becc1..dcef3823c224 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -16,7 +16,8 @@
+ // names: ttinsn, ttreplay, inline assembly, and a store to the instruction
+ // buffer. If both are hand-written, the wait is the programmer's and nothing is
+ // inserted (ADR-015). The compiler can select vector instructions and INCRWC
+-// only, which leaves these rows:
++// only, so every pair here has a selected vector instruction, and a function
++// without one is not touched. That leaves these rows:
+ //
+ //   HAZ-001 to -017  a result that lands a cycle late, and the next instruction
+ //   HAZ-020 to -023  SFPCONFIG, and the next vector instruction
+@@ -31,6 +32,17 @@
+ // instruction of theirs that somebody makes selectable stops this pass with an
+ // internal error, because its rows are not here.
+ //
++// A wait has an effect of its own. SFPNOP is an instruction of the vector unit,
++// which all threads share, and the delays that SFPLOADMACRO sets can count such
++// instructions. One SFPNOP too many, on any thread, moves the running schedule
++// of another (SFPLOADMACRO.md:157, seen on the card). So an SFPNOP is only put
++// next to an instruction that the compiler selected: such an instruction counts
++// just the same, and how many there are is the compiler's choice anyway. Nor
++// does one fall into a schedule of this function: behind an SFPLOADMACRO the
++// schedule runs out before the first selected vector instruction (HAZ-025). If
++// hand-written instructions are in between and the wait would have to go in
++// front of them, there is a warning instead.
++//
+ // Why no path is missed. The pass follows the instructions in the order in which
+ // the coprocessor receives them. State is what a program point must know of the
+ // past: which instructions may be the last one issued, what is still under way
+@@ -40,12 +52,17 @@
+ // and back edges. The control flow graph shows every way from one instruction
+ // to the next inside a function. The other ways are:
+ //
+-//   - Entry, call and return. Before control leaves, every late result gets its
+-//     wait, whoever wrote it. So a function starts, and goes on after a call,
+-//     with none open. Code of other compilers does not keep to that. Hazards
+-//     without a late result are followed inside one function only. A library
+-//     call that the compiler makes itself holds no Tensix instruction and is
+-//     passed through.
++//   - Entry, call and return. The side with the selected instruction puts in the
++//     wait, and it needs to know nothing of the other. Before control leaves,
++//     the late result of a selected instruction gets its wait. At entry and
++//     behind a call the last instruction counts as one that cannot be read, so a
++//     selected reader gets a wait in front, unless the hardware sees its read. A
++//     hand-written late result at a return gets none: its reader is selected and
++//     has the wait in front of it, or it is hand-written too. If the hardware
++//     does not expect that result (HAZ-017) there is a warning. Code of other compilers does not keep to that.
++//     Hazards without a late result are followed inside one function only. A
++//     library call that the compiler makes itself holds no Tensix instruction
++//     and is passed through.
+ //   - Replays. Recorded instructions are put down by slot, and each REPLAY is
+ //     followed instruction by instruction. If it plays slots that this function
+ //     did not fill, it counts as a hand-written stretch of any code. A recording
+@@ -284,6 +301,11 @@ struct Event {
+     return Hand ? !Opaque && Known == ~0u : !isAnyVector();
+   }
+ 
++  // Hand-written, and it writes a register late that the stall logic does not
++  // expect.
++  // Spec: HAZ-017
++  bool isUnexpected() const { return Hand && isExact() && (Late & ~Expected); }
++
+   // The four instructions with a 16 bit immediate at the bottom have their
+   // fields at the top.
+   bool isTopLayout() const { return Op >= OpSFPLOAD && Op <= OpSFPLUT; }
+@@ -701,6 +723,8 @@ class Hazards {
+   bool Final = false; // The states are final: put down what to insert.
+   MapVector<MachineInstr *, Fill> Before;
+   DenseSet<std::pair<const MachineInstr *, const MachineInstr *>> Reported;
++  // The events that a warning about a Fact has named as the first of a pair.
++  DenseSet<unsigned> Warned;
+ 
+ public:
+   Hazards(MachineFunction &MF)
+@@ -740,6 +764,8 @@ private:
+     MachineInstr *Before; // Null: there is none.
+     // In front of the recording or the replay that the instruction is part of.
+     bool Remote = false;
++    // Remote, and other instructions are between the place and the instruction.
++    bool Behind = false;
+   };
+   State getEntryState() const;
+   void solve(ReversePostOrderTraversal<MachineFunction *> &RPOT);
+@@ -750,6 +776,9 @@ private:
+   void play(State &S, unsigned E);
+   void leave(State &S, MachineInstr &MI);
+   bool needsWait(const Event &P, unsigned Flags, const Event &X) const;
++  // The number of the event that stands for the last instruction before the
++  // function starts or before a call returns.
++  static constexpr unsigned Outside = 0;
+ 
+   // Changing it.
+   void putBehind(unsigned Place, BitVector &What);
+@@ -760,6 +789,8 @@ private:
+   void report(const Event &X, const Twine &Message, const MachineInstr *First,
+               StringRef Doubt, const Twine &Repair = "");
+   void reportLate(const Event &First, unsigned Flags, const Event &X);
++  void diagnose(const Event &X, const Twine &Message, StringRef Reason,
++                StringRef Doubt, const Twine &Repair);
+   std::string getName(const Event &E) const;
+   void insert(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
+               const DebugLoc &DL, const Fill &F);
+@@ -1265,6 +1296,7 @@ void Hazards::readInstr(SmallVectorImpl<Step> &S, MachineInstr &MI) {
+ State Hazards::getEntryState() const {
+   State S;
+   S.Reached = true;
++  S.Last.set(EventSet::make(Outside));
+   if (HasReplay) {
+     S.Buffer.emplace();
+     S.Buffer->Unknown.set();
+@@ -1360,12 +1392,19 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+ 
+   uint16_t Conditions = 0;
+   unsigned Nops = 0;
++  // An SFPNOP would move a schedule that hand-written instructions behind it
++  // count on.
++  // Spec: HAZ-025
++  bool MovesSchedule = P.Behind && S.F[Macro].Pending;
+   // Returns true if the wait can be placed.
+   auto CanWaitFor = [&](unsigned I) {
+     FactKind K = FactKind(I % NumFacts);
+     Fact F = S.F[I];
+-    if (P.Before && I < NumFacts)
++    if (P.Before && I < NumFacts && !(Facts[K].Distance && MovesSchedule))
+       return true;
++    // It stays: a wait in front of a later instruction may have a place.
++    if (Final && F.First != Fact::NoEvent && !Warned.insert(F.First).second)
++      return false;
+     const Event *First = F.First == Fact::NoEvent ? nullptr : &Events[F.First];
+     std::string Repair = Facts[K].Distance
+                              ? utostr(Facts[K].Distance) + " 'sfpnop'"
+@@ -1376,7 +1415,6 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+                (First ? getName(*First) : "a RISC-V store") + "'",
+            First ? First->MI : nullptr, Facts[K].Doubt,
+            Repair + " between them");
+-    S.F[I] = Fact();
+     return false;
+   };
+   auto Meets = [&](FactKind K) {
+@@ -1448,7 +1486,7 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+     if ((First.Hand && X.Hand) || StallIsBetween ||
+         !needsWait(First, Item % 4, X))
+       continue;
+-    if (P.Before && !(Item & EventSet::InsideFlag)) {
++    if (P.Before && !(Item & EventSet::InsideFlag) && !MovesSchedule) {
+       Nops = std::max(Nops, 1u);
+       continue;
+     }
+@@ -1595,7 +1633,7 @@ void Hazards::play(State &S, unsigned E) {
+   std::optional<unsigned> Start = R.field(14, 5), Count = R.field(4, 6);
+   if (!Start || !Count)
+     return issue(S, E, {R.MI});
+-  Place P = {R.MI, /*Remote=*/true};
++  Place P = {R.MI, /*Remote=*/true, /*Behind=*/false};
+   // What is played does not stand behind the SETC16 in memory. What stands
+   // behind the REPLAY does.
+   // Spec: HAZ-088
+@@ -1616,6 +1654,7 @@ void Hazards::play(State &S, unsigned E) {
+     }
+     issue(S, Choices.back(), P);
+     S.join(Out);
++    P.Behind = true;
+   }
+   S.Bundle = Bundle;
+   S.clearInside(getPlaceBehind(E));
+@@ -1682,8 +1721,10 @@ void Hazards::visit(State &S, unsigned E) {
+     Skipped = S;
+   if (Runs) {
+     Place P = {nullptr, true};
+-    if (Certain)
++    if (Certain) {
+       P.Before = Events[S.Recording.front().first].MI;
++      P.Behind = S.Recording.front().second;
++    }
+     issue(S, E, P);
+     S.join(Skipped);
+   }
+@@ -1705,14 +1746,29 @@ void Hazards::visit(State &S, unsigned E) {
+ }
+ 
+ // Control goes to code of which nothing is known. It may begin with a reader of
+-// any register, and what it leaves behind is as at the start of a function.
++// any register, and what it leaves behind is as at the start of a function. A
++// hand-written instruction gets no wait here: a selected reader has it in front.
++// Spec: ADR-015
+ void Hazards::leave(State &S, MachineInstr &MI) {
++  auto IsOpen = [&](unsigned Item) {
++    const Event &E = Events[EventSet::event(Item)];
++    return !E.Hand && E.Late && !(Item & EventSet::HeldFlag);
++  };
+   // A recording that goes on in another function cannot be given a wait here.
+   if (S.NotRecording) {
+-    bool Late = any_of(S.Last, [&](unsigned Item) {
++    // The selected reader relies on the hardware to wait for the results that it
++    // expects. This one it does not expect.
++    // Spec: HAZ-017
++    for (unsigned Item : S.Last) {
+       const Event &E = Events[EventSet::event(Item)];
+-      return !(Item & EventSet::HeldFlag) && (E.Late || E.isAnyCode());
+-    });
++      if (Final && E.isUnexpected() && Reported.insert({E.MI, nullptr}).second)
++        diagnose(E, "an instruction behind it before the function ends",
++                 "the compiler inserts nothing next to a hand-written "
++                 "instruction alone",
++                 "the next instruction is one of its own that uses the result",
++                 "an 'sfpnop' behind it");
++    }
++    bool Late = any_of(S.Last, IsOpen);
+     if (Late && Final)
+       Before[&MI].Nops += 1;
+     if (!Late)
+@@ -1721,13 +1777,12 @@ void Hazards::leave(State &S, MachineInstr &MI) {
+           putBehind(Place, NopBehind);
+   } else {
+     // The next instruction is recorded, and may be issued too.
+-    for (unsigned Item : S.Last) {
+-      const Event &E = Events[EventSet::event(Item)];
+-      if (!(Item & EventSet::HeldFlag) && (E.Late || E.isAnyCode()))
+-        report(E, "an instruction behind it before the function ends", nullptr,
++    for (unsigned Item : S.Last)
++      if (IsOpen(Item))
++        report(Events[EventSet::event(Item)],
++               "an instruction behind it before the function ends", nullptr,
+                "the next instruction uses its result",
+                "an 'sfpnop' behind it");
+-    }
+     for (auto [First, Place, Armed] : S.Config)
+       report(Events[First],
+              "an instruction behind it before the function ends", nullptr,
+@@ -1805,7 +1860,9 @@ void Hazards::transfer(unsigned Block, State &S) {
+ 
+ std::string Hazards::getName(const Event &E) const {
+   std::string Name = "code that the compiler cannot read";
+-  if (isVectorOp(E.Op))
++  if (!E.MI)
++    Name = "the code before the function or the call";
++  else if (isVectorOp(E.Op))
+     Name = StringRef(TII.getName(getVectorInstr(E.Op))).lower();
+   else if (E.Op != OpUnknown && !E.Opaque)
+     Name = ".ttinsn 0x" + utohexstr(E.Word, /*LowerCase=*/true);
+@@ -1818,10 +1875,16 @@ void Hazards::report(const Event &X, const Twine &Message,
+                      const Twine &Repair) {
+   if (!Final || !Reported.insert({X.MI, First}).second)
+     return;
++  diagnose(X, Message,
++           "inside a recording made by 'ttreplay' the compiler inserts nothing",
++           Doubt, Repair);
++}
++
++void Hazards::diagnose(const Event &X, const Twine &Message, StringRef Reason,
++                       StringRef Doubt, const Twine &Repair) {
+   std::string Text = "'" + getName(X) + "' " +
+                      (Doubt.empty() ? "needs " : "may need ") + Message.str() +
+-                     ", but inside a recording made by 'ttreplay' the compiler "
+-                     "inserts nothing";
++                     ", but " + Reason.str();
+   if (!Doubt.empty())
+     Text += ("; it does not know whether " + Doubt + ": if so, put " + Repair)
+                 .str();
+@@ -1899,14 +1962,20 @@ void Hazards::insert(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
+ }
+ 
+ bool Hazards::run() {
++  Event Unread;
++  Unread.Hand = Unread.Opaque = true;
++  Events.push_back(Unread);
+   Steps.resize(MF.getNumBlockIDs());
+   for (MachineBasicBlock &MBB : MF)
+     for (MachineInstr &MI : MBB)
+       readInstr(Steps[MBB.getNumber()], MI);
+-  // Nothing to do if there is no vector code and nothing that may be.
++  // Nothing to do if the compiler selected no vector instruction. SFPNOP does
++  // not count, it is never one half of a pair. The second kind can only lead to
++  // a warning.
+   // Spec: ADR-015
+   if (none_of(Events, [](const Event &E) {
+-        return (!E.Hand && E.isVector()) || E.Late || E.isAnyCode();
++        return (!E.Hand && E.isVector() && E.Op != OpSFPNOP) ||
++               E.isUnexpected();
+       }))
+     return false;
+ 
+@@ -1929,6 +1998,8 @@ bool Hazards::run() {
+   for (auto &[MI, F] : Before)
+     insert(*MI->getParent(), MI->getIterator(), MI->getDebugLoc(), F);
+   for (unsigned E = 0; E != Events.size(); ++E) {
++    if (!NopBehind[E] && !StallBehind[E])
++      continue;
+     MachineInstr &MI = *Events[E].MI;
+     MachineBasicBlock &MBB = *MI.getParent();
+     MachineBasicBlock::iterator I = std::next(MI.getIterator());

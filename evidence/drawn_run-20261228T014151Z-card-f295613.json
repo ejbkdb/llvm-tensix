@@ -1,0 +1,65 @@
+{
+ "format": 1,
+ "check": "drawn_run",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/own_waits/drawn.py run work/out/HW/drawn/mask-303 --cc work/out/HW/clang-b6a/bin/clang++ --card",
+ "seed": 303,
+ "started": "2026-12-28T01:41:51Z",
+ "seconds": 41.4,
+ "counts": {
+  "programs": 1553,
+  "refused_by_llvm": 0,
+  "refused_by_gcc_only": 16,
+  "ran": 1553,
+  "programs_with_wrong_lanes": 0,
+  "defined_words": 3174415,
+  "undefined_lanes_differ_from_the_simulator": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "f2956137ba67c668ab1fb71b183e8cf73bf1ec84",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "72df6accc76d966d1baafd0bd9915b7fd223cd88",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1537
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-b6a/bin/clang++",
+   "sha256": "562fe22c5032c9d0a9f6623ff5e24c46a62c501043db9e280b84e31f042a51f7",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1553
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "drawn_run-20261228T014151Z-card-f295613.log",
+  "sha256": "35e39bd97da332a0639ff7e625e0e72b7cc86c0cf0807628111ddd89be4ffc53",
+  "bytes": 243
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

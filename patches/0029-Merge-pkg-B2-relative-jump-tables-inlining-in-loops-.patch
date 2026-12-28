@@ -1,0 +1,422 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 20:32:18 -0700
+Subject: [PATCH] Merge pkg/B2: relative jump tables, inlining in loops, section addresses in lld
+
+- [B2] [RISCV] No absolute addresses of code in tables on Blackhole
+- [B2] [clang] Fill local tables of code addresses by stores on Blackhole
+- [B2] [lld] Section addresses outside the memory regions and of INFO sections
+- [B2] [RISCV] Inline functions that need constants of their callers on Blackhole
+- [B2] [RISCV] Inline marked functions in loops up to 225 on Blackhole
+---
+diff --git a/clang/lib/CodeGen/CGDecl.cpp b/clang/lib/CodeGen/CGDecl.cpp
+index 76e374db9767..13a696d47f10 100644
+--- a/clang/lib/CodeGen/CGDecl.cpp
++++ b/clang/lib/CodeGen/CGDecl.cpp
+@@ -1046,6 +1046,30 @@ static llvm::Value *shouldUseMemSetToInitialize(llvm::Constant *Init,
+ /// Decide whether we want to split a constant structure or array store into a
+ /// sequence of its fields' stores. This may cost us code size and compilation
+ /// speed, but plays better with store optimizations.
++/// True if \p C has the address of a function or of a label in it.
++static bool holdsCodeAddress(const llvm::Constant *C) {
++  if (isa<llvm::Function, llvm::BlockAddress>(C))
++    return true;
++  if (const auto *GA = dyn_cast<llvm::GlobalAlias>(C))
++    return isa_and_nonnull<llvm::Function>(GA->getAliaseeObject());
++  if (isa<llvm::GlobalValue>(C))
++    return false;
++  return llvm::any_of(C->operands(), [](const llvm::Use &Op) {
++    return isa<llvm::Constant>(Op) &&
++           holdsCodeAddress(cast<llvm::Constant>(Op));
++  });
++}
++
++/// True if \p C must not be in a global that the variable is copied from. The
++/// loader of tt-metal moves programs for Tenstorrent Blackhole and refuses
++/// addresses of code in data. Instructions make them where they are needed.
++static bool mustSplitConstantStore(CodeGenModule &CGM,
++                                   const llvm::Constant *C) {
++  return CGM.getTriple().isRISCV() &&
++         StringRef(CGM.getTarget().getTargetOpts().CPU).starts_with("tt-bh") &&
++         holdsCodeAddress(C);
++}
++
+ static bool shouldSplitConstantStore(CodeGenModule &CGM,
+                                      uint64_t GlobalByteSize) {
+   // Don't break things that occupy more than one cacheline.
+@@ -1270,9 +1294,11 @@ void CodeGenFunction::emitStoresForConstant(const VarDecl &D, Address Loc,
+   bool IsTrivialAutoVarInitPattern =
+       CGM.getContext().getLangOpts().getTrivialAutoVarInit() ==
+       LangOptions::TrivialAutoVarInitKind::Pattern;
+-  if (shouldSplitConstantStore(CGM, ConstantSize)) {
++  bool MustSplit = mustSplitConstantStore(CGM, constant);
++  if (MustSplit || shouldSplitConstantStore(CGM, ConstantSize)) {
+     if (auto *STy = dyn_cast<llvm::StructType>(Ty)) {
+-      if (STy == Loc.getElementType() || IsTrivialAutoVarInitPattern) {
++      if (STy == Loc.getElementType() || IsTrivialAutoVarInitPattern ||
++          MustSplit) {
+         const llvm::StructLayout *Layout =
+             CGM.getDataLayout().getStructLayout(STy);
+         for (unsigned i = 0; i != constant->getNumOperands(); i++) {
+@@ -1286,7 +1312,8 @@ void CodeGenFunction::emitStoresForConstant(const VarDecl &D, Address Loc,
+         return;
+       }
+     } else if (auto *ATy = dyn_cast<llvm::ArrayType>(Ty)) {
+-      if (ATy == Loc.getElementType() || IsTrivialAutoVarInitPattern) {
++      if (ATy == Loc.getElementType() || IsTrivialAutoVarInitPattern ||
++          MustSplit) {
+         for (unsigned i = 0; i != ATy->getNumElements(); i++) {
+           Address EltPtr = Builder.CreateConstGEP(
+               Loc.withElementType(ATy->getElementType()), i);
+diff --git a/lld/ELF/LinkerScript.cpp b/lld/ELF/LinkerScript.cpp
+index d38083f35c79..a8fd2449ac84 100644
+--- a/lld/ELF/LinkerScript.cpp
++++ b/lld/ELF/LinkerScript.cpp
+@@ -1203,6 +1203,11 @@ LinkerScript::findMemoryRegion(OutputSection *sec, MemoryRegion *hint) {
+     return {nullptr, nullptr};
+   }
+ 
++  // A section with an address of its own needs no region, as in GNU ld: it may
++  // lie outside all of them.
++  if (sec->addrExpr)
++    return {nullptr, nullptr};
++
+   // If at least one memory region is defined, all sections must
+   // belong to some memory region. Otherwise, we don't need to do
+   // anything for memory regions.
+@@ -1245,8 +1250,12 @@ bool LinkerScript::assignOffsets(OutputSection *sec) {
+   state->lmaRegion = sec->lmaRegion;
+ 
+   if (!(sec->flags & SHF_ALLOC)) {
+-    // Non-SHF_ALLOC sections have zero addresses.
++    // Non-SHF_ALLOC sections have zero addresses, unless the script gives one,
++    // for example `.strings 0x6400000 (INFO) : { ... }`. As in GNU ld, the
++    // section and its symbols are there then, though nothing is loaded.
+     dot = 0;
++    if (sec->addrExpr)
++      setDot(sec->addrExpr, sec->location, false);
+   } else if (isTbss && !sec->addrExpr) {
+     // Allow consecutive SHF_TLS SHT_NOBITS output sections. The address range
+     // starts from the end address of the previous tbss section.
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+index 99e22db6cbbf..9c548d36aac1 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+@@ -31158,9 +31158,35 @@ unsigned RISCVTargetLowering::getJumpTableEncoding() const {
+       getTargetMachine().getCodeModel() == CodeModel::Small) {
+     return MachineJumpTableInfo::EK_Custom32;
+   }
++  if (Subtarget.isCodeMovedByLoader())
++    return MachineJumpTableInfo::EK_LabelDifference32;
+   return TargetLowering::getJumpTableEncoding();
+ }
+ 
++bool RISCVTargetLowering::isJumpTableRelative() const {
++  return Subtarget.isCodeMovedByLoader() ||
++         TargetLowering::isJumpTableRelative();
++}
++
++// The entries are relative to the function, not to the table as usual. The code
++// moves and the table does not, so their distance is not known, and tt-metal's
++// loader refuses a difference between them.
++SDValue RISCVTargetLowering::getPICJumpTableRelocBase(SDValue Table,
++                                                      SelectionDAG &DAG) const {
++  if (!Subtarget.isCodeMovedByLoader())
++    return TargetLowering::getPICJumpTableRelocBase(Table, DAG);
++  return DAG.getGlobalAddress(&DAG.getMachineFunction().getFunction(),
++                              SDLoc(Table), Table.getValueType());
++}
++
++const MCExpr *RISCVTargetLowering::getPICJumpTableRelocBaseExpr(
++    const MachineFunction *MF, unsigned JTI, MCContext &Ctx) const {
++  if (!Subtarget.isCodeMovedByLoader())
++    return TargetLowering::getPICJumpTableRelocBaseExpr(MF, JTI, Ctx);
++  return MCSymbolRefExpr::create(getTargetMachine().getSymbol(&MF->getFunction()),
++                                 Ctx);
++}
++
+ const MCExpr *RISCVTargetLowering::LowerCustomJumpTableEntry(
+     const MachineJumpTableInfo *MJTI, const MachineBasicBlock *MBB,
+     unsigned uid, MCContext &Ctx) const {
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.h b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+index bade8530953c..4ca1a412e414 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.h
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+@@ -419,6 +419,12 @@ public:
+   bool shouldConvertFpToSat(unsigned Op, EVT FPVT, EVT VT) const override;
+ 
+   unsigned getJumpTableEncoding() const override;
++  bool isJumpTableRelative() const override;
++  SDValue getPICJumpTableRelocBase(SDValue Table,
++                                   SelectionDAG &DAG) const override;
++  const MCExpr *getPICJumpTableRelocBaseExpr(const MachineFunction *MF,
++                                             unsigned JTI,
++                                             MCContext &Ctx) const override;
+ 
+   const MCExpr *LowerCustomJumpTableEntry(const MachineJumpTableInfo *MJTI,
+                                           const MachineBasicBlock *MBB,
+diff --git a/llvm/lib/Target/RISCV/RISCVSubtarget.h b/llvm/lib/Target/RISCV/RISCVSubtarget.h
+index 2098f39f9913..67edac22a643 100644
+--- a/llvm/lib/Target/RISCV/RISCVSubtarget.h
++++ b/llvm/lib/Target/RISCV/RISCVSubtarget.h
+@@ -193,6 +193,12 @@ public:
+   bool hasYInstructions() const {
+     return HasStdExtYCapMode || HasStdExtZyhybrid;
+   }
++  // True if programs are moved after linking, so that data must not hold the
++  // address of code. tt-metal's loader places each kernel where there is room.
++  // It rewrites addresses in the code, but refuses R_RISCV_32 to code in data.
++  bool isCodeMovedByLoader() const {
++    return StringRef(getCPU()).starts_with("tt-bh");
++  }
+   // True if atomic loads and stores are inline, as ordinary ones with fences.
+   bool hasAtomicLdSt() const {
+     return HasStdExtZalrsc || HasForcedAtomics ||
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 02388dfe7fe6..4189fd6b9ebe 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -33,11 +33,13 @@ using namespace llvm::PatternMatch;
+ 
+ #define DEBUG_TYPE "riscvtti"
+ 
+-// Limits for Tenstorrent Blackhole, whose programs live in small memories. They
+-// were chosen by code size alone, so that all firmware of tt-lab fits its memory
+-// with some room. Speed was not measured.
++// Limits for Tenstorrent Blackhole, whose programs live in small memories. LLVM's
++// own limits make firmware of tt-lab too large for its memory. Calls in loops are
++// where inlining saves time: with 20 there too, a reader of recursive_tbd takes 9%
++// more cycles on the card than GCC's, and 2% more with 225 for all marked
++// functions. The values were chosen so that every program still fits.
+ static cl::opt<unsigned> TTUnrollThreshold(
+-    "riscv-tt-unroll-threshold", cl::Hidden, cl::init(60),
++    "riscv-tt-unroll-threshold", cl::Hidden, cl::init(50),
+     cl::desc("Size up to which a loop is unrolled on Tenstorrent Blackhole"));
+ static cl::opt<int> TTInlineThreshold(
+     "riscv-tt-inline-threshold", cl::Hidden, cl::init(15),
+@@ -46,6 +48,12 @@ static cl::opt<int> TTInlineThreshold(
+ static cl::opt<int> TTInlineHintThreshold(
+     "riscv-tt-inlinehint-threshold", cl::Hidden, cl::init(20),
+     cl::desc("The same for functions that are marked inline"));
++static cl::opt<int> TTInlineHintLoopThreshold(
++    "riscv-tt-inlinehint-loop-threshold", cl::Hidden, cl::init(225),
++    cl::desc("The same for functions that are marked inline and called in a "
++             "loop, unless the caller is optimized for size"));
++// Added to the inlining threshold where a program may not compile otherwise.
++static constexpr int TTRequiredInlineBonus = 100000;
+ 
+ InstructionCost
+ RISCVTTIImpl::getRISCVInstructionCost(ArrayRef<unsigned> OpCodes, MVT VT,
+@@ -3372,8 +3380,9 @@ static bool needsUnrolling(const Loop *L) {
+ }
+ 
+ /// True if \p V is computed from a value for which \p Pred holds. Which value a
+-/// PHI has is decided by branches, so there every branch of the function counts.
+-static bool isComputedFrom(const Value *V,
++/// PHI has is decided by branches. With \p ThroughBranches every branch of the
++/// function counts there, which finds loop counters, but too much as well.
++static bool isComputedFrom(const Value *V, bool ThroughBranches,
+                            function_ref<bool(const Value *)> Pred) {
+   SmallVector<const Value *, 16> Work{V};
+   SmallPtrSet<const Value *, 16> Seen;
+@@ -3385,43 +3394,146 @@ static bool isComputedFrom(const Value *V,
+     if (!I || !Seen.insert(I).second)
+       continue;
+     append_range(Work, I->operand_values());
+-    if (isa<PHINode>(I))
++    if (ThroughBranches && isa<PHINode>(I))
+       for (const BasicBlock &BB : *I->getFunction())
+         Work.push_back(BB.getTerminator());
+   }
+   return false;
+ }
+ 
++/// True if the program asks with __builtin_constant_p whether \p V is a constant.
++/// It has another way then for one that is not.
++static bool isTestedForConstant(const Value *V) {
++  return any_of(V->users(), [](const User *U) {
++    const auto *II = dyn_cast<IntrinsicInst>(U);
++    return II && II->getIntrinsicID() == Intrinsic::is_constant;
++  });
++}
++
++/// True if \p Pred holds for an operand of \p Call that must be a constant: an
++/// immediate of inline assembly, or one of a Tensix intrinsic that has no
++/// instruction pointer to store a word to.
++static bool hasOpenConstant(const CallBase &Call,
++                            function_ref<bool(const Value *)> Pred) {
++  auto IsOpen = [&](const Value *V) {
++    return !isa<Constant>(V) && !isTestedForConstant(V) && Pred(V);
++  };
++  if (!isTensixIntrinsic(Call))
++    return hasOpenImmediate(Call, IsOpen);
++  return Call.arg_size() > 1 &&
++         isa<ConstantPointerNull>(Call.getArgOperand(0)) &&
++         any_of(drop_begin(Call.args()), [&](const Value *V) {
++           return V->getType()->isIntegerTy() && IsOpen(V);
++         });
++}
++
++/// True if an operand in \p F that must be a constant is computed from an
++/// argument for which \p Pred holds. Calls in \p F are not followed. Functions
++/// are inlined from the innermost on, so what they need is in \p F already.
++static bool needsConstantArgument(const Function &F, bool ThroughBranches,
++                                  function_ref<bool(const Argument *)> Pred) {
++  return any_of(instructions(F), [&](const Instruction &I) {
++    const auto *Call = dyn_cast<CallBase>(&I);
++    return Call && hasOpenConstant(*Call, [&](const Value *V) {
++             return isComputedFrom(V, ThroughBranches, [&](const Value *From) {
++               const auto *A = dyn_cast<Argument>(From);
++               return A && Pred(A);
++             });
++           });
++  });
++}
++
+ /// True if the program may compile only when \p CB is inlined, because an
+-/// operand of inline assembly must be a constant. Either the assembly is in the
+-/// callee and the constant comes from an argument, or it is in the caller and the
+-/// constant is what the callee returns or writes to a local object.
+-static bool needsInlining(const CallBase *CB) {
++/// operand must be a constant and is one only then. Either the operand is in the
++/// callee and the constant comes from an argument. Or the constant is what the
++/// callee returns or writes to a local object, and the operand is in the caller
++/// or in another function that the caller passes it to. For \p ThroughBranches
++/// see isComputedFrom.
++static bool needsInlining(const CallBase *CB, bool ThroughBranches) {
+   const Function *Callee = CB->getCalledFunction();
+-  if (!Callee)
++  if (!Callee || Callee->isDeclaration())
+     return false;
+-  auto HasOperandFrom = [](const Function &F,
+-                           function_ref<bool(const Value *)> Pred) {
+-    return any_of(instructions(F), [&](const Instruction &I) {
+-      const auto *Call = dyn_cast<CallBase>(&I);
+-      return Call && hasOpenImmediate(*Call, [&](const Value *V) {
+-               return isComputedFrom(V, Pred);
+-             });
+-    });
+-  };
+-  if (HasOperandFrom(*Callee, [](const Value *V) { return isa<Argument>(V); }))
++  if (needsConstantArgument(*Callee, ThroughBranches,
++                            [](const Argument *) { return true; }))
+     return true;
+-  SmallPtrSet<const Value *, 8> Results{CB};
++
++  // Everything in the caller that is computed from the results of the call.
++  SmallPtrSet<const Value *, 32> Computed;
++  SmallVector<const Value *, 32> Work;
++  auto Add = [&](const Value *V) {
++    if (Computed.insert(V).second)
++      Work.push_back(V);
++  };
++  Add(CB);
+   for (const Value *Arg : CB->args())
+     if (Arg->getType()->isPointerTy())
+       if (const Value *Object = getUnderlyingObject(Arg);
+           isa<AllocaInst>(Object))
+-        Results.insert(Object);
+-  return HasOperandFrom(*CB->getCaller(), [&](const Value *V) {
+-    return Results.contains(V);
++        Add(Object);
++  bool HasBranch = false;
++  while (!Work.empty())
++    for (const User *U : Work.pop_back_val()->users()) {
++      const auto *I = dyn_cast<Instruction>(U);
++      if (!I)
++        continue;
++      Add(I);
++      if (ThroughBranches && I->isTerminator() && !std::exchange(HasBranch, true))
++        for (const BasicBlock &BB : *I->getFunction())
++          for (const PHINode &PN : BB.phis())
++            Add(&PN);
++    }
++
++  auto IsComputed = [&](const Value *V) { return Computed.contains(V); };
++  return any_of(Computed, [&](const Value *V) {
++    const auto *Call = dyn_cast<CallBase>(V);
++    if (!Call || Call == CB)
++      return false;
++    if (hasOpenConstant(*Call, IsComputed))
++      return true;
++    const Function *Other = Call->getCalledFunction();
++    return Other && needsConstantArgument(*Other, ThroughBranches, [&](const Argument *A) {
++             return A->getArgNo() < Call->arg_size() &&
++                    IsComputed(Call->getArgOperand(A->getArgNo()));
++           });
+   });
+ }
+ 
++// No table of code addresses in place of a switch where the code is moved after
++// linking. The switch then keeps its branches, or a jump table of differences.
++bool RISCVTTIImpl::shouldBuildLookupTablesForConstant(Constant *C) const {
++  if (ST->isCodeMovedByLoader()) {
++    const Value *Base = C->stripInBoundsConstantOffsets();
++    if (const auto *GV = dyn_cast<GlobalValue>(Base))
++      Base = GV->getAliaseeObject();
++    if (isa_and_nonnull<Function, BlockAddress>(Base))
++      return false;
++  }
++  return BaseT::shouldBuildLookupTablesForConstant(C);
++}
++
++/// True if \p BB can be reached again after it was left.
++static bool isInLoop(const BasicBlock *BB) {
++  SmallVector<const BasicBlock *, 16> Work{BB};
++  SmallPtrSet<const BasicBlock *, 16> Seen;
++  while (!Work.empty())
++    for (const BasicBlock *Succ : successors(Work.pop_back_val())) {
++      if (Succ == BB)
++        return true;
++      if (Seen.insert(Succ).second)
++        Work.push_back(Succ);
++    }
++  return false;
++}
++
++// GCC gives a function the constants of its callers even where it is too large to
++// inline. LLVM does not, so such a function has to be inlined.
++unsigned RISCVTTIImpl::adjustInliningThreshold(const CallBase *CB) const {
++  if (ST->getCPU().starts_with("tt-bh") &&
++      needsInlining(CB, /*ThroughBranches=*/false))
++    return TTRequiredInlineBonus;
++  return BaseT::adjustInliningThreshold(CB);
++}
++
+ int RISCVTTIImpl::limitInliningThreshold(const CallBase *CB,
+                                          int Threshold) const {
+   // Programs with the coprocessor keep LLVM's threshold. Their instructions need
+@@ -3432,10 +3544,15 @@ int RISCVTTIImpl::limitInliningThreshold(const CallBase *CB,
+   if (!ST->getCPU().starts_with("tt-bh") || ST->hasVendorXTTTensixBH())
+     return Threshold;
+   const Function *Callee = CB->getCalledFunction();
+-  int Limit = Callee && Callee->hasFnAttribute(Attribute::InlineHint)
+-                  ? TTInlineHintThreshold
+-                  : TTInlineThreshold;
+-  if (Threshold <= Limit || needsInlining(CB))
++  int Limit = TTInlineThreshold;
++  if (Callee && Callee->hasFnAttribute(Attribute::InlineHint))
++    Limit = !CB->getCaller()->hasOptSize() && isInLoop(CB->getParent())
++                ? TTInlineHintLoopThreshold
++                : TTInlineHintThreshold;
++  // Above the bonus is what adjustInliningThreshold has raised. A constant that
++  // comes through branches is less certain. It keeps LLVM's threshold.
++  if (Threshold <= Limit || Threshold >= TTRequiredInlineBonus ||
++      needsInlining(CB, /*ThroughBranches=*/true))
+     return Threshold;
+   return Limit;
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+index 5fd6d50618b8..2a31921d618b 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+@@ -183,7 +183,9 @@ public:
+                        const TTI::PointersChainInfo &Info, Type *AccessTy,
+                        const TTI::TargetCostKind CostKind) const override;
+ 
++  unsigned adjustInliningThreshold(const CallBase *CB) const override;
+   int limitInliningThreshold(const CallBase *CB, int Threshold) const override;
++  bool shouldBuildLookupTablesForConstant(Constant *C) const override;
+   void getUnrollingPreferences(Loop *L, ScalarEvolution &SE,
+                                TTI::UnrollingPreferences &UP,
+                                OptimizationRemarkEmitter *ORE) const override;

@@ -1,0 +1,72 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v6/run.py --tbd /tbd --runs 3 --cc work/out/HW/g1-e79706929-all/clang++",
+ "seed": null,
+ "started": "2026-12-28T09:23:54Z",
+ "seconds": 644.7,
+ "counts": {
+  "runs_test": 6,
+  "runs_test_equal": 6,
+  "runs_ref": 6,
+  "runs_ref_equal": 6,
+  "frames_each": 2400,
+  "modes_with_speed_judged": 1,
+  "modes_too_slow": 0,
+  "kilocycles_per_frame_median_resident_ref": 5302,
+  "kilocycles_per_frame_median_resident_test": 5574,
+  "kilocycles_per_frame_median_stream_ref": 9799,
+  "kilocycles_per_frame_median_stream_test": 8807
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 84
+   }
+  },
+  "test": {
+   "program": "work/out/HW/g1-e79706929-all/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 84
+   },
+   "stands_before": "work/out/HW/clang-tensix-e79706929/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "command: checks/v6/run.py --tbd /tbd --runs 3 --cc work/out/HW/g1-e79706929-all/clang++. The host: ref resident 1: 129 GB of memory free, load 88.95 88.14 105.61, and after it 134 GB of memory free, load 72.70 84.29 103.59; test resident 1: 134 GB of memory free, load 72.70 84.29 103.59, and after it 139 GB of memory free, load 63.93 80.85 101.82; ref resident 2: 139 GB of memory free, load 63.93 80.85 101.82, and after it 133 GB of memory free, load 67.45 79.38 100.52; test resident 2: 133 GB of memory free, load 67.45 79.38 100.52, and after it 132 GB of memory free, load 104.26 87.07 102.10; ref resident 3: 133 GB of memory free, load 104.26 87.07 102.10, and after it 126 GB of memory free, load 235.94 130.40 115.69; test resident 3: 126 GB of memory free, load 235.94 130.40 115.69, and after it 133 GB of memory free, load 244.85 155.85 125.61; ref stream 1: 133 GB of memory free, load 244.85 155.85 125.61, and after it 129 GB of memory free, load 211.44 156.30 126.72; test stream 1: 129 GB of memory free, load 211.44 156.30 126.72, and after it 122 GB of memory free, load 196.05 175.59 138.72; ref stream 2: 121 GB of memory free, load 196.05 175.59 138.72, and after it 124 GB of memory free, load 162.79 169.73 138.49; test stream 2: 124 GB of memory free, load 162.79 169.73 138.49, and after it 117 GB of memory free, load 124.96 160.05 136.44; ref stream 3: 117 GB of memory free, load 124.96 160.05 136.44, and after it 119 GB of memory free, load 98.85 149.90 133.93; test stream 3: 119 GB of memory free, load 98.85 149.90 133.93, and after it 124 GB of memory free, load 100.26 143.99 132.62",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T092354Z-card-3f42250.log",
+  "sha256": "8f2c7aef9f5866b3f428116183e25b99927829595ca82b9fe394519d9cb0a5c9",
+  "bytes": 21570
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

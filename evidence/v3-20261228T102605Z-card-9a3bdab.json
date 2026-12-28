@@ -1,0 +1,47 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name recip-3 --kind v3 --check v3 -- bash -c 'checks/hw/gate.sh work/out/HW/recip-gate-3 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/run.py docs/repro/gcc-faults/recip-if-negative --card --cc work/out/HW/recip-gate-3/clang++ --expect docs/repro/gcc-faults/recip-if-negative/expect.py --seed 3'",
+ "seed": null,
+ "started": "2026-12-28T10:26:05Z",
+ "seconds": 2.8,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL alone: GCC: 3 lanes are not what the program means, first dst_reg[20] lane 7: got 00000000 (0), want 00000001 (1.4013e-45)",
+  "FAIL alone: under test: 3 lanes are not what the program means, first dst_reg[20] lane 7: got 00000000 (0), want 00000001 (1.4013e-45)",
+  "FAIL program: GCC: 13 lanes are not what the program means, first dst_reg[20] lane 2: got 0d660000 (7.08742e-31), want 718eb9e8 (1.41349e+30)",
+  "FAIL program: under test: 13 lanes are not what the program means, first dst_reg[20] lane 2: got 0d660000 (7.08742e-31), want 718eb9e8 (1.41349e+30)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "9a3bdab508d39f859f1eae9425a0f0ced5e6e601",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/recip-gate-3 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/run.py docs/repro/gcc-faults/recip-if-negative --card --cc work/out/HW/recip-gate-3/clang++ --expect docs/repro/gcc-faults/recip-if-negative/expect.py --seed 3\nThe host before it: 123 GB of memory free, load 134.04 108.97 106.07\nIts summary: V3: 0 of 2 programs agree, seed 3, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 FAIL in 2 s (1 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T102605Z-card-9a3bdab.log",
+  "sha256": "6d57b70659349af9b007889a8aed2a36a889c04bcb96311bb99d7102fd368178",
+  "bytes": 1054
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

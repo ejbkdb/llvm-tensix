@@ -1,0 +1,71 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs trisc1 --cc work/out/HW/g1-e79706929-math/clang++",
+ "seed": null,
+ "started": "2026-12-28T09:34:42Z",
+ "seconds": 46.9,
+ "counts": {
+  "runs_test": 1,
+  "runs_test_equal": 1,
+  "runs_ref": 1,
+  "runs_ref_equal": 1,
+  "frames_each": 2400,
+  "modes_with_speed_judged": 0,
+  "modes_too_slow": 0,
+  "kilocycles_per_frame_median_resident_ref": 5302,
+  "kilocycles_per_frame_median_resident_test": 5541
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 14
+   }
+  },
+  "test": {
+   "program": "work/out/HW/g1-e79706929-math/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 13,
+    "clang version 24.0.0git": 1
+   },
+   "stands_before": "work/out/HW/clang-tensix-e79706929/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "command: checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs trisc1 --cc work/out/HW/g1-e79706929-math/clang++. The host: ref resident 1: 126 GB of memory free, load 99.52 143.11 132.39, and after it 127 GB of memory free, load 96.22 139.58 131.46; test resident 1: 127 GB of memory free, load 96.22 139.58 131.46, and after it 126 GB of memory free, load 87.13 134.05 129.85",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T093442Z-card-3f42250.log",
+  "sha256": "58332a2437ee34166337a1cfce165cc53194dd2ab3bdc2600bfecb72a265b3c5",
+  "bytes": 4197
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

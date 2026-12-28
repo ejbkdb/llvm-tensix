@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name c1-value-not-set-1 --kind v3 --check v3 -- checks/v3/run.py docs/repro/gcc-faults/value-not-set --card --expect docs/repro/gcc-faults/value-not-set/expect.py --seed 1",
+ "seed": null,
+ "started": "2026-12-28T08:13:41Z",
+ "seconds": 2.0,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL branch_not_taken: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 93a495fb (-4.15473e-27), want 00000000 (0)",
+  "FAIL branch_not_taken: under test: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 93a495fb (-4.15473e-27), want 00000000 (0)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "0c88901f096aea3175abae52c57ca277be58eabb",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py docs/repro/gcc-faults/value-not-set --card --expect docs/repro/gcc-faults/value-not-set/expect.py --seed 1\nThe host before it: 137 GB of memory free, load 56.71 45.79 70.00\nIts summary: V3: 0 of 1 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0 | V3 FAIL in 1 s (0 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T081341Z-card-0c88901-2.log",
+  "sha256": "a7f96bcca6563ad9bfd2d061ef4ae12dcd5384e9c89dd3cdfef415cf381cd9db",
+  "bytes": 752
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

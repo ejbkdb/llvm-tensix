@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v4a",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4a-gcc-two-rec --kind v4a-full --check v4a --first 1800 -e JOBS=8 -- bash -c 'checks/hw/gate.sh work/out/HW/v4a-card-gcc-two /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ record && exec checks/hw/v4a_job.py work/out/HW/v4a-card-gcc-two-results --card --quick --cc work/out/HW/v4a-card-gcc-two/clang++ --files test_eltwise_binary_broadcast.py,test_eltwise_unary_sfpu.py'",
+ "seed": null,
+ "started": "2026-12-28T10:15:01Z",
+ "seconds": 40.1,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 10
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a93faada99a09056f32d10d3344bb0588f81f138",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v4a-card-gcc-two /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ record && exec checks/hw/v4a_job.py work/out/HW/v4a-card-gcc-two-results --card --quick --cc work/out/HW/v4a-card-gcc-two/clang++ --files test_eltwise_binary_broadcast.py,test_eltwise_unary_sfpu.py\nThe host before it: 133 GB of memory free, load 69.37 89.31 102.87\nIts summary: V4a {'passed': 41, 'skipped': 7}; binaries: {'GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0': 113} | V4a PASS\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261228T101501Z-card-a93faad-2.log",
+  "sha256": "c8bc49a7d755bc0bb64b390c2755d4f85875a5217a4286c83bc838a6bb07b3d5",
+  "bytes": 12455
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

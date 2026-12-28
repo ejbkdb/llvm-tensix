@@ -1,0 +1,53 @@
+{
+ "format": 1,
+ "check": "gcc_late",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/late/run.py --card --seed 2 --sfpi /ref/models/qwen/runtime/sfpi",
+ "seed": 2,
+ "started": "2026-12-27T23:50:02Z",
+ "seconds": 2.0,
+ "counts": {
+  "words": 448,
+  "wrong_without_the_wait": 132,
+  "wrong_with_it": 0,
+  "not_as_late_py_says": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009"
+ ],
+ "repo": {
+  "commit": "29dffa773d6a052f28a29f4786f232c75571469c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/ref/models/qwen/runtime/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "f13c2418084b18b5a7cac7bc1d0bab3c1b43db2163f2a803b2f5487f55e28e7f",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.67.0[761]) 15.1.0": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "gcc_late-20261227T235002Z-card-29dffa7.log",
+  "sha256": "84f2053f5e8e4785b07b6cef2d23cefdef0182798637d46c43998f933352acfe",
+  "bytes": 1714
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

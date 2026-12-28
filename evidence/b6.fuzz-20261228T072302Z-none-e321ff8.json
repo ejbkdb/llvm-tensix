@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "b6.fuzz",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/B6/fuzz.py --count 2000 --seed 903402",
+ "seed": 903402,
+ "started": "2026-12-28T07:23:02Z",
+ "seconds": 107.3,
+ "counts": {
+  "programs": 2000,
+  "refused": 32,
+  "found_off": 575,
+  "waits": 2112,
+  "spare": 6,
+  "several": 25,
+  "warning: result at the end of the function that the hardware does not expect": 14,
+  "warning: semaphore, or what SFPCONFIG set": 10,
+  "refused, a pair chosen-hand": 11,
+  "warning: code that cannot be read": 5,
+  "error: late result": 4,
+  "refused, a pair chosen-chosen": 2,
+  "warning: hazard that takes longer": 1
+ },
+ "failures": [],
+ "ids": [
+  "ADR-015"
+ ],
+ "repo": {
+  "commit": "e321ff888fc759bde37cf983505426a2657ecdf0",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d1744ba6344ff54c7ef6101f815ca0055fc69052",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/llc",
+   "sha256": "a8c090cf26a8af81af69118256d99295d7c17e527a663545ebd6db604c7d2efa",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "several: programs with a store whose word depends on the path. found_off: programs in which the checker finds a pair of the compiler with the pass off. refused: a wait would have to go inside a recording.",
+ "log": {
+  "name": "b6.fuzz-20261228T072302Z-none-e321ff8.log",
+  "sha256": "b33dcd4338b9c327e690ebb60729ceb0b85cd7527699e7e7c2f00f8e445dcccb",
+  "bytes": 1429
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary"
+ }
+}

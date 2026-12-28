@@ -1,0 +1,41 @@
+{
+ "format": 1,
+ "check": "v3.llvm_ir",
+ "result": "pass",
+ "target": "none",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/llvm_ir.py --count 200 --seed 608427948",
+ "seed": 608427948,
+ "started": "2026-12-28T00:41:25Z",
+ "seconds": 4.2,
+ "counts": {
+  "programs": 1200,
+  "compile": 387
+ },
+ "failures": [],
+ "ids": [
+  "ADR-014"
+ ],
+ "repo": {
+  "commit": "2afe3a2770260700a6558eef419a6e2c3057c155",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "24e0751bff6c84648007fff35ee6b41d29b2e5eb",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v3.llvm_ir-20261228T004125Z-none-2afe3a2.log",
+  "sha256": "f8ccaf1b79d2b87cfdb0fd0d29ab790eca91d0c8db67f5566ccb1802046ca70c",
+  "bytes": 650
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

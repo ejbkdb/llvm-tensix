@@ -1,0 +1,79 @@
+Changes that clang needs in the headers of SFPI 7.67.0. The headers of Inkling and of tt-metal's Qwen are the same.
+Applied by checks/cc/setup with `patch -p1` in SFPI's include folder. GCC sees the same code as before.
+
+- tensix_builtins.h: clang does not read the declarations of the builtins. It has its own, those of SFPI 7.94.0. Here the pointers are `volatile void *`,
+  and neither clang nor GCC lets a header declare a builtin with another type. Four builtins have
+  other operands or modes here, and get those of 7.94.0. `sfptransp` with four vectors keeps its form under a name of its own.
+- sfpi_classes.h: the operators that move the Dst counter are not constexpr. Clang refuses a constexpr function that can never be constant.
+- sfpi.h and sfpi_funcs.h: the conversion from vUInt to vInt is a template. vMag inherits it and has a constructor of vInt too. By the C++ standard
+  the two are equally good ([over.match.funcs], paragraph 4), so clang calls `vInt x = vMag` ambiguous. A constructor beats a template. Both give the
+  same bits.
+
+--- a/tensix_builtins.h
++++ b/tensix_builtins.h
+@@ -44,5 +44,14 @@
+ 
+ #endif
+ 
++#ifdef __clang__
++// Clang declares the builtins itself, the way SFPI 7.94.0 does. These are different here.
++#define __builtin_rvtt_sfptransp __builtin_rvtt_sfptransp4
++#define __builtin_rvtt_sfpwriteconfig_v(a, n) __builtin_rvtt_sfpwriteconfig_v (a, 0, n) // Spec: BLT-sfpwriteconfig_v_767
++#define __builtin_rvtt_sfpencc(i, mod1) __builtin_rvtt_sfpencc (mod1, i) // Spec: BLT-sfpencc_767
++#define __builtin_rvtt_sfploadi_lv(ptr, old, i, sum, id, mod0) \
++  __builtin_rvtt_sfploadi_lv (ptr, old, i, sum, id, (mod0) & ~((mod0) >> 3)) // Spec: BLT-sfploadi_lv_767
++#else
+ #include "tensix_builtins.def"
++#endif
+ 
+--- a/sfpi.h
++++ b/sfpi.h
+@@ -327,8 +327,15 @@
+   sfpi_inline vUInt (unsigned);
+ 
+ public:
++#ifdef __clang__
++  // As a template it gives way to the constructors of vInt. vMag inherits it, and else has two equally good ways to become a vInt.
++  template <typename T, typename = std::enable_if_t<std::is_same<T, vInt>::value>>
++  __SFPI_DEPRECATED("Implicit vUInt->vInt conversion deprecated, use an explicit cast or restructure")
++  sfpi_inline operator T () const { return T (*this); }
++#else
+   __SFPI_DEPRECATED("Implicit vUInt->vInt conversion deprecated, use an explicit cast or restructure")
+   sfpi_inline operator vInt () const;
++#endif
+ 
+ public:
+   // Operations
+--- a/sfpi_classes.h
++++ b/sfpi_classes.h
+@@ -395,9 +395,16 @@
+   }
+ 
+   // Make these void - ugly as these aren't really inc/dec
++#ifdef __clang__
++  // An instruction is never a constant, and clang refuses to call it one.
++  sfpi_inline void operator++ () const { *this += 1; }
++  sfpi_inline void operator++ (int) const { *this += 1; }
++  sfpi_inline void operator+= (int ix) const {
++#else
+   sfpi_inline constexpr void operator++ () const { *this += 1; }
+   sfpi_inline constexpr void operator++ (int) const { *this += 1; }
+   sfpi_inline constexpr void operator+= (int ix) const {
++#endif
+     __builtin_rvtt_ttincrwc (0, SFP_DESTREG_STRIDE * ix, 0, 0);
+   }
+ };
+--- a/sfpi_funcs.h
++++ b/sfpi_funcs.h
+@@ -626,9 +626,11 @@
+ sfpi::vUInt::vUInt (int val) : vUInt (int32_t (val)) {}
+ sfpi::vUInt::vUInt (unsigned val) : vUInt (uint32_t (val)) {}
+ 
++#ifndef __clang__
+ sfpi::vUInt::operator sfpi::vInt () const {
+   return vInt (*this);
+ }
++#endif
+ 
+ auto sfpi::vUInt::operator+= (vUInt a)-> vUInt & { return *this = *this + a; }
+ auto sfpi::vUInt::operator-= (vUInt a)-> vUInt & { return *this = *this - a; }

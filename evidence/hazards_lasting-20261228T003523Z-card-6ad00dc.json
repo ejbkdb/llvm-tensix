@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "check": "hazards_lasting",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/lasting.py --card --case 062-2 --expect-wrong",
+ "seed": 1,
+ "started": "2026-12-28T00:35:23Z",
+ "seconds": 1.6,
+ "counts": {
+  "before_sums_ref": 0,
+  "before_zeros_ref": 0,
+  "before_srca_ref": 0,
+  "before_srcb_ref": 0,
+  "after_sums_ref": 64,
+  "after_zeros_ref": 64,
+  "after_srca_ref": 0,
+  "after_srcb_ref": 0,
+  "last_values_right_ref": 128,
+  "before_sums_test": 0,
+  "before_zeros_test": 0,
+  "before_srca_test": 0,
+  "before_srcb_test": 0,
+  "after_sums_test": 64,
+  "after_zeros_test": 64,
+  "after_srca_test": 0,
+  "after_srcb_test": 0,
+  "last_values_right_test": 128
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-062"
+ ],
+ "repo": {
+  "commit": "6ad00dc271f63709873e6b75450d3cbe6e4b7fd1",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "case 062-2, expected to go wrong: run 1: {'after_sums': 64, 'after_zeros': 64} | run 2: {'after_sums': 64, 'after_zeros': 64}",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_lasting-20261228T003523Z-card-6ad00dc.log",
+  "sha256": "94187944993f296a7a0880a4fb57b60203cfa3686b8fc3691388d3153cc87f58",
+  "bytes": 733
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

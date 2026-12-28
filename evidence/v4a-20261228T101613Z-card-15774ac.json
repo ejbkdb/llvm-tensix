@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "v4a",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4a-quick-llvm --kind v4a-full --check v4a --first 1800 -e JOBS=16 -- bash -c 'checks/hw/gate.sh work/out/HW/v4a-card-llvm work/out/HW/clang-tensix-9231e7c36/bin/clang++ work/out/HW/v4a-card-gcc && exec checks/hw/v4a_job.py work/out/HW/v4a-card-llvm-results --card --quick --cc work/out/HW/v4a-card-llvm/clang++'",
+ "seed": null,
+ "started": "2026-12-28T10:16:13Z",
+ "seconds": 189.3,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 127
+ },
+ "failures": [
+  "exit code 143"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "15774acbee5c1f0b3d9e40d348af2f9d069eadd9",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v4a-card-llvm work/out/HW/clang-tensix-9231e7c36/bin/clang++ work/out/HW/v4a-card-gcc && exec checks/hw/v4a_job.py work/out/HW/v4a-card-llvm-results --card --quick --cc work/out/HW/v4a-card-llvm/clang++\nThe host before it: 132 GB of memory free, load 99.05 94.16 103.52\nIts summary: =================================== FAILURES =================================== | =================================== FAILURES =================================== | =================================== FAILURES ===================================\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261228T101613Z-card-15774ac.log",
+  "sha256": "752e1da32a431874b1f22cf7a8d8ca418826c0d4c4f7d07555f7cb243641cec3",
+  "bytes": 158180
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

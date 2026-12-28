@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Stands in for Tenstorrent's riscv-tt-elf-g++. checks/cc/setup installs it, with cc.conf, into a copy of the toolchain.
+# Every compile and link is one program: a kernel name and a processor. The first line of `rules` that matches both says
+# which compiler builds it. No line matches, or the chosen compiler fails: the build fails. There is no second try.
+# A file that is neither a kernel nor tt-metal's firmware is an error too. It used to go to GCC as firmware, and whoever had compiled a file of
+# his own took GCC's code for clang's (FND-046). To compile such a file, call the compiler itself with the options in cc.conf.
+#   rules:  <kernel pattern> <processor pattern> <ref|test>
+# Names with an @ are not kernels: @firmware, @pch (precompiled header), @query (no input file).
+set -uo pipefail
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+TC="$(cd "$BIN/../.." && pwd -P)"
+. "$TC/cc.conf"           # REF, TEST, TEST_ARGS, TEST_LINK_ARGS, TEST_LAST_ARGS (after the caller's, to win over them), HELPERS, LOG
+
+name="" proc="" out="" inputs=0 link=1 query=0 kernel=0 firmware=0 pch=0 prev="" file=""
+for a in "$@"; do
+  case "$prev" in -o) out=$a ;; -x) [[ $a == *-header ]] && { pch=1; link=0; } ;; esac
+  case "$a" in
+    -DFULL_KERNEL_NAME=*) name=${a#*=}; name=${name#\"}; name=${name%%/*} ;;
+    -DCOMPILE_FOR_TRISC=*) proc=trisc${a#*=} ;;
+    -DCOMPILE_FOR_BRISC*) proc=brisc ;;
+    -DCOMPILE_FOR_NCRISC*) proc=ncrisc ;;
+    -DLLK_TRISC_UNPACK) proc=trisc0 ;; -DLLK_TRISC_MATH) proc=trisc1 ;; -DLLK_TRISC_PACK) proc=trisc2 ;;
+    -DKERNEL_BUILD) kernel=1 ;;
+    -T*kernel_*.ld) kernel=1 ;;
+    -DFW_BUILD|-T*/firmware_*.ld) firmware=1 ;;   # tt-metal gives the first to every firmware file, and the second to every firmware link
+    -c|-E|-S) link=0 ;;
+    -print-*|-dump*|--version|-v|-Q) query=1 ;;
+    *.cc|*.cpp|*.cxx|*.c|*.C|*.S|*.s|*.o|*.ii|-) [ "$prev" = -o ] || [ "$prev" = -MF ] || { inputs=1; file=$a; } ;;
+    *.h|*.hpp) [ "$prev" = -include ] || [ "$prev" = -o ] || { inputs=1; pch=1; link=0; } ;;
+  esac
+  prev=$a
+done
+[ "$inputs" = 0 ] && [ "$query" = 1 ] && name=@query
+# A link carries no defines, but its output is <kernel>/<hash>/<processor>/<file>.elf.
+full=$out; [[ $out == /* ]] || full=$PWD/$out
+if [ -z "$name" ] && [[ $full =~ /([^/]+)/[0-9]+/(brisc|ncrisc|trisc[012])/[^/]+$ ]]; then
+  name=${BASH_REMATCH[1]}; proc=${proc:-${BASH_REMATCH[2]}}
+fi
+[ "$pch" = 1 ] && name=@pch
+# The kernel library tests compile and link in one step: sources/[<group>/]<test>/<variant>/elf/<part>.elf.
+[ -z "$name" ] && [[ $full =~ /sources/([^/]+/)*([^/]+)/[^/]+/elf/[a-z]+\.elf$ ]] && name=${BASH_REMATCH[2]}
+[ -z "$name" ] && [[ $full =~ /shared[^/]*/elf/brisc\.elf$ ]] && { name=llk-boot; proc=brisc; }   # the suite's own starter
+[ -z "$name" ] && [[ $full =~ /_out/([a-z0-9_]+)\.elf$ ]] && { name=${BASH_REMATCH[1]}; proc=${name%%_*}; }    # tt-lab firmware
+[ -z "$name" ] && [ "$firmware" = 1 ] && name=@firmware
+if [ -z "$name" ]; then
+  what="is no kernel or firmware of tt-metal, so no rule says which compiler builds it. Call the compiler itself, with TEST_ARGS from $TC/cc.conf"
+  [ "$kernel" = 0 ] || what="belongs to a kernel, but nothing says to which"
+  echo "riscv-tt-elf-g++ (tt-llvm wrapper): ${file:-$*} $what (output: ${out:-not named})" >&2
+  exit 2
+fi
+proc=${proc:--}
+
+pick=""
+while read -r k p c _; do
+  [[ -z $k || $k == \#* ]] && continue
+  # shellcheck disable=SC2053
+  if [[ $name == $k && $proc == $p ]]; then pick=$c; break; fi
+done < "$TC/rules"
+
+run() {   # <ref|test> <args...>
+  local w=$1; shift
+  [ -z "$LOG" ] || printf '%s %s %s %s\n' "$w" "$name" "$proc" "$full" >> "$LOG"
+  case "$w" in
+    ref) "$REF" "$@" ;;
+    test)
+      # tt-metal's helper objects hold only GCC's link-time data. Use the ones built by the compiler under test.
+      local args=() x
+      for x in "$@"; do
+        [[ $x == */hw/lib/blackhole/*.o ]] && x=$HELPERS/${x##*/}
+        args+=("$x")
+      done
+      [ "$link" = 1 ] || TEST_LINK_ARGS=""
+      # shellcheck disable=SC2086
+      "$TEST" $TEST_ARGS $TEST_LINK_ARGS "${args[@]}" $TEST_LAST_ARGS ;;
+  esac
+}
+
+case "$pick" in
+  ref|test) run "$pick" "$@" ;;
+  both)     # one precompiled header serves kernels of both compilers: <x>.gch for GCC, <x>.pch for clang
+    run ref "$@" || exit
+    args=("$@"); for i in "${!args[@]}"; do [ "${args[$i]}" = "$out" ] && args[i]=${out%.gch}.pch; done
+    run test "${args[@]}" ;;
+  "") echo "riscv-tt-elf-g++ (tt-llvm wrapper): no rule for kernel '$name' on '$proc'" >&2; exit 2 ;;
+  *)  echo "riscv-tt-elf-g++ (tt-llvm wrapper): bad rule '$pick' for '$name' on '$proc'" >&2; exit 2 ;;
+esac

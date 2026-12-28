@@ -1,0 +1,132 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 07:31:30 -0700
+Subject: [PATCH] Merge pkg/C1: -g does not change the code
+
+- [C1] Loop strength reduction: debug values do not change the code
+- [C1] Tensix scheduler and selection: debug values do not count
+- [C1] A debug value in a register of no class has no location
+- [C1] Loop strength reduction: say why there is a ScalarEvolution at the end
+- [C1] Tensix scheduler: ask for a debug value only if the operand is a register
+---
+diff --git a/llvm/lib/CodeGen/AsmPrinter/DwarfExpression.cpp b/llvm/lib/CodeGen/AsmPrinter/DwarfExpression.cpp
+index bfcc1bd5f37d..14d7eff04431 100644
+--- a/llvm/lib/CodeGen/AsmPrinter/DwarfExpression.cpp
++++ b/llvm/lib/CodeGen/AsmPrinter/DwarfExpression.cpp
+@@ -162,6 +162,10 @@ bool DwarfExpression::addMachineReg(const TargetRegisterInfo &TRI,
+   unsigned CurPos = 0;
+   // The size of the register in bits.
+   const TargetRegisterClass *RC = TRI.getMinimalPhysRegClass(MachineReg);
++  // A register for a state of the processor can be in no class. Without a DWARF
++  // number it has no location that a debugger could read.
++  if (!RC)
++    return false;
+   unsigned RegSize = TRI.getRegSizeInBits(*RC);
+   // Keep track of the bits in the register we already emitted, so we
+   // can avoid emitting redundant aliasing subregs. Because this is
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index cad9fa4fde06..ede560febbe6 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -240,12 +240,15 @@ void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
+         if (!RC || RC->getNumRegs() != 1 || !RISCV::SFPRRegClass.hasSubClass(RC))
+           continue;
+         Register Reg = MO.getReg();
+-        // Selection has made a copy into the class already.
++        // Selection has made a copy into the class already. A debugger's variable
++        // that reads the copy does not keep it, or -g would change the code.
+         MachineInstr *Def = MRI.getVRegDef(Reg);
+         if (Def->isFullCopy() && Def->getOperand(1).getReg().isVirtual() &&
+-            MRI.hasOneUse(Reg)) {
+-          Reg = Def->getOperand(1).getReg();
++            MRI.hasOneNonDBGUse(Reg)) {
++          Register Source = Def->getOperand(1).getReg();
+           Def->eraseFromParent();
++          MRI.replaceRegWith(Reg, Source);
++          Reg = Source;
+         }
+         if (MRI.getRegClass(Reg)->getNumRegs() == 1)
+           MRI.setRegClass(Reg, &RISCV::SFPRRegClass);
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+index b701ef743eb2..4c869da642a6 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+@@ -1558,7 +1558,8 @@ bool TensixScheduler::delayCopies() {
+         return MO.getReg() == Dst || MO.getReg() == Src;
+       });
+     };
+-    MachineBasicBlock::iterator Next = std::next(MI.getIterator());
++    MachineBasicBlock::iterator Next = skipDebugInstructionsForward(
++        std::next(MachineBasicBlock::iterator(MI)), RegionEnd);
+     MachineBasicBlock::iterator Change = std::find_if(Next, RegionEnd, Writes);
+     // Without a reader behind the change LLVM would have joined the two.
+     SlotIndex ChangeIndex = Change == BB->end()
+@@ -1694,8 +1695,10 @@ void TensixScheduler::scheduleVectors() {
+ }
+ 
+ void TensixScheduler::schedule() {
++  // A debugger's variable must not decide which scheduler the code gets.
+   auto IsVector = [&](const MachineOperand &MO) {
+-    return isVectorOperand(MO, MRI) && MO.getReg().isVirtual();
++    return isVectorOperand(MO, MRI) && MO.getReg().isVirtual() &&
++           !MO.isDebug();
+   };
+   // Where registers are only held for assembly there is nothing to choose.
+   bool HasVectors = any_of(make_range(begin(), end()), [&](MachineInstr &MI) {
+@@ -1922,7 +1925,7 @@ std::vector<ParallelCopy> TensixScheduler::takeGroupsApart() {
+       Register Reg = MI->getOperand(1).getReg();
+       MachineInstr *Def = MRI.getUniqueVRegDef(Reg);
+       if (MI->getOperand(1).getSubReg() || !Def || !Def->isFullCopy() ||
+-          Def->getParent() != MI->getParent() || !MRI.hasOneUse(Reg))
++          Def->getParent() != MI->getParent() || !MRI.hasOneNonDBGUse(Reg))
+         continue;
+       Register Source = Def->getOperand(1).getReg();
+       if (!Source.isVirtual() ||
+@@ -1930,6 +1933,7 @@ std::vector<ParallelCopy> TensixScheduler::takeGroupsApart() {
+           !isUnwritten(LIS->getInterval(Source), *Def, *MI, *LIS))
+         continue;
+       MI->getOperand(1).setReg(Source);
++      MRI.markUsesInDebugValueAsUndef(Reg);
+       LIS->RemoveMachineInstrFromMaps(*Def);
+       Def->eraseFromParent();
+       LIS->removeInterval(Reg);
+diff --git a/llvm/lib/Transforms/Scalar/LoopStrengthReduce.cpp b/llvm/lib/Transforms/Scalar/LoopStrengthReduce.cpp
+index eade74208ada..7aee623d7c9c 100644
+--- a/llvm/lib/Transforms/Scalar/LoopStrengthReduce.cpp
++++ b/llvm/lib/Transforms/Scalar/LoopStrengthReduce.cpp
+@@ -7219,8 +7219,17 @@ static bool ReduceLoopStrength(Loop *L, IVUsers &IU, ScalarEvolution &SE,
+ 
+   // Debug preservation - before we start removing anything identify which DVI
+   // meet the salvageable criteria and store their DIExpression and SCEVs.
++  // This has a ScalarEvolution of its own. SCEVExpander reuses each value that
++  // SE has been asked about, so with SE the debug values would change the code
++  // that this pass and later ones make.
++  std::optional<ScalarEvolution> DebugSE;
+   SmallVector<std::unique_ptr<DVIRecoveryRec>, 2> SalvageableDVIRecords;
+-  DbgGatherSalvagableDVI(L, SE, SalvageableDVIRecords);
++  if (any_of(L->blocks(), [](BasicBlock *BB) {
++        return any_of(*BB, [](Instruction &I) { return I.hasDbgRecords(); });
++      })) {
++    DebugSE.emplace(*L->getHeader()->getParent(), TLI, AC, DT, LI);
++    DbgGatherSalvagableDVI(L, *DebugSE, SalvageableDVIRecords);
++  }
+ 
+   bool Changed = false;
+   std::unique_ptr<MemorySSAUpdater> MSSAU;
+@@ -7282,10 +7291,14 @@ static bool ReduceLoopStrength(Loop *L, IVUsers &IU, ScalarEvolution &SE,
+ 
+   // Obtain relevant IVs and attempt to rewrite the salvageable DVIs with
+   // expressions composed using the derived iteration count.
++  // The loop is another one now, but the SCEVs that were gathered stay valid.
++  // Without debug records there is no DebugSE, and the return above was taken.
++  assert(DebugSE && "Debug records without their ScalarEvolution");
++  DebugSE->forgetAllLoops();
+   // TODO: Allow for multiple IV references for nested AddRecSCEVs
+   for (const auto &L : LI) {
+-    if (llvm::PHINode *IV = GetInductionVariable(*L, SE, Reducer))
+-      DbgRewriteSalvageableDVIs(L, SE, IV, SalvageableDVIRecords);
++    if (llvm::PHINode *IV = GetInductionVariable(*L, *DebugSE, Reducer))
++      DbgRewriteSalvageableDVIs(L, *DebugSE, IV, SalvageableDVIRecords);
+     else {
+       LLVM_DEBUG(dbgs() << "scev-salvage: SCEV salvaging not possible. An IV "
+                            "could not be identified.\n");

@@ -1,0 +1,50 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "B2",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --full --sets inkling,qwen,recursive_tbd --procs brisc,ncrisc --max-total 1.10 --sizes work/out/MAIN/sizes-b2.tsv",
+ "seed": null,
+ "started": "2026-12-28T05:54:01Z",
+ "seconds": 89.9,
+ "counts": {
+  "inkling": 2088,
+  "qwen": 3223,
+  "recursive_tbd": 2
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a7d069cbba903787b0b62475b8aea8cd1a8c67ee",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "0a17746b7d3766c8b100317af3407ba6c35e40e5",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "d9f0ec0b81b45decad1f21a157df9f1981f1259533c64d26c8c51073805e486b",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 5313
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 2130 programs, 2130 selected, 2088 built, 42 exact duplicates; qwen: 3224 programs, 3224 selected, 3223 built, 1 exact duplicates; recursive_tbd: 2 programs built; size: 9304544 bytes, GCC 9325492 (0.998); compilers: 5313 by clang version 24.0.0git",
+ "log": {
+  "name": "v5-20261228T055401Z-none-a7d069c.log",
+  "sha256": "4f08f69515be8a48b92639b16894a68be985bcc798e9a6ec8be470bef2344345",
+  "bytes": 270
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

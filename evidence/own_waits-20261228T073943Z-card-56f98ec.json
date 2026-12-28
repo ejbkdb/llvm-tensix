@@ -1,0 +1,64 @@
+{
+ "format": 2,
+ "check": "own_waits",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/own_waits/run.py --card --cc work/out/HW/clang-tensix-26334d348/bin/clang++ --seed 11",
+ "seed": 11,
+ "started": "2026-12-28T07:39:43Z",
+ "seconds": 8.4,
+ "counts": {
+  "expressions": 17,
+  "wrong_with_waits": 0,
+  "wrong_without": 11,
+  "missing_waits_found_without": 11
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-001",
+  "HAZ-002",
+  "HAZ-004",
+  "HAZ-005",
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009",
+  "HAZ-010",
+  "HAZ-011"
+ ],
+ "repo": {
+  "commit": "56f98ec7c61649bac9a60660325444c8c9359d30",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "26334d34871f632dbdee120201d5b1202b908ed8",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-26334d348/bin/clang++",
+   "sha256": "9803c2bc2071a23b09b68c1bb953cac36c78142464e5b65ed887d207c42bcac7",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "own_waits-20261228T073943Z-card-56f98ec.log",
+  "sha256": "737fa7f6127a0d2ed0331673b6e455a58bde708a41dad4b5946703511038ac36",
+  "bytes": 2704
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

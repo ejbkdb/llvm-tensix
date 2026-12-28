@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "check": "s2",
+ "result": "pass",
+ "target": "simulator",
+ "package": null,
+ "command": "python3 tools/trace/evidence.py run --check s2 --target simulator -- ./dev.sh S2 check",
+ "seed": null,
+ "started": "2026-12-27T21:25:42Z",
+ "seconds": 16.6,
+ "counts": {
+  "commands": 1
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "2f6cf6c905038ff49af208cd0ce4eff3a45296f2",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": null,
+  "sha256": null
+ },
+ "log": {
+  "name": "s2-20261227T212542Z-simulator-2f6cf6c.log",
+  "sha256": "b66db77544c4ca4b2dfb393bd33914192bdf38e18dc8d8744bbcf77c441c9f24",
+  "bytes": 585
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "package": "PKG is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs",
+  "simulator.sha256": "TT_METAL_SIMULATOR names no file",
+  "simulator.version": "the simulator is not the file pinned in pins.env"
+ }
+}

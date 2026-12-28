@@ -1,0 +1,61 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py docs/repro/gcc-faults/value-not-set --expect docs/repro/gcc-faults/value-not-set/expect.py --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T08:09:33Z",
+ "seconds": 1.6,
+ "counts": {
+  "programs": 1,
+  "agree": 0
+ },
+ "failures": [
+  "branch_not_taken: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 93a495fb (-4.15473e-27), want 00000000 (0)",
+  "branch_not_taken: under test: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 93a495fb (-4.15473e-27), want 00000000 (0)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "0c88901f096aea3175abae52c57ca277be58eabb",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d67e154c3665ff5d25d99546a47d785f7af3bf50",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3-20261228T080933Z-simulator-0c88901.log",
+  "sha256": "46a2df703cfc217ca187d8fe63bb47b75a5dd7969fbf8148901485ec8b0d467c",
+  "bytes": 536
+ },
+ "missing": {
+  "ids": "the check named no IDs"
+ }
+}

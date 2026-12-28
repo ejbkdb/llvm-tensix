@@ -1,0 +1,61 @@
+{
+ "format": 1,
+ "check": "drawn_run",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/own_waits/drawn.py run work/out/HW/drawn/n-chain --cc work/out/HW/clang-tensix-1bc2c722b/bin/clang++ --card",
+ "seed": 501,
+ "started": "2026-12-28T01:46:23Z",
+ "seconds": 27.5,
+ "counts": {
+  "programs": 1000,
+  "refused_by_llvm": 0,
+  "refused_by_gcc_only": 0,
+  "ran": 1000,
+  "programs_with_wrong_lanes": 0,
+  "defined_words": 2048000,
+  "undefined_words_not_judged": 0,
+  "of_these_not_the_simulators": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "b23b8fbde969566f6ca993b5c0f44fa53a3521aa",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1000
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-1bc2c722b/bin/clang++",
+   "sha256": "7a40bbd2d3c47347e56af01f0403d2a4868dfb2cf214797aa250edaba0125f6f",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1000
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "drawn_run-20261228T014623Z-card-b23b8fb.log",
+  "sha256": "5828764c989d6b7e8505041729f47e48d3b6f1c5b19a76f4a788c1622095ae52",
+  "bytes": 262
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

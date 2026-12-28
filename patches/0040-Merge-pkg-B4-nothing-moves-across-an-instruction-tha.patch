@@ -1,0 +1,477 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 22:49:47 -0700
+Subject: [PATCH] Merge pkg/B4: nothing moves across an instruction that the program pushes itself
+
+- [B4] [RISCV] Mark the stores of the instructions that the compiler makes on Tensix
+- [B4] [RISCV] Nothing moves across a store that may push an instruction on Tensix
+- [B4] [RISCV] Read the opcode of instructions that the program writes as a number on Tensix
+- [B4] [RISCV] A pushed instruction that reads the lanes counts as a use of them on Tensix
+- [B4] [RISCV] Pops in a loop inside of a loop are unrolled without a crash on Tensix
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+index 9c548d36aac1..c070770a841c 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+@@ -19,6 +19,7 @@
+ #include "RISCVRegisterInfo.h"
+ #include "RISCVSelectionDAGInfo.h"
+ #include "RISCVSubtarget.h"
++#include "RISCVTensix.h"
+ #include "RISCVVectorUtils.h"
+ #include "llvm/ADT/SmallSet.h"
+ #include "llvm/ADT/SmallVector.h"
+@@ -31845,6 +31846,11 @@ RISCVTargetLowering::getRegisterByName(const char *RegName, LLT VT,
+ 
+ MachineMemOperand::Flags
+ RISCVTargetLowering::getTargetMMOFlags(const Instruction &I) const {
++  if (auto *Store = dyn_cast<StoreInst>(&I);
++      Store && Subtarget.hasVendorXTTTensixBH() &&
++      RISCVTensix::pushesWithoutState(*Store, *Subtarget.getInstrInfo()))
++    return RISCVTensix::MOPushWithoutState;
++
+   const MDNode *NontemporalInfo = I.getMetadata(LLVMContext::MD_nontemporal);
+ 
+   if (NontemporalInfo == nullptr)
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp b/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
+index 814b75da0ba7..f646ad8f0c64 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
+@@ -5387,7 +5387,9 @@ ArrayRef<std::pair<MachineMemOperand::Flags, const char *>>
+ RISCVInstrInfo::getSerializableMachineMemOperandTargetFlags() const {
+   static const std::pair<MachineMemOperand::Flags, const char *> TargetFlags[] =
+       {{MONontemporalBit0, "riscv-nontemporal-domain-bit-0"},
+-       {MONontemporalBit1, "riscv-nontemporal-domain-bit-1"}};
++       {MONontemporalBit1, "riscv-nontemporal-domain-bit-1"},
++       {RISCVTensix::MOCompilerWord, "riscv-tensix-compiler-word"},
++       {RISCVTensix::MOPushWithoutState, "riscv-tensix-push-without-state"}};
+   return ArrayRef(TargetFlags);
+ }
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+index 329f61eeee12..5bfcf30634b3 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+@@ -107,6 +107,15 @@ class TTInst<bits<8> opcode, dag outs, dag ins, string opcodestr, string argstr>
+     : TTInstBase<opcode, outs, ins, opcodestr, argstr> {
+   let hasSideEffects = 1;
+   let DecoderNamespace = "XTTTensixBH";
++
++  // For RISCVTensixOpcodeTable.
++  bits<8> TTOpcode = opcode;
++  Instruction TTInstr = !cast<Instruction>(NAME);
++  bit TTUsesLanes = !ne(!size(!filter(r, Uses, !eq(r, LANEMASK))), 0);
++  bit TTChangesLanes = !ne(!size(!filter(r, Defs, !or(!eq(r, LANEMASK),
++                                                      !eq(r, MASKSTACK)))), 0);
++  // The instructions for the configuration of the coprocessor.
++  bit TTConfig = !and(!ge(opcode, 0xb0), !le(opcode, 0xb8));
+ }
+ 
+ // For the compiler.
+@@ -161,6 +170,19 @@ def RISCVTensixInstrTable : GenericTable {
+   let PrimaryKeyName = "getTensixInstrInfo";
+ }
+ 
++// The instruction that the program writes as a number, by the top byte of the
++// word, and what it does to the lane mask with its stack. That is computed from
++// Uses and Defs, so MOP, REPLAY and SFPLOADMACRO, which start other
++// instructions, change everything.
++def RISCVTensixOpcodeTable : GenericTable {
++  let FilterClass = "TTInst";
++  let CppTypeName = "TensixOpcodeInfo";
++  let Fields = ["TTOpcode", "TTInstr", "TTUsesLanes", "TTChangesLanes",
++                "TTConfig"];
++  let PrimaryKey = ["TTOpcode"];
++  let PrimaryKeyName = "getTensixOpcodeInfo";
++}
++
+ // The assembler's instruction for each instruction of the compiler. The two
+ // tables around this one know only the former.
+ class TTBaseInstr<Instruction cg, Instruction base> {
+diff --git a/llvm/lib/Target/RISCV/RISCVTensix.h b/llvm/lib/Target/RISCV/RISCVTensix.h
+index facbd226e391..549c5cec6ee3 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensix.h
++++ b/llvm/lib/Target/RISCV/RISCVTensix.h
+@@ -20,6 +20,7 @@
+ #include "llvm/ADT/StringRef.h"
+ #include "llvm/ADT/StringTable.h"
+ #include "llvm/CodeGen/MachineBasicBlock.h"
++#include "llvm/CodeGen/MachineMemOperand.h"
+ #include "llvm/CodeGen/TargetRegisterInfo.h"
+ #include "llvm/IR/Intrinsics.h"
+ #include <optional>
+@@ -31,9 +32,11 @@ class DataLayout;
+ class DebugLoc;
+ class Instruction;
+ class IntrinsicInst;
++class MCInstrInfo;
+ class RISCVInstrInfo;
+ class ScheduleDAGInstrs;
+ struct MachineSchedContext;
++class StoreInst;
+ class Value;
+ 
+ namespace RISCVTensix {
+@@ -103,11 +106,23 @@ struct TensixAccess {
+   uint16_t Modes;
+ };
+ 
++/// An instruction that the program writes as a number, by the top byte of its
++/// word, and what it does to the lane mask with its stack.
++struct TensixOpcodeInfo {
++  uint8_t TTOpcode;
++  unsigned Instr;
++  bool UsesLanes;
++  bool ChangesLanes;
++  /// Reads or writes the configuration of the coprocessor.
++  bool IsConfig;
++};
++
+ #define GET_RISCVTensixIntrinsicsTable_DECL
+ #define GET_RISCVTensixRuntimeTable_DECL
+ #define GET_RISCVTensixBaseTable_DECL
+ #define GET_RISCVTensixInstrTable_DECL
+ #define GET_RISCVTensixAccessTable_DECL
++#define GET_RISCVTensixOpcodeTable_DECL
+ #include "RISCVGenSearchableTables.inc"
+ 
+ /// The registers that everything unknown must be assumed to read and change:
+@@ -148,6 +163,17 @@ Intrinsic::ID getIntrinsicWithoutCC(const IntrinsicInst &II);
+ /// list of WeakVH.
+ bool mergeMulAdd(Instruction &I);
+ 
++/// The memory operand of a store with an instruction that the compiler has
++/// made. The other stores that may hand one to the coprocessor are the
++/// program's own.
++constexpr MachineMemOperand::Flags MOCompilerWord =
++    MachineMemOperand::MOTargetFlag3;
++
++/// The memory operand of a store for which pushesWithoutState() is true. The
++/// word is easy to read in IR only.
++constexpr MachineMemOperand::Flags MOPushWithoutState =
++    MachineMemOperand::MOTargetFlag4;
++
+ /// Which part of the chip an address belongs to. A store to the instruction
+ /// buffer gives the coprocessor an instruction.
+ /// Spec: ADR-015
+@@ -159,6 +185,11 @@ AddressWord classifyAddress(uint32_t Address);
+ AddressWord classifyAddress(const Value *Pointer, const DataLayout &DL,
+                             SmallPtrSetImpl<const Value *> &Seen);
+ 
++/// True if \p Store may give the coprocessor an instruction, but one that
++/// neither reads nor changes a register of getStateRegisters().
++/// Spec: ADR-015
++bool pushesWithoutState(const StoreInst &Store, const MCInstrInfo &MII);
++
+ /// The scheduler before register allocation for a function with vectors, or
+ /// null for the usual one.
+ ScheduleDAGInstrs *createMachineScheduler(MachineSchedContext *C);
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+index 758b296ee643..14acd4ebda33 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+@@ -983,7 +983,9 @@ static bool unrollDepthLoops(Function &F, const TargetMachine &TM) {
+       continue;
+     Changed |= simplifyLoop(L, &DT, &LI, &SE, &AC, nullptr,
+                             /*PreserveLCSSA=*/false);
+-    Changed |= formLCSSARecursively(*L, DT, &LI, &SE);
++    // UnrollLoop simplifies the loops around this one too, and expects this form
++    // of them.
++    Changed |= formLCSSARecursively(*L->getOutermostLoop(), DT, &LI, &SE);
+     UnrollLoopOptions ULO = {};
+     ULO.Count = Count;
+     ULO.Force = true;
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 5f5c4b575966..1feddcfe3a1b 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -1512,8 +1512,8 @@ void Hazards::readInstr(SmallVectorImpl<Step> &S, MachineInstr &MI) {
+   if (MI.mayStore() && !MI.isCall()) {
+     // The word of an instruction made at run time keeps the operands of its
+     // pseudo.
+-    for (const MachineOperand &MO : MI.implicit_operands())
+-      if (MO.isReg() && MO.getReg() == RISCV::LANEMASK)
++    for (const MachineMemOperand *MMO : MI.memoperands())
++      if (MMO->getFlags() & RISCVTensix::MOCompilerWord)
+         return addPush(S, MI, MI.modifiesRegister(RISCV::MASKSTACK, &TRI));
+     AddressWord A = classify(MI);
+     bool IsWord = MI.getOpcode() == RISCV::SW;
+@@ -1524,7 +1524,8 @@ void Hazards::readInstr(SmallVectorImpl<Step> &S, MachineInstr &MI) {
+                    &MI});
+       return;
+     }
+-    // Spec: ADR-015
++    // mayPush() in RISCVTensixLanes.cpp and in RISCVTensixISelLowering.cpp ask
++    // the same. Spec: ADR-015
+     if (A.first == Address::Unknown && IsWord && MI.hasOrderedMemoryRef()) {
+       Event E;
+       E.MI = &MI;
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index 8088e42b236e..c43a0d275992 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -262,6 +262,37 @@ void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
+   }
+ }
+ 
++// Whether MI may hand the coprocessor an instruction that the program has made
++// and that depends on the state or changes it. The answer is yes or no: one
++// that changes only the lanes holds back all vector arithmetic already, so an
++// exact list of what it changes would gain nothing.
++// One without state, like INCRWC, can still change where the next SFPLOAD or
++// SFPSTORE goes in Dst. Those have side effects for LLVM and the store is
++// volatile, which keeps them in order. See mask/pushed-order-dst.ll.
++// The pass that keeps old lanes asks the same of IR, in mayPush(), and the pass
++// that inserts waits in Hazards::readInstr(). Spec: ADR-015
++static bool mayPush(const MachineInstr &MI) {
++  if (!MI.mayStore() || MI.isCall() || MI.isInlineAsm() ||
++      RISCVII::isTensix(MI.getDesc().TSFlags))
++    return false;
++  if (MI.memoperands_empty())
++    return true;
++  const DataLayout &DL = MI.getMF()->getDataLayout();
++  return any_of(MI.memoperands(), [&](const MachineMemOperand *MMO) {
++    // The buffer takes whole words. The stack is no part of it.
++    if (!MMO->isStore() || MMO->getPseudoValue() ||
++        MMO->getFlags() & RISCVTensix::MOPushWithoutState ||
++        (MMO->getSize().hasValue() && MMO->getSize().getValue() < 4))
++      return false;
++    RISCVTensix::AddressKind Kind = RISCVTensix::AddressKind::Unknown;
++    SmallPtrSet<const Value *, 8> Seen;
++    if (const Value *V = MMO->getValue())
++      Kind = RISCVTensix::classifyAddress(V, DL, Seen).first;
++    return Kind == RISCVTensix::AddressKind::Buffer ||
++           (Kind == RISCVTensix::AddressKind::Unknown && MMO->isVolatile());
++  });
++}
++
+ // Inline assembly can hold any Tensix instruction, and so can a function that
+ // is called. A physical register that nothing in the function defines counts as
+ // a constant in LLVM, and what depends on it only may be moved out of a loop.
+@@ -281,7 +312,9 @@ void RISCVTargetLowering::addTensixStateOperands(MachineFunction &MF) const {
+           MI.isCall() && any_of(MI.operands(), [](const MachineOperand &MO) {
+             return MO.isSymbol();
+           });
+-      if (!MI.isInlineAsm() && (!MI.isCall() || IsLibcall))
++      // Vector instructions depend on the state only by these operands. A
++      // store without them could change its place with one.
++      if (!MI.isInlineAsm() && (!MI.isCall() || IsLibcall) && !mayPush(MI))
+         continue;
+       MachineInstrBuilder MIB(MF, MI);
+       for (MCPhysReg Reg : RISCVTensix::getStateRegisters())
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index b1131058ed7a..9cb8a4065119 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -118,12 +118,13 @@
+ //
+ // 6. Instructions that the program gives to the coprocessor by hand. They come
+ //    as sfpi's ttinsn, as inline assembly, or as a store to the instruction
+-//    buffer, and can change the lanes like any other. After one of them the mask
+-//    has a new name that is a part of nothing known, so by 4 every old value
+-//    from before it stays. The depth of the stack is taken to be the same: the
+-//    compiler cannot follow a stack that it does not control.
+-//    A store whose address is not known may be one of them. Taking it for one is
+-//    always right. It can only keep an old value that nobody needs.
++//    buffer, and can change the lanes like any other. RISCVTensixOpcodeTable
++//    says which opcodes do. After one that does, or if the opcode is not known,
++//    the mask has a new name that is a part of nothing known, so by 4 every old
++//    value from before it stays. The depth of the stack is taken to be the
++//    same: the compiler cannot follow a stack that it does not control.
++//    A store whose address is not known may be one of them. Taking it for one
++//    is always right. It can only keep an old value that nobody needs.
+ //
+ //===----------------------------------------------------------------------===//
+ 
+@@ -133,6 +134,8 @@
+ #include "RISCVTensix.h"
+ #include "llvm/ADT/PostOrderIterator.h"
+ #include "llvm/ADT/STLExtras.h"
++#include "llvm/ADT/StringExtras.h"
++#include "llvm/Analysis/ValueTracking.h"
+ #include "llvm/CodeGen/TargetPassConfig.h"
+ #include "llvm/IR/CFG.h"
+ #include "llvm/IR/Dominators.h"
+@@ -143,8 +146,10 @@
+ #include "llvm/IR/IntrinsicInst.h"
+ #include "llvm/IR/IntrinsicsRISCV.h"
+ #include "llvm/InitializePasses.h"
++#include "llvm/MC/MCInstrInfo.h"
+ #include "llvm/Pass.h"
+ #include "llvm/Support/ErrorHandling.h"
++#include "llvm/Support/KnownBits.h"
+ 
+ using namespace llvm;
+ using namespace llvm::RISCVTensix;
+@@ -152,6 +157,11 @@ using namespace llvm::RISCVTensix;
+ #define DEBUG_TYPE "riscv-tensix-lanes"
+ #define PASS_NAME "RISC-V Tensix: keep old lanes"
+ 
++namespace llvm::RISCVTensix {
++#define GET_RISCVTensixOpcodeTable_IMPL
++#include "RISCVGenSearchableTables.inc"
++} // namespace llvm::RISCVTensix
++
+ //===----------------------------------------------------------------------===//
+ // What an instruction does to the mask
+ //===----------------------------------------------------------------------===//
+@@ -168,6 +178,26 @@ static uint64_t getConstantArg(const IntrinsicInst &II, unsigned Arg) {
+   return C ? C->getZExtValue() : ~0ull;
+ }
+ 
++/// What the instruction with the word \p Word does, or null if its opcode, the
++/// top byte, is not known. It has to be known on every path.
++static const TensixOpcodeInfo *getWordInfo(const Value *Word,
++                                           const DataLayout &DL) {
++  if (!Word->getType()->isIntegerTy(32))
++    return nullptr;
++  KnownBits Top = computeKnownBits(Word, DL).extractBits(8, 24);
++  return Top.isConstant()
++             ? getTensixOpcodeInfo(Top.getConstant().getZExtValue())
++             : nullptr;
++}
++
++/// The effect of an instruction that the program writes as a number, however it
++/// does that. \p Info is null if the instruction is not known.
++static MaskEffect getWordEffect(const TensixOpcodeInfo *Info) {
++  if (!Info || Info->ChangesLanes)
++    return MaskEffect::Clobbers;
++  return Info->UsesLanes ? MaskEffect::Uses : MaskEffect::None;
++}
++
+ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+   switch (II.getIntrinsicID()) {
+   // Whole conditions. RISCVTensixConditions.cpp replaces them. A comparison
+@@ -238,6 +268,7 @@ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+     return Reg >= 11 && Reg <= 14 ? MaskEffect::Uses : MaskEffect::Clobbers;
+   }
+   case Intrinsic::riscv_tt_ttinsn:
++    return getWordEffect(getWordInfo(II.getArgOperand(1), II.getDataLayout()));
+   case Intrinsic::riscv_tt_ttreplay:
+     return MaskEffect::Clobbers;
+   default:
+@@ -245,10 +276,49 @@ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+   }
+ }
+ 
++/// What inline assembly does that consists only of `.ttinsn` with a constant.
++/// Everything else is not understood.
++static MaskEffect getAsmEffect(const CallBase &CB, const InlineAsm &Asm) {
++  MaskEffect Effect = MaskEffect::None;
++  SmallVector<StringRef, 4> Lines;
++  SplitString(Asm.getAsmString(), Lines, "\n;");
++  for (StringRef Line : Lines) {
++    Line = Line.trim();
++    if (Line.empty())
++      continue;
++    if (!Line.consume_front(".ttinsn") || Line.ltrim() == Line)
++      return MaskEffect::Clobbers;
++    Line = Line.ltrim();
++    uint32_t Word;
++    unsigned Operand;
++    if (Line.consume_front("$")) {
++      // $0 or ${0:c}. An output would come first in the numbers.
++      if (Line.consume_front("{") && !Line.consume_back(":c}"))
++        return MaskEffect::Clobbers;
++      if (Line.getAsInteger(10, Operand) || !CB.getType()->isVoidTy() ||
++          Operand >= CB.arg_size())
++        return MaskEffect::Clobbers;
++      auto *C = dyn_cast<ConstantInt>(CB.getArgOperand(Operand));
++      if (!C)
++        return MaskEffect::Clobbers;
++      Word = C->getValue().zextOrTrunc(32).getZExtValue();
++    } else if (Line.getAsInteger(0, Word)) {
++      return MaskEffect::Clobbers;
++    }
++    MaskEffect One = getWordEffect(getTensixOpcodeInfo(Word >> 24));
++    if (One == MaskEffect::Clobbers)
++      return One;
++    if (One == MaskEffect::Uses)
++      Effect = One;
++  }
++  return Effect;
++}
++
+ /// True if \p Store may give the coprocessor an instruction. The macros TT_ of
+ /// Tenstorrent's library push theirs into the instruction buffer like that. A
+-/// store to an address that is not known counts if it is volatile. The pass that
+-/// inserts waits has the same rule for machine instructions, in readInstr().
++/// store to an address that is not known counts if it is volatile. The pass
++/// that inserts waits has the same rule for machine instructions, in
++/// Hazards::readInstr().
+ /// Spec: ADR-015
+ static bool mayPush(const StoreInst &Store) {
+   const DataLayout &DL = Store.getDataLayout();
+@@ -269,9 +339,28 @@ static bool mayPush(const StoreInst &Store) {
+   llvm_unreachable("covered switch");
+ }
+ 
++bool RISCVTensix::pushesWithoutState(const StoreInst &Store,
++                                     const MCInstrInfo &MII) {
++  if (!mayPush(Store))
++    return false;
++  const TensixOpcodeInfo *Info =
++      getWordInfo(Store.getValueOperand(), Store.getDataLayout());
++  if (!Info || Info->IsConfig)
++    return false;
++  const MCInstrDesc &Desc = MII.get(Info->Instr);
++  return none_of(getStateRegisters(), [&](MCPhysReg Reg) {
++    return Desc.hasImplicitUseOfPhysReg(Reg) ||
++           Desc.hasImplicitDefOfPhysReg(Reg);
++  });
++}
++
+ MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
+-  if (auto *Store = dyn_cast<StoreInst>(&I))
+-    return mayPush(*Store) ? MaskEffect::Clobbers : MaskEffect::None;
++  if (auto *Store = dyn_cast<StoreInst>(&I)) {
++    if (!mayPush(*Store))
++      return MaskEffect::None;
++    return getWordEffect(
++        getWordInfo(Store->getValueOperand(), Store->getDataLayout()));
++  }
+   auto *CB = dyn_cast<CallBase>(&I);
+   if (!CB)
+     return MaskEffect::None;
+@@ -285,8 +374,7 @@ MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
+           ModRefInfo::NoModRef)
+     return MaskEffect::None;
+   if (auto *Asm = dyn_cast<InlineAsm>(CB->getCalledOperand()))
+-    return Asm->getAsmString().empty() ? MaskEffect::None
+-                                       : MaskEffect::Clobbers;
++    return getAsmEffect(*CB, *Asm);
+   return MaskEffect::Calls;
+ }
+ 
+@@ -453,9 +541,12 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+   if (Effect == MaskEffect::None)
+     return;
+   if (Now.Mismatch) {
+-    // A store does not depend on the lanes. Whether it changes them does not
+-    // matter as long as nothing that does comes after it.
+-    if (isa<StoreInst>(I)) {
++    // Most stores that may push an instruction push none. So one with a word
++    // that is not known is no error. Whether it changes the lanes does not
++    // matter as long as nothing after it depends on them. With a known word it
++    // counts like the instruction itself.
++    if (auto *Store = dyn_cast<StoreInst>(&I);
++        Store && !getWordInfo(Store->getValueOperand(), Store->getDataLayout())) {
+       States[&I] = State();
+       return;
+     }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp b/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp
+index 2c512114afd3..e679e4dbf6c1 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp
+@@ -130,8 +130,9 @@ void RuntimeWords::addStore(MachineInstr &MI, Register Word, bool KillWord) {
+   // volatile accesses matters, and nothing may be joined.
+   MachineMemOperand *MMO = MF.getMachineMemOperand(
+       MachinePointerInfo(),
+-      MachineMemOperand::MOStore | MachineMemOperand::MOVolatile, LLT::scalar(32),
+-      Align(4));
++      MachineMemOperand::MOStore | MachineMemOperand::MOVolatile |
++          RISCVTensix::MOCompilerWord,
++      LLT::scalar(32), Align(4));
+   const MachineOperand &Ptr = *getOperand(MI, RISCV::OpName::ptr);
+   MachineInstrBuilder Store =
+       BuildMI(*MI.getParent(), MI, MI.getDebugLoc(), TII.get(RISCV::SW))

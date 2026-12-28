@@ -1,0 +1,41 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/same_lines/run.py --card --tries 1000000 --engine",
+ "seed": null,
+ "started": "2026-12-28T15:59:45Z",
+ "seconds": 123.2,
+ "counts": {},
+ "failures": [
+  "the check ended before it reported a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "553ac56f39ce1d6ed1f2a559e2ee6efdcd6fa489",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T155945Z-card-553ac56.log",
+  "sha256": "84e12b6f41ec4969c3413769372114db9dc6f75529b1c504b53f8a95c189dea5",
+  "bytes": 10734
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

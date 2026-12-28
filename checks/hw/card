@@ -1,0 +1,612 @@
+#!/usr/bin/env python3
+"""Runs jobs on the card and shares it with the user's model.
+
+  card run --name <job> [options] -- <command>   one job in its own container, watched by its progress
+  card session <script>                          stop the model once it is idle, run the script, start the model again
+  card give                                      start the model again, with the settings it had
+  card guard                                     internal: what the guard container runs
+  card reset                                     tt-smi -r, then the health check
+  card remove <folder>...                        delete folders of work/out/HW, but not while a container that they are mounted in runs
+
+A job is stalled when its progress file does not change for 10 times the longest gap seen with GCC (gaps.json, at least
+FLOOR seconds; --first is used until a gap is known). The start, up to the first progress, has a limit of its own. After a stall:
+where the processors are is saved, the container is killed, the card is reset and proven with a GCC program. Exit 124.
+The same reset follows a job that somebody else killed, as the kernel does when memory runs out, or that `docker stop` ended. Exit 137 or 143. So a job starts only when its memory is free,
+and of all programs on this machine the kernel ends ours first. --own is for jobs that measure speed, see reserved(). The guard is left out of that, since it brings the model back.
+`run` refuses to start unless the probe says free, or while work/hw/release exists. Results of a job go to work/out/HW.
+
+The model comes back even if this program dies. A session holds a lock on work/hw/session.lock, which the kernel drops when the
+process ends for any reason. Before the model is stopped, a guard container starts and waits for that lock. Docker runs outside
+the login session, so the guard outlives it. Once it has the lock it stops job containers that are left and starts the model, unless the
+session already did. The card is always reset first, because a cut-off program leaves it unusable for the model. The guard does
+not outlive a restart of the machine or of Docker.
+The guard has one job, to bring the model back. So it uses nothing of the evidence tools, no exception ends it, and if a step breaks it goes on with the next.
+A program can leave the card damaged so that later ones, the model too, give wrong results without a word (HAZ-066). So the health check, a known GCC program and
+hazards/lasting.py --case health, runs before each start of the model and after each reset. If it fails, the file work/hw/damaged says so, and until a reset and a
+passed check nothing else starts: no job and no model. Then the model is asked a question with a known answer. If that is wrong it is stopped, the card
+is reset, and it starts again. test_guard.py plants a fault for each of these.
+V3 and V4 write their own evidence file into work/out/HW/evidence. With --check this program writes one for a job that does not,
+and it always writes one for a stalled job, which can no longer do so.
+Every run, reset, take, give and guard adds a line to work/hw/jobs.jsonl with what an evidence file needs: UTC time, exact command,
+commit, image ID, firmware version and the log. Seeds are part of the command; compiler names are in the log.
+"""
+import argparse, contextlib, getpass, fcntl, importlib.machinery, importlib.util, json, os, re, shutil, signal, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+_l = importlib.machinery.SourceFileLoader('probe', f'{HERE}/probe')
+probe = importlib.util.module_from_spec(importlib.util.spec_from_loader('probe', _l))
+_l.exec_module(probe)
+TREE = os.path.dirname(os.path.dirname(HERE))
+WORK = os.path.join(TREE.split('/work/wt/')[0], 'work')
+HW, OUT = probe.HW, f'{WORK}/out/HW'
+HOME = os.path.expanduser('~')
+DAMAGED = f'{HW}/damaged'
+HEALTH = ['checks/hw/hazards/lasting.py', '--card', '--case', 'health']
+LOCK = f'{HOME}/projects/tenstorrent/.git/tt_card.lock'  # the lock of bayes_vel/tt_run_locked.sh
+FAST = f'{HOME}/Pictures/pies/fast-model'
+SMI = os.environ.get('HW_SMI', f'{HOME}/.local/share/tenstorrent/bin/tt-smi')  # the guard uses the image's copy
+GAPS = f'{HW}/gaps.json'  # not in the tree: a run must not change the commit it tests
+LABEL = 'org.tenstorrent.tt-model=ttllvm-hw'
+IMAGE = 'tt-llvm-dev:latest'
+FLOOR = 60  # the host is shared and can be very slow for a while
+MINE = 'ttllvm-HW-'
+
+
+def say(*x):
+    print(time.strftime('%H:%M:%SZ', time.gmtime()), '[card]', *x, flush=True)
+
+
+def state():
+    return probe.classify(probe.signals())
+
+
+def out_of(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+
+
+def record(what, t0, image=None, **kw):
+    try:
+        _record(what, t0, image, **kw)
+    except Exception as e:      # a line in a log must not stop the model from coming back
+        say(f'no line in jobs.jsonl for {what}: {e!r}')
+
+
+def _record(what, t0, image, **kw):
+    fw = '/sys/class/tenstorrent/tenstorrent!0/'
+    row = {'what': what, 'utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t0)), 'seconds': round(time.time() - t0, 1), **kw,
+           'commit': out_of('git', '-C', TREE, 'rev-parse', 'HEAD'),
+           'changed_files': out_of('git', '-C', TREE, 'status', '--short').splitlines(),
+           'image': image and out_of('docker', 'image', 'inspect', '-f', '{{.Id}}', image),
+           'card': probe.read(fw + 'tt_card_type').strip(), 'firmware': probe.read(fw + 'tt_fw_bundle_ver').strip()}
+    with open(f'{HW}/jobs.jsonl', 'a') as f:
+        f.write(json.dumps(row) + '\n')
+
+
+def job_facts(image, cmd):
+    """What a check in the container needs for its own evidence. Only for `run`: nothing on the way to the model may need this import."""
+    sys.path.insert(0, f'{TREE}/tools/trace')
+    import compiler, evidence
+    return {'PKG': 'HW', **evidence.facts(image, card=True), **compiler.named_in(cmd)}
+
+
+def host():
+    """(GB of free memory, load) of this machine, which other work shares."""
+    free = re.search(r'^MemAvailable:\s+(\d+)', probe.read('/proc/meminfo'), re.M)
+    return int(free[1]) // 1048576 if free else 0, ' '.join(probe.read('/proc/loadavg').split()[:3])
+
+
+def enough_memory(mem, patience):
+    """Waits until a container with the limit mem, such as 14g, fits, and 8 GB more. False after `patience` seconds. On 2026-12-27 other work took all memory of the
+    machine, and the kernel ended the user's session and ours. A job that is ended halfway leaves the card unusable, so one that starts later is better."""
+    need, t0, said = int(mem.rstrip('g')) + 8, time.time(), False
+    while host()[0] < need:
+        if time.time() - t0 > patience:
+            say(f'{host()[0]} GB of memory are free, not the {need} that this needs')
+            return False
+        if not said:
+            say(f'{host()[0]} GB of memory are free, waiting for {need}')
+            said = True
+        time.sleep(5)
+    return True
+
+
+def docker(name, image, mem, extra, cmd, facts={'EVIDENCE': 'off'}, **kw):
+    a = ['docker', 'run', '--rm', '--init', '--name', name, *[x for k, v in facts.items() for x in ('-e', f'{k}={v}')], '--label', LABEL, '--network', 'none', '--cpus', '32',
+         '--memory', mem, '--memory-swap', mem, '--oom-score-adj', '800', '--user', f'{os.getuid()}:{os.getgid()}',
+         '--device', '/dev/tenstorrent', '-v', '/dev/hugepages-1G:/dev/hugepages-1G',
+         '-v', f'{TREE}:{TREE}:ro', '-v', f'{OUT}:{OUT}', '-w', TREE,
+         '-v', f'{WORK}/ref/models:/ref/models:ro',
+         '-e', 'HOME=/tmp/home', '-e', f'OUT={OUT}', '-e', f'PROGRESS={OUT}/progress', '-e', 'JOBS=32', *extra, image,
+         'bash', '-c', 'mkdir -p "$HOME"; exec "$@"', 'job', *cmd]
+    return subprocess.Popen(a, **kw)
+
+
+def lock():
+    """Held until this process ends."""
+    f = open(LOCK, 'a')
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        say('waiting for the card lock')
+        fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
+def ask(name, cmd, good, bad):
+    """Runs one check on the card. True or False as it says itself, False if it hangs, None if it ended without a verdict and so says nothing about the card."""
+    t0, name = time.time(), f'{MINE}{name}-{os.getpid()}'
+    try:
+        p = docker(name, IMAGE, '14g', [], cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            out = p.communicate(timeout=180)[0]
+        except subprocess.TimeoutExpired:
+            subprocess.run(['docker', 'kill', name], capture_output=True)
+            p.wait()
+            out = f'{bad}: no end after 180 s'
+        ok = True if p.returncode == 0 and good in out else False if bad in out else None
+    except Exception as e:
+        ok, out = None, repr(e)
+    record('verify', t0, IMAGE, command=cmd, passed=ok, output=out[-600:])
+    return ok, out
+
+
+def healthy():
+    """The health check. True, False, or None if it could not be made. False leaves the mark that stops everything else."""
+    try:
+        d = f'{OUT}/known-good'
+        os.makedirs(d, exist_ok=True)
+        for f in ('add_mul.cc', 'v3.h'):
+            with open(f'{TREE}/checks/v3/programs/{f}') as i, open(f'{d}/{f}', 'w') as o:
+                o.write(i.read())
+        got = [ask('verify', ['checks/v3/run.py', d, '--card'], 'V3 PASS', 'V3 FAIL'), ask('health', HEALTH, 'Lasting hazards PASS', 'Lasting hazards FAIL')]
+    except Exception as e:
+        got = [(None, repr(e))]
+    ok = False if any(x is False for x, _ in got) else True if all(x for x, _ in got) else None
+    if ok is False:
+        open(DAMAGED, 'w').close()
+    elif ok and os.path.exists(DAMAGED):
+        os.remove(DAMAGED)
+    say({True: 'health check passed', False: 'HEALTH CHECK FAILED: ', None: 'the health check could not be made: '}[ok] + ('' if ok else ' | '.join(o[-300:] for x, o in got if not x)))
+    return ok
+
+
+def reset(why):
+    """Reset and health check. Returns what healthy() says. False without a check if the card was marked damaged and the reset failed."""
+    t0 = time.time()
+    r = subprocess.run([SMI, '-r'], capture_output=True, text=True)
+    record('reset', t0, why=why, exit=r.returncode)
+    say(f'tt-smi -r ended with {r.returncode} in {time.time() - t0:.0f} s; probe: {" ".join(state())}')
+    if r.returncode and os.path.exists(DAMAGED):
+        return False
+    return healthy()
+
+
+def fit_for_model(checked=None):
+    """The card is free. May the model start? Only after a passed health check, with up to two resets on the way. If the check cannot be made at all, the card is
+    reset and the question to the model has to decide: a broken check is no reason to keep the model away, a failed one is."""
+    ok = checked if checked is not None else False if os.path.exists(DAMAGED) else healthy()
+    for _ in range(2):
+        if ok:
+            return True
+        ok = reset('the health check did not pass before the model\'s start')
+        if ok is None and not os.path.exists(DAMAGED):
+            say('the card is reset, but its health is not known. The answer of the model decides')
+            return True
+    return bool(ok)
+
+
+def stamp(p):
+    try:
+        return os.stat(p).st_mtime_ns
+    except OSError:
+        return None
+
+
+def forbidden(a):
+    """Why this job must not run: its compiler's folder has a file DO-NOT-USE. No answer from the check counts as a reason."""
+    if a.command == HEALTH:
+        return None      # GCC's program, and it must run whatever is broken here
+    try:
+        import compiler
+        return compiler.forbidden(' '.join([*a.command, *a.env]))
+    except Exception as e:
+        return f'cannot tell whether its compiler may be used: {e!r}'
+
+
+CORES = '112-127,240-255'      # 32 threads of the host, two whole groups with their own L3 cache
+
+
+@contextlib.contextmanager
+def reserved():
+    """The processors of CORES for this job alone. The integrator's script takes every other container of the project off them while work/hw/reserve exists, and says so
+    with work/hw/reserve.on. The user's programs can still run there, and memory is shared.
+    Without --own a job may use 32 processors but sees 256. tt-metal and vLLM start a thread for each, and the kernel stops them all for the rest of each 100 ms once they have
+    used 32 processors' share. With 16 users that made V7 up to five times slower (2026-12-28)."""
+    ask, on = f'{HW}/reserve', f'{HW}/reserve.on'
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit('stopped'))      # so that the processors are given back
+    def wait(there, why):
+        t = time.time()
+        while os.path.exists(on) != there:
+            if time.time() - t > 60:
+                sys.exit(f'{why}. The integrator starts the script that clears the processors {CORES} when asked. A speed measured now cannot be compared')
+            time.sleep(1)
+    wait(False, f'{on} was there before anybody asked and is still there after 60 s, so it says nothing')      # left by a script that ended, or by the job before this one
+    open(ask, 'w').close()
+    try:
+        wait(True, f'{on} did not appear in 60 s: the script that watches {ask} does not run')
+        yield
+    finally:
+        os.remove(ask)
+
+
+def run(a):
+    for f, why in (('release', 'the user wants the card'), ('session-over', 'the session that started this has died')):
+        if os.path.exists(f'{HW}/{f}'):
+            say(f'work/hw/{f} exists: {why}')
+            return 3
+    if os.path.exists(DAMAGED) and a.command != HEALTH:
+        say('work/hw/damaged exists: a health check failed. First `card reset`')
+        return 3
+    why = forbidden(a)
+    if why:
+        say(f'refused, {why}')
+        return 3
+    if not enough_memory(a.mem, a.patience):
+        say(f'{a.name} is not started')
+        return 3
+    held = lock()
+    s = state()
+    if s[0] != 'free':
+        say('the card is not free:', *s)
+        return 3
+    free, load = host()
+    os.makedirs(OUT, exist_ok=True)
+    progress = f'{OUT}/progress'
+    if os.path.exists(progress):
+        os.remove(progress)
+    known = json.load(open(GAPS)) if os.path.exists(GAPS) else {}
+    g = known.get(a.kind or a.name)
+    limit = {k: max(FLOOR, round(10 * g[k], 1)) if g else a.first for k in ('start', 'run')}
+    name = f'ttllvm-HW-{"v7-own-" if a.own else ""}{a.name}-{os.getpid()}'      # the integrator's script leaves ttllvm-HW-v7* on CORES and moves all others away
+    log = a.log or f'{HW}/logs/{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}-{a.name}.log'
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    extra = [x for v in a.volume for x in ('-v', v)] + [x for e in a.env for x in ('-e', e)] + (['--cpuset-cpus', CORES] if a.own else [])
+    say(f'{a.name}: limits {limit}, {free} GB of memory free, load {load}, log {log}')
+    t0 = time.time()
+    with open(log, 'w') as out:
+        p = docker(name, a.image, a.mem, extra, a.command, job_facts(a.image, a.command), stdout=out, stderr=subprocess.STDOUT)
+    seen, last, gap, phase, n, stalled = None, time.time(), {'start': 0, 'run': 0}, 'start', 0, False
+
+    def tell():
+        with open(f'{HW}/job.json.new', 'w') as f:
+            json.dump({'name': a.name, 'container': name, 'progress': progress, 'started': t0, 'limit': limit[phase]}, f)
+        os.replace(f'{HW}/job.json.new', f'{HW}/job.json')
+    tell()
+    while p.poll() is None:
+        time.sleep(0.05)
+        now = stamp(progress)
+        if now != seen:
+            gap[phase], last, seen, n = max(gap[phase], time.time() - last), time.time(), now, n + 1
+            if phase == 'start':
+                phase = 'run'
+                tell()
+        elif time.time() - last > limit[phase]:
+            stalled = True
+            break
+    if stalled:
+        say(f'{a.name} STALLED: no progress for {time.time() - last:.0f} s after "{probe.read(progress).strip()}"; probe: {" ".join(state())}')
+        w = docker(f'{name}-where', IMAGE, '14g', [], ['checks/hw/where.py'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            text = w.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            subprocess.run(['docker', 'kill', f'{name}-where'], capture_output=True)
+            text = 'where.py did not answer in 60 s'
+        with open(log + '.where', 'w') as f:
+            f.write(text)
+        say(f'where the processors are: {log}.where\n' + '\n'.join(text.splitlines()[-4:]))
+        subprocess.run(['docker', 'kill', name], capture_output=True)
+        p.wait()
+    os.remove(f'{HW}/job.json')
+    rc = 124 if stalled else p.returncode
+    cut = rc in (137, 143)      # SIGKILL or SIGTERM that did not come from here: the kernel out of memory, `docker stop`, or somebody. The programs on the card were not ended either way
+    record('run', t0, a.image, job=a.name, command=a.command, options=extra, memory=a.mem, memory_free_before=free, load_before=load, exit=rc, stalled=stalled, cut_off=cut, steps=n,
+           last_progress=probe.read(progress).strip(), gap_start=round(gap['start'], 2), gap_run=round(gap['run'], 2), log=log)
+    if a.command == HEALTH:
+        if rc:
+            open(DAMAGED, 'w').close()
+        elif os.path.exists(DAMAGED):
+            os.remove(DAMAGED)
+    if a.check or stalled or cut:
+        import evidence
+        os.environ.update(PKG='HW', OUT=OUT, **evidence.facts(a.image, card=True))
+        text = probe.read(log)
+        fails = [l for l in text.splitlines() if l.startswith('FAIL')] or [f'exit code {rc}'] if rc else []
+        if stalled:
+            fails.insert(0, f'stalled after "{probe.read(progress).strip()}", no progress for {limit[phase]} s')
+        if cut:
+            fails.insert(0, f'ended from outside after "{probe.read(progress).strip()}" ({"SIGKILL" if rc == 137 else "SIGTERM"}), {host()[0]} GB of memory free just after. This says nothing about the program')
+        who = sorted(set(re.findall(r'GCC: \([^)]*\) [\d.]+|clang version [^\n,]*', text)))
+        end = [l for l in text.splitlines() if re.match(r'(V\d\w*|===)', l)][-3:]
+        evidence.write(a.check or a.name.replace('-', '_'), target='card', seed=a.seed, counts={'commands': 1, 'progress_steps': n}, failures=fails,
+                       ids=[i for i in a.ids.split(',') if i], log=log, started=t0,
+                       notes='The job: ' + ' '.join(a.command) + f'\nThe host before it: {free} GB of memory free, load {load}' + '\nIts summary: ' + ' | '.join(end) +
+                             '\nCompilers the check read from the binaries, as printed in its log: ' + (', '.join(who) or 'none printed'))
+    if a.record and p.returncode == 0 and n:
+        k = known.setdefault(a.kind or a.name, {'start': 0, 'run': 0})
+        for x in gap:
+            k[x] = round(max(k[x], gap[x]), 2)
+        os.makedirs(os.path.dirname(GAPS), exist_ok=True)
+        with open(GAPS, 'w') as f:
+            json.dump(known, f, indent=1, sort_keys=True)
+            f.write('\n')
+    say(f'{a.name}: exit {rc} in {time.time() - t0:.0f} s, {n} steps, longest gap {gap["start"]:.1f} s to the first and {gap["run"]:.2f} s after')
+    if stalled or cut:
+        return rc if reset(f'{a.name} ' + ('stalled' if stalled else 'was ended from outside')) else 125
+    held.close()
+    return rc
+
+
+def take():
+    s = state()
+    while s[0] in ('model-busy', 'model-loading'):
+        say(*s)
+        time.sleep(3)
+        s = state()
+    if s[0] == 'free':
+        return True
+    if s[0] != 'model-idle':
+        say('cannot take the card:', *s)
+        return False
+    args = json.loads(out_of('docker', 'inspect', '-f', '{{json .Args}}', probe.MODEL))
+    was = {k: args[args.index(f'--{k}') + 1] for k in ('context', 'mtp')}
+    with open(f'{HW}/model-args.json', 'w') as f:
+        json.dump({'settings': was, 'args': args}, f, indent=1)
+    s = state()
+    if s[0] != 'model-idle':
+        return take()
+    say('model idle, stopping it; settings', was)
+    t0 = time.time()
+    subprocess.run([FAST, 'stop'], check=True)
+    while state()[0] != 'free':
+        time.sleep(0.2)
+    record('take', t0, settings=was)
+    say(f'card free after {time.time() - t0:.0f} s')
+    return True
+
+
+def settings():
+    try:
+        with open(f'{HW}/model-args.json') as f:
+            return json.load(f)['settings']
+    except Exception as e:
+        say(f'the settings of the model cannot be read ({e!r}), using those of 2026-12-27')
+        return {'context': '131072', 'mtp': '0'}
+
+
+def start_model(was):
+    t0 = time.time()
+    r = subprocess.run([FAST, 'start'], env=dict(os.environ, CONTEXT=was['context'], MTP=was['mtp']), capture_output=True, text=True)
+    say(f'fast-model start {was}: exit {r.returncode} in {time.time() - t0:.0f} s: {(r.stdout + r.stderr).strip()[-300:]}')
+    # The script waits 3 minutes. On a loaded host the model needs longer, and then goes on loading.
+    while state()[0] in ('model-loading', 'model-stalled') and time.time() - t0 < 900:
+        time.sleep(1)
+    return r.returncode
+
+
+def give(checked=None):
+    """Start the model on a healthy card and accept it only once it answers a question correctly. If not, stop it, reset the card and try once more.
+    checked: the health check has just been made, with this result."""
+    was = settings()
+    for attempt in (1, 2):
+        t0, code = time.time(), None
+        s = state()
+        while s[0] == 'model-loading':
+            time.sleep(1)
+            s = state()
+        if s[0] == 'model-busy':
+            say('the model is at work:', *s)
+            return True
+        if s[0] == 'free':
+            if not fit_for_model(checked):
+                break
+            code = start_model(was)
+        ok = state()[0].startswith('model') and answers()
+        s = state()
+        record('give', t0, settings=was, exit=code, answers=ok, probe=s)
+        say('probe:', *s)
+        if ok:
+            return True
+        if not s[0].startswith('model') or attempt == 2 and ok is None:
+            break
+        while state()[0] == 'model-busy' and time.time() - t0 < 1200:     # let a request end, even if its answer is wrong
+            time.sleep(1)
+        if state()[0] == 'model-busy':
+            break
+        say('stopping the model')
+        subprocess.run([FAST, 'stop'])
+        if attempt == 2:        # no server is better than one that gives wrong answers without a word
+            break
+        while state()[0].startswith('model') or state()[0] == 'held':
+            time.sleep(0.5)
+        checked = reset('the model did not answer rightly after our jobs')
+    say('THE MODEL IS NOT BACK')
+    return False
+
+
+def answers():
+    """The engine can answer /health and still write garbage after other programs used the card, so ask it something with a known answer. None: no answer at all."""
+    import urllib.request
+    q = {'model': 'tt-hous/qwen4-35b-a3b-p150-regen', 'max_tokens': 400, 'temperature': 0,
+         'messages': [{'role': 'user', 'content': 'What is 17 + 25? Reply with only the number.'}]}
+    r = urllib.request.Request('http://127.0.0.1:8001/v1/chat/completions', json.dumps(q).encode(), {'content-type': 'application/json'})
+    try:
+        m = json.load(urllib.request.urlopen(r, timeout=120))['choices'][0]['message']
+        ok = (m.get('content') or '').strip().rstrip('.') == '42'
+    except Exception as e:
+        say('the model does not answer:', repr(e))
+        return None
+    say('test question answered ' + ('correctly' if ok else 'WRONGLY: ' + repr(m)[:300]))
+    return ok
+
+
+def start_guard():
+    """Start the guard and wait until it is watching. It gets Docker's socket, as the user's own account has, and no more rights."""
+    ready, name = f'{HW}/guard-ready', f'{MINE}guard'
+    if os.path.exists(ready):
+        os.remove(ready)
+    os.makedirs(f'{HW}/guard-bin', exist_ok=True)
+    with open(f'{HW}/guard-bin/docker', 'w') as f:  # the host's client needs the host's C library
+        f.write('#!/bin/bash\nunset LD_LIBRARY_PATH\nexec /hostlib/ld-linux-x86-64.so.2 --library-path /hostlib /docker "$@"\n')
+    os.chmod(f'{HW}/guard-bin/docker', 0o755)
+    git = out_of('git', '-C', TREE, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+    # USER: the container knows no name for this user, and evidence.facts() asks for one. Without it the guard died before it gave the model back (01:51:06Z)
+    ro = [f'{p}:{p}:ro' for p in (TREE, git, os.path.dirname(FAST), f'{HOME}/.cache/huggingface')]
+    ro += ['/usr/bin/docker:/docker:ro', '/usr/lib/x86_64-linux-gnu:/hostlib:ro']
+    sock = '/var/run/docker.sock'
+    subprocess.run(['docker', 'run', '-d', '--rm', '--init', '--name', name, '--network', 'host', '--pid', 'host', '--memory', '1g',
+                    '--user', f'{os.getuid()}:{os.getgid()}', '--group-add', str(os.stat(sock).st_gid), '-v', f'{sock}:{sock}',
+                    *[x for v in ro for x in ('-v', v)], '-v', f'{HW}:{HW}', '-v', f'{OUT}:{OUT}', '-v', f'{LOCK}:{LOCK}', '--device', '/dev/tenstorrent',
+                    '-e', f'HOME={HOME}', '-e', f'USER={getpass.getuser()}', '-e', f'HW_DIR={HW}', '-e', 'HW_SMI=/opt/venv/bin/tt-smi', IMAGE,
+                    'bash', '-c', f'PATH={HW}/guard-bin:$PATH exec {TREE}/checks/hw/card guard >> {HW}/guard.log 2>&1'],
+                   check=True, stdout=subprocess.DEVNULL)
+    t = time.time()
+    while not os.path.exists(ready):
+        if time.time() - t > 60:
+            sys.exit(f'the guard did not start, see work/hw/guard.log. The model was not touched')
+        time.sleep(0.1)
+
+
+def tried(f, *args):
+    """One step of the guard. What breaks here is said and gone past."""
+    try:
+        return f(*args)
+    except Exception as e:
+        say(f'{f.__name__} broke, going on: {e!r}')
+
+
+def clear_card():
+    """Stops the containers that the dead session left, waits until nothing holds the card, and takes the lock."""
+    left = [n for n in out_of('docker', 'ps', '--filter', f'label={LABEL}', '--format', '{{.Names}}').splitlines() if n.startswith(MINE)]
+    for n in left:
+        subprocess.run(['docker', 'kill', n], capture_output=True)
+    held, t0 = lock(), time.time()      # a `card run` that outlived its session lets go of it now that its container is gone
+    while state()[0] in ('held', 'job-running', 'job-stalled') and time.time() - t0 < 120:
+        time.sleep(0.5)
+    return held
+
+
+def guard():
+    state()  # everything it needs must work before the session goes on
+    with open(f'{HW}/session.lock') as f:
+        open(f'{HW}/guard-ready', 'w').close()
+        say('watching')
+        fcntl.flock(f, fcntl.LOCK_EX)
+    s = tried(state) or ('unknown', '')
+    if s[0] in ('model-idle', 'model-busy'):
+        say('the session is over and the model is back:', *s)
+        return 0
+    t0 = time.time()
+    say('the session ended without a working model:', *s)
+    open(f'{HW}/session-over', 'w').close()
+    held = tried(clear_card)
+    checked = tried(reset, 'the session died')
+    ok = tried(give, checked)
+    if ok is None and not os.path.exists(DAMAGED):      # something in give() broke. The last means: start it as the user would, and ask
+        say('starting the model the plain way')
+        tried(start_model, settings())
+        ok = tried(answers)
+    record('guard', t0, model_back=bool(ok))
+    return 0 if ok else 1
+
+
+def session(script):
+    t0 = time.time()
+    while f'{MINE}guard' in out_of('docker', 'ps', '-a', '--format', '{{.Names}}').splitlines():  # it ends just after its session
+        if time.time() - t0 > 30:
+            say('another session is running, or its guard is still at work')
+            return 3
+        time.sleep(0.2)
+    held = open(f'{HW}/session.lock', 'a')
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        say('another session is running')
+        return 3
+    for f in ('session-over', 'job.json'):
+        if os.path.exists(f'{HW}/{f}'):
+            os.remove(f'{HW}/{f}')
+    if not enough_memory('14g', 3600):      # before the model is touched
+        return 3
+    start_guard()
+    with open(f'{HW}/session.pid', 'w') as f:
+        f.write(str(os.getpid()))
+    if not take():
+        return 3
+    t, rc = time.time(), 1
+    try:
+        rc = subprocess.run(['bash', script], cwd=TREE).returncode
+    finally:
+        say(f'the card was in use for {time.time() - t:.0f} s')
+        ok = give()
+    return rc if ok else 1
+
+
+def remove(folders):
+    """A folder that a running job works in was deleted by hand on 2026-12-28, and the run was lost. Every container of this project that is mine has the whole of OUT, so any of them counts."""
+    paths = [os.path.realpath(f) for f in folders]
+    if any(not p.startswith(os.path.realpath(OUT) + '/') for p in paths):
+        say('not removing: only folders inside', OUT)
+        return 3
+    if busy := [n for n in out_of('docker', 'ps', '--format', '{{.Names}}').splitlines() if n.startswith(MINE) and n != f'{MINE}guard']:
+        say('not removing: these run and may use it:', *busy)
+        return 3
+    for p in paths:
+        shutil.rmtree(p)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='what', required=True)
+    r = sub.add_parser('run')
+    r.add_argument('--name', required=True)
+    r.add_argument('--kind', help='name under which the gaps are kept, if not --name')
+    r.add_argument('--first', type=float, default=120, help='stall limit in seconds while no gap is known')
+    r.add_argument('--no-record', dest='record', action='store_false')
+    r.add_argument('--image', default=IMAGE)
+    r.add_argument('--mem', default='14g')
+    r.add_argument('--own', action='store_true', help='on processors that no other container of this project uses. For every job that measures a speed of the host')
+    r.add_argument('--patience', type=float, default=600, help='seconds to wait for free memory, the limit of --mem and 8 GB more. The model is away for as long')
+    r.add_argument('--log')
+    r.add_argument('--check', help='write an evidence file under this name')
+    r.add_argument('--ids', default='')
+    r.add_argument('--seed')
+    r.add_argument('-v', '--volume', action='append', default=[])
+    r.add_argument('-e', '--env', action='append', default=[])
+    r.add_argument('command', nargs='+')
+    sub.add_parser('session').add_argument('script')
+    sub.add_parser('remove').add_argument('folder', nargs='+')
+    for x in ('give', 'guard', 'reset'):
+        sub.add_parser(x)
+    a = ap.parse_args()
+    os.makedirs(HW, exist_ok=True)
+    if a.what == 'run':
+        with reserved() if a.own else contextlib.nullcontext():
+            return run(a)
+    if a.what == 'remove':
+        return remove(a.folder)
+    if a.what == 'reset':
+        if os.path.exists(f'{HW}/session-over'):      # the guard resets the card itself. A script that outlived its session must not hold it up
+            say('not resetting: the session that started this has died')
+            return 3
+        held = lock()
+        s = state()
+        if s[0] not in ('free', 'card-dead'):
+            say('not resetting:', *s)
+            return 3
+        return 0 if reset('asked for') else 1
+    return {'give': lambda: 0 if give() else 1, 'guard': guard, 'session': lambda: session(a.script)}[a.what]()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

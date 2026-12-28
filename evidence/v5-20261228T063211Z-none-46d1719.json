@@ -1,0 +1,48 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "B2",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --full --sets ttlab",
+ "seed": null,
+ "started": "2026-12-28T06:32:11Z",
+ "seconds": 7.2,
+ "counts": {
+  "ttlab": 17
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "46d1719b0eb45121291a8f4fb061d2fd48d47ceb",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "399409c9582b6111b9123be64cf37878828972ba",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "8cc48b035294f7616ee3651d15092e220c4dcad43a38de4821fdbb9d882fb137",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 17
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "ttlab: 17 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T063211Z-none-46d1719.log",
+  "sha256": "48ebcff738080e0120358e75965d7e120c12be7f755c226ee2aa59b545432905",
+  "bytes": 83
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "format": 1,
+ "check": "v3.planted",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/run.py --faults",
+ "seed": 1,
+ "started": "2026-12-28T00:29:39Z",
+ "seconds": 87.7,
+ "counts": {
+  "programs": 4000,
+  "passed": 4,
+  "inputs per program": 4,
+  "merge found": 453,
+  "merge missed": 1,
+  "merge no effect": 232,
+  "merge by model": 453,
+  "move found": 70,
+  "move missed": 1,
+  "move no effect": 539,
+  "move by model": 70,
+  "operand found": 431,
+  "operand missed": 7,
+  "operand no effect": 255,
+  "operand by model": 431,
+  "else found": 329,
+  "else missed": 6,
+  "else no effect": 263,
+  "else by model": 329
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "7c2250223299a481222d22c825ee06055041b98f",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2096f8f78efdfdc0ee2b9fd9565bfd86c1f1b259",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3343
+   }
+  },
+  "test": {
+   "program": "checks/v3/gen/bad/g++",
+   "sha256": "bd1f7517aa503936dae683a09e3bc01695409ff114a71bd810e6da81ac2ed668",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3343
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.planted-20261228T002939Z-simulator-7c22502.log",
+  "sha256": "b448cc1b1f9e3bac8bab73f97f4c2f6d36b888b63133daa09e46a6f826a110a0",
+  "bytes": 2150
+ },
+ "missing": {
+  "ids": "the check named no IDs"
+ }
+}

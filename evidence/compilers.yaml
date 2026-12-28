@@ -1,0 +1,105 @@
+# Which LLVM commit each compiler was built from. LLVM is built without its commit in the version text, so the SHA-256 of the program is what
+# names it for certain. tools/trace/trace.py shows the commit beside each result, and evidence.write puts it into new records.
+#
+# A row is added when a compiler is frozen for use, from its file `llvm-commit`. Rows are not changed afterwards.
+#   sha256    of the file behind clang++, which is called clang-24
+#   commits   full hashes. Several, if they build the same program
+#   note      optional
+# Keep this form, one field to a line: evidence.py reads it without a YAML library.
+
+- sha256: 3df7cb1feed7d0eeb85f15f688baed43587ce109f6f1a9666ccdba0d5073339a
+  commits: [2096f8f78efdfdc0ee2b9fd9565bfd86c1f1b259]
+  note: "K1, the foundation"
+
+- sha256: 562fe22c5032c9d0a9f6623ff5e24c46a62c501043db9e280b84e31f042a51f7
+  commits: [72df6accc76d966d1baafd0bd9915b7fd223cd88, 7dd5a96a5f232eb523a44ea4e52e243361f8face]
+  note: "B1 and the first parts of B4 and B6. The two commits differ in one test file, so they build the same program"
+
+- sha256: 7a40bbd2d3c47347e56af01f0403d2a4868dfb2cf214797aa250edaba0125f6f
+  commits: [1bc2c722bbfb37fd2d91e695790aefa433045efd]
+  note: "B2 and B3, first parts, and B5"
+
+- sha256: 37fe1d65ec770341902b24fc8b7e8c69f462c4b4a25ec453f0860dfa9d4caf1c
+  commits: [65b538b26635eb5c2a9b82338f822a94d2515ffa]
+
+- sha256: a90a6a1ddc44f8c54240b43357f94c453f7168a794293aeb74cd526d34599cf9
+  commits: [b2df96cf6176b54425e83723699eb5c8df51982b]
+
+- sha256: 291d5081582c8dc8785727d4e5ea26e700cdd9f9bb7b882b959d0c9746dccc1a
+  commits: [85e6ca5960cb1fe8473777c4b2efb50e792b2202]
+  note: "built the first complete programs that ran on the card"
+
+- sha256: c45f5e2a334caef9570aef640d4a45fcb0e0d2d182a2982dab91959c2590aece
+  commits: [fe381a876663a68bbd83cbd237895f392220f341]
+  note: "B6, second part"
+
+- sha256: e87497d660511132c52e5ee7b200d2c6ee0b9c0e555bcf564e77e1213d50c0a6
+  commits: [c7fa02af7971a03447f6cc0f1ecbbe5d687459d8]
+  note: "do not use. It can make wrong code for table lookups (FND-047)"
+
+- sha256: a641a46d0f39af84ea8237148a364b13aad0214682a55200ac312e388c7ba468
+  commits: [bb30de700b85a3e2a455348ea26b1ab9c7628058]
+  note: "repairs of the waits in foreign threads (FND-043) and of table lookups (FND-047). On the card since 2026-12-27"
+
+- sha256: 4141b7731aa76a11d88f29b0bbe520c9282131d37420827064927a1f26cd9507
+  commits: [aeeb4e9eb714989892fcbf583b9cc9fd0f447bc9]
+  note: "B2: programs with addresses of code load (FND-044), more inlining in loops"
+
+- sha256: 45dfe3cfc461f94b41a8b186d9ef17101fa3606162c08cd3e265d112e3fc1cac
+  commits: [7a7ab88a82644fa25b378dee4e55292be38ce3eb]
+  note: "for brisc and ncrisc only: B2's settings for inlining in loops. The repairs of the scheduler and of what counts as a wait are missing"
+
+- sha256: e4e0e193468a3b569cdad9837eb5229e5db5017d7b41eca365b6255e3c5862b1
+  commits: [a4755ced3a13305f65f2149e5de7f85250db55c9]
+  note: "`tensix` after B3's registers and scheduler. The integrator's full run on the simulator, never on the card"
+
+- sha256: 4bc4bb48225de6342f4d83aabaebbb73b2fc4ac58e5ee0d4ef192a8792b9afcc
+  commits: [26334d34871f632dbdee120201d5b1202b908ed8]
+  note: "B1, B2, B4 and B6 with C1's merging rules: dst_reg++ (FND-053), pushed words (FND-049) and held stores (FND-054) repaired. The integrator's full run on the simulator passed; for the rehearsal of G1"
+
+- sha256: 1581e540978f0304c8017379337e29945360fad116d1fead96965f4b4738a592
+  commits: [587a783c0d27cb2492a0c0aee5a6d71ebc7c552d]
+  note: "B4's repairs for pushed instructions and ROW_MASK (FND-057), B6's for words that nobody can read. The integrator's full run on the simulator, rel5. Loads the same bytes as 26334d348 for all of V5"
+
+- sha256: 1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764
+  commits: [e79706929f1b668a5b8df7c69b8c6592824f4e45]
+  note: "C1's repair of L11 (FND-058) and B6's recordings that nothing is seen to play. The integrator's full run on the simulator, rel6. 141 of 10,971 programs of V5 differ from 587a783c0, recursive_tbd's math program among them. Frozen for the next rehearsal on the card"
+
+- sha256: 9ad5a19d2859e52fc051386fbbf3238923ac4cc29767f88797ad3241a2ae4153
+  commits: [9231e7c36ed62aa8f5518610255a07f59bccb1b8]
+  note: "B3's second part and the operands of SFPSHFT2's group forms. The integrator's full run on the simulator, rel7. Loads the same bytes as e79706929 for all of V5. Frozen for the card"
+
+- sha256: f5b49e60af20a9b61c3bcd3543cf41ec80d5d3269a632272aeb3cef70789cf56
+  commits: [7fb40750f28abc46dc65bd2aabc229e5557a729c]
+  note: "A load of one half of a register keeps its old value. The integrator's full run on the simulator, rel8. Loads the same bytes as 9231e7c36 for all of V5. Frozen for the card"
+
+- sha256: 0337ea0207333499a5ac3814e02d09539e9074728a811a9c05b3baf203d71087
+  commits: [81d19e4bbc13c118e6e6e79c9996a6cfd3511a22]
+  note: "9231e7c36 with C1's trial of the latency of loads from L1, for one measurement on the card. Never merged. Without TRIAL_L1 in the environment it builds what 9231e7c36 builds"
+- sha256: a86b3068ceef356f15460dbd7424bedb97e611968be6ba498ee22b62aa7f20e7
+  commits: [c6003bb2c0f6df6344707918a4ed2b9ab4076a26]
+  note: "B5's errors for vectors that were never set, after inlining. The integrator's full run on the simulator, rel9. Loads the same bytes as 7fb40750f for all of V5"
+
+- sha256: 950d1cf3e4cc6bb1c152ab1031ca46d190c69098d03b6062ac7ea6d3949a56fb
+  commits: [d814b8df6fda9e9bdf34c829b891925bcac39a04]
+  note: "B3's repair: values can change places at a group. The integrator's full run on the simulator, rel10. Loads the same bytes as c6003bb2c for all of V5. Frozen for the card"
+
+- sha256: d52edae6578e145e00059ab1b0b3eb0be2baf31861fbfa004a0895aa7a590afa
+  commits: [d475164af30ab18fa7958869d2553949de69095f]
+  note: "C1's load latency: 8 cycles for a load that can reach L1. The integrator's full run on the simulator, rel11. 7,316 of 10,971 programs of V5 differ from d814b8df6. It still has the wrong code that T1 found on 2026-12-28 with values in fixed registers. Frozen for the measurement on the card"
+
+- sha256: cdfbc5dc742729c3933417a042730109207ef0b67cfa6b26c9da5dccbc614d3c
+  commits: [87a2c4fa2108b08c553a0d35d2d7e143988f627f]
+  note: "C1's #pragma GCC optimize and B5's tests. The integrator's full run on the simulator, rel12. Loads the same bytes as d475164af for all of V5. It still has the wrong code that T1 found on 2026-12-28 with values in fixed registers. Not frozen"
+
+- sha256: e5adf7f66c572f18672fce3dee82bcb3c3cfb242771fe63916b2650112b0f7b4
+  commits: [43474d9ba1de4856894d814f0880e56eac153f86]
+  note: "B3's repair for registers that a program shares with raw code, and B6's checks of recordings. The integrator's full run on the simulator, rel13. 48 of 10,988 programs of V5 differ from 87a2c4fa2. Two causes of wrong code with raw code between SFPI are open (T1's --raw). Not frozen"
+
+- sha256: 11723c09b722972edf499791c578895502c859e62bc268f8e7bbf826b7c6bab4
+  commits: [e0cb24eeee45d677afd29b65922477e08406c58f]
+  note: "C1's repair for -g. The integrator's full run on the simulator, rel14. One program of V5 differs from 43474d9ba, a glue_step of Inkling, which FND-064 names. The same two causes are open. Not frozen"
+
+- sha256: 61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298
+  commits: [2327fc593284aa46db367367cf821a6297d15146]
+  note: "C1's MRG-027: a loaded -1.0 in a sum comes from L10. The integrator's full run on the simulator, rel15. One program of V5 differs from e0cb24eee, recursive_tbd's math program. Two causes of wrong code with raw code between SFPI are open (T1's --raw). Not frozen"

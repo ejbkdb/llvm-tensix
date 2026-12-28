@@ -1,0 +1,49 @@
+{
+ "format": 1,
+ "check": "late_predict",
+ "result": "fail",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/hw/late/predict.py work/out/HW/20261227T223512Z-generated.log",
+ "seed": 42,
+ "started": "2026-12-27T22:37:25Z",
+ "seconds": 140.4,
+ "counts": {
+  "programs": 955,
+  "wrong_on_the_card": 31,
+  "with_a_pair": 63,
+  "word_as_predicted": 30
+ },
+ "failures": [
+  "card_l6_d6_05c05d0dfffa: the model says wrong, the card says the opposite. Pairs: {'HAZ-008': 4}",
+  "card_l5_d6_f1483566ee90: dst_reg[4] lane 0 is 3b800000 in the model and 47800000 on the card"
+ ],
+ "ids": [
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009"
+ ],
+ "repo": {
+  "commit": "8e053e18862d2891de6a39ca865375427ba6edf6",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "card run: 20261227T223512Z-generated.log",
+ "log": {
+  "name": "late_predict-20261227T223725Z-none-8e053e1.log",
+  "sha256": "67455418d7a19f29a766fc36ab36e9a87583f341deb9abbaafac0adb07b4dc35",
+  "bytes": 434
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

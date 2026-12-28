@@ -1,0 +1,55 @@
+{
+ "format": 2,
+ "check": "v1.elfs",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v1/run.py --cc work/llvm/MAIN/build/bin/clang++ --elfs /ref/kernels/inkling /ref/kernels/qwen",
+ "seed": null,
+ "started": "2026-12-28T16:47:57Z",
+ "seconds": 70.9,
+ "counts": {
+  "kernels": 10914,
+  "instructions": 1188144
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "694835845291264349a119123cd05cc2ef7686ea",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v1.elfs-20261228T164757Z-none-6948358.log",
+  "sha256": "9cf6c4146f63c44ef7790173ae33349854a0ace58b5eef18cf23dc8137ea04a7",
+  "bytes": 75
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

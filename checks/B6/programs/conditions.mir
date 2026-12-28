@@ -1,0 +1,106 @@
+# Kept from a random run, see FIXED in checks/B6/fuzz.py. Two paths push a STALLWAIT with different conditions, and both cover the pair behind it.
+--- |
+  target triple = "riscv32"
+  @__instrn_buffer = external global [0 x i32]
+  define void @main() { ret void }
+...
+---
+name: main
+tracksRegLiveness: true
+body: |
+  bb.0:
+    successors: %bb.1
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17, $x27
+
+    $x27 = LUI 665608
+    $x27 = ADDI $x27, -1
+    REPLAY 0, 32, 0, 1, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h0>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h1>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h2>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h3>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h4>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h5>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h6>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h7>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h8>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h9>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h10>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h11>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h12>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h13>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h14>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h15>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h16>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h17>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h18>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h19>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h20>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h21>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h22>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h23>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h24>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h25>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h26>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h27>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h28>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h29>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h30>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h31>
+    TTINSN 33554432, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h32>
+  bb.1:
+    successors: %bb.2, %bb.5
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17, $x27
+
+    REPLAY 12, 3, 0, 0, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h33>
+    REPLAY 12, 3, 0, 0, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h34>
+    $x0 = ADDI $x0, 0
+    REPLAY 19, 2, 1, 1, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h35>
+    $x12 = LUI target-flags(riscv-hi) @__instrn_buffer
+    SW $x27, $x12, target-flags(riscv-lo) @__instrn_buffer, pre-instr-symbol <mcsymbol h36> :: (volatile store (s32) into @__instrn_buffer)
+    TTINSN 637534208, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h37>
+    REPLAY 19, 2, 0, 0, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h38>
+    REPLAY 19, 2, 0, 0, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h39>
+    $l1 = SFPCAST $l7, 14, implicit-def $sfpcfg, implicit $lanemask, implicit $sfpcfg, pre-instr-symbol <mcsymbol c40>
+    $x0 = ADDI $x0, 0
+    BNE $x8, $x0, %bb.5
+  bb.2:
+    successors: %bb.3, %bb.5
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17, $x27
+
+    $x27 = LUI 665608
+    $x27 = ADDI $x27, -5
+    REPLAY 22, 1, 1, 1, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h41>
+    SFPAND $l1, $l2, $l0, 0, implicit $lanemask, pre-instr-symbol <mcsymbol c42>
+    SFPCONFIG 4, 0, 0, implicit-def $lanemask, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, pre-instr-symbol <mcsymbol c43>
+    REPLAY 22, 1, 0, 0, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h44>
+    BNE $x8, $x0, %bb.5
+  bb.3:
+    successors: %bb.4, %bb.1
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17, $x27
+
+    SFPLOAD $l7, 0, 8, 0, implicit $lanemask, pre-instr-symbol <mcsymbol c45>
+    REPLAY 19, 1, 0, 0, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h46>
+    $x0 = ADDI $x0, 0
+    $x13 = LUI 1048304
+    $x13 = ADDI $x13, 288
+    SW $x10, $x13, 0, pre-instr-symbol <mcsymbol h47>
+    $l1 = SFPMUL $l7, $l1, 10, implicit $lanemask, pre-instr-symbol <mcsymbol c48>
+    $x0 = ADDI $x0, 0
+    BNE $x8, $x0, %bb.1
+  bb.4:
+    successors: %bb.5
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17, $x27
+
+    $x11 = LUI 664064
+    $x11 = ADDI $x11, 16
+    $x12 = LUI target-flags(riscv-hi) @__instrn_buffer
+    SW $x11, $x12, target-flags(riscv-lo) @__instrn_buffer, pre-instr-symbol <mcsymbol h49> :: (volatile store (s32) into @__instrn_buffer)
+    BNE $x8, $x0, %bb.5
+  bb.5:
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17, $x27
+
+    TTINSN 2726299648, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h50>
+    TTINSN 939524096, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h51>
+    SFPOR $l1, $l1, $l1, 0, implicit $lanemask, pre-instr-symbol <mcsymbol c52>
+    PseudoRET
+...

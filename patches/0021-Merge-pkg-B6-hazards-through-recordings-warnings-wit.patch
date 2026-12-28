@@ -1,0 +1,502 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 19:13:16 -0700
+Subject: [PATCH] Merge pkg/B6: hazards through recordings, warnings with a group of their own
+
+- [B6] Follow every hazard through a recording that is executed at once
+- [B6] Warnings say what the pass cannot know and what to write
+- [B6] [clang] Put warnings of the backend about unsupported code into a group
+- [B6] Keep a hazard from before a recording apart from one inside
+- [B6] Test the waits around words that are built at run time, from IR
+---
+diff --git a/clang/include/clang/Basic/DiagnosticFrontendKinds.td b/clang/include/clang/Basic/DiagnosticFrontendKinds.td
+index b6d02797b61c..a4516a655404 100644
+--- a/clang/include/clang/Basic/DiagnosticFrontendKinds.td
++++ b/clang/include/clang/Basic/DiagnosticFrontendKinds.td
+@@ -92,7 +92,8 @@ def note_fe_backend_invalid_loc : Note<"could "
+   "not determine the original source location for %0:%1:%2">, BackendInfo;
+ 
+ def err_fe_backend_unsupported : Error<"%0">, BackendInfo;
+-def warn_fe_backend_unsupported : Warning<"%0">, BackendInfo;
++def warn_fe_backend_unsupported : Warning<"%0">, BackendInfo,
++    InGroup<BackendUnsupported>;
+ 
+ def err_fe_backend_error_attr :
+   Error<"call to '%0' declared with 'error' attribute: %1">, BackendInfo;
+diff --git a/clang/include/clang/Basic/DiagnosticGroups.td b/clang/include/clang/Basic/DiagnosticGroups.td
+index b636c98ca3a7..4fc31d767c59 100644
+--- a/clang/include/clang/Basic/DiagnosticGroups.td
++++ b/clang/include/clang/Basic/DiagnosticGroups.td
+@@ -1862,6 +1862,7 @@ Results can be filtered by function name by passing
+ }
+ // Compatibility flag name from old versions of Clang.
+ def : DiagGroup<"frame-larger-than=", [BackendFrameLargerThan]>;
++def BackendUnsupported : DiagGroup<"backend-unsupported">;
+ def BackendPlugin : DiagGroup<"backend-plugin">;
+ def RemarkBackendPlugin : DiagGroup<"remark-backend-plugin">;
+ def BackendOptimizationRemark : DiagGroup<"pass">;
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index de45dda040f4..36d63d1becc1 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -48,7 +48,11 @@
+ //     passed through.
+ //   - Replays. Recorded instructions are put down by slot, and each REPLAY is
+ //     followed instruction by instruction. If it plays slots that this function
+-//     did not fill, it counts as a hand-written stretch of any code.
++//     did not fill, it counts as a hand-written stretch of any code. A recording
++//     that is executed at once is followed like the code around it, with the
++//     RISC-V stores in it. Nothing can be put in a recording. So every wait has
++//     a place in front of it or behind it, or there is a message that names both
++//     instructions: an error if they certainly need the wait, else a warning.
+ //   - Code that the pass cannot read: assembly, a MOP, a word made at run time, a
+ //     volatile store to an unknown address. It may start with a reader of every
+ //     register, end with a late writer of every register, and it does not count
+@@ -275,6 +279,10 @@ struct Event {
+   // instruction with the registers of this event.
+   bool isAnyVector() const { return Op == OpUnknown && !Hand; }
+   bool isVector() const { return isVectorOp(Op) || isAnyVector(); }
++  // It is known which registers the instruction uses, and how.
++  bool isExact() const {
++    return Hand ? !Opaque && Known == ~0u : !isAnyVector();
++  }
+ 
+   // The four instructions with a 16 bit immediate at the bottom have their
+   // fields at the top.
+@@ -401,26 +409,35 @@ struct FactInfo {
+   uint16_t Distance;
+   // Only vector instructions count.
+   bool VectorOnly;
++  // What only the programmer knows. For a warning.
++  const char *Doubt;
+ };
+ 
++// There is one warning for each first instruction, at the first possible second.
++constexpr char SameRows[] =
++    "this or a later instruction uses the same rows of Dst";
++constexpr char UsesIt[] = "this or a later instruction uses what it writes";
++
+ const FactInfo Facts[NumFacts] = {
+-    {"an unpack", condition(1), 0, false},
+-    {"a pack", condition(3), 0, false},
++    {"an unpack", condition(1), 0, false, SameRows},
++    {"a pack", condition(3), 0, false, SameRows},
+     // Spec: HAZ-047. Three instructions are never slower than STALLWAIT, which
+     // waits until the matrix unit has finished everything.
+-    {"a write of Dst by the matrix unit", condition(4), 3, false},
+-    {"a write of the configuration", condition(12), 0, false},
+-    {"a write of the configuration", condition(0), 0, false},
+-    {"a write of the configuration", condition(10), 0, false},
++    {"a write of Dst by the matrix unit", condition(4), 3, false, SameRows},
++    {"a write of the configuration", condition(12), 0, false, UsesIt},
++    {"a write of the configuration", condition(0), 0, false, UsesIt},
++    {"a write of the configuration", condition(10), 0, false, UsesIt},
+     // A scheduled instruction runs at most 8 cycles after SFPLOADMACRO, and
+     // three rows forbid the cycle behind it as well. The delay may count vector
+     // instructions instead of cycles.
+     // Spec: HAZ-022, HAZ-025, HAZ-027, HAZ-028, HAZ-029
+-    {"a macro of vector instructions", 0, 9, true},
++    {"a macro of vector instructions", 0, 9, true,
++     "this or a later instruction meets what it has scheduled"},
+     // Spec: HAZ-030
+-    {"a new random seed", 0, 800, false},
++    {"a new random seed", 0, 800, false,
++     "the numbers have to come from the new seed"},
+     // Spec: HAZ-080, HAZ-081
+-    {"a write of the configuration", 0, 1, false},
++    {"a write of the configuration", 0, 1, false, UsesIt},
+ };
+ 
+ // One of the two copies of the configuration has this many words. The seed is
+@@ -429,16 +446,15 @@ constexpr unsigned ConfigWords = 224, SeedWord = 186;
+ 
+ struct Fact {
+   bool Pending = false;
+-  // It began inside the recording or the replay that is being followed. No wait
+-  // outside of that can help.
+-  bool Inside = false;
+   // The units that a STALLWAIT for it holds back at the moment.
+   uint16_t Armed = 0;
+   uint16_t Age = 0;
++  // The instruction that began it, for a message. None if RISC-V did.
++  static constexpr unsigned NoEvent = ~0u;
++  unsigned First = NoEvent;
+ 
+   bool operator==(const Fact &O) const {
+-    return Pending == O.Pending && Inside == O.Inside && Armed == O.Armed &&
+-           Age == O.Age;
++    return Pending == O.Pending && Armed == O.Armed && Age == O.Age && First == O.First;
+   }
+   void join(const Fact &O) {
+     if (!O.Pending)
+@@ -447,7 +463,7 @@ struct Fact {
+       *this = O;
+       return;
+     }
+-    Inside |= O.Inside;
++    First = std::min(First, O.First);
+     Armed &= O.Armed;
+     Age = std::min(Age, O.Age);
+   }
+@@ -458,7 +474,7 @@ class EventSet {
+   SmallVector<unsigned, 2> Items;
+ 
+ public:
+-  // InsideFlag: see Fact::Inside. HeldFlag: an SFPSTORE that the hardware held
++  // InsideFlag: see State::F. HeldFlag: an SFPSTORE that the hardware held
+   // back for a late result.
+   enum { InsideFlag = 1, HeldFlag = 2 };
+   static unsigned make(unsigned E, unsigned Flags = 0) { return E * 4 + Flags; }
+@@ -585,7 +601,11 @@ struct State {
+   OpenList Config;
+   // The last chosen vector instruction, unless it has certainly finished.
+   OpenList Work;
+-  Fact F[NumFacts];
++  // The first half began before the recording or the replay that is being
++  // followed, and a wait in front of that helps. The second half began inside,
++  // where nothing helps. Both are kept: that the programmer can rule out one
++  // pair says nothing about the other.
++  Fact F[2 * NumFacts];
+   // So many .ttinsn more are pushed together with a SETC16.
+   uint8_t Bundle = 0;
+ 
+@@ -599,7 +619,7 @@ struct State {
+ 
+   bool operator==(const State &O) const {
+     return Reached == O.Reached && Last == O.Last && Config == O.Config &&
+-           Work == O.Work && std::equal(F, F + NumFacts, O.F) &&
++           Work == O.Work && std::equal(std::begin(F), std::end(F), O.F) &&
+            Bundle == O.Bundle && NotRecording == O.NotRecording &&
+            Recording == O.Recording && Buffer == O.Buffer;
+   }
+@@ -614,7 +634,7 @@ struct State {
+     Last.join(O.Last);
+     Config.join(O.Config);
+     Work.join(O.Work);
+-    for (unsigned I = 0; I != NumFacts; ++I)
++    for (unsigned I = 0; I != 2 * NumFacts; ++I)
+       F[I].join(O.F[I]);
+     Bundle = std::max(Bundle, O.Bundle);
+     NotRecording |= O.NotRecording;
+@@ -633,8 +653,8 @@ struct State {
+     Config.setPlace(Place);
+     Work.setPlace(Place);
+     Last.clearInside();
+-    for (Fact &X : F)
+-      X.Inside = false;
++    for (unsigned I = 0; I != NumFacts; ++I)
++      F[I].join(std::exchange(F[I + NumFacts], Fact()));
+   }
+ };
+ 
+@@ -735,8 +755,11 @@ private:
+   void putBehind(unsigned Place, BitVector &What);
+   void passBehind(State &S, unsigned E);
+   unsigned getPlaceBehind(unsigned E) const;
++  // The pass does not know Doubt, and the programmer can write Repair. Without a
++  // doubt the message is an error.
+   void report(const Event &X, const Twine &Message, const MachineInstr *First,
+-              bool Certain);
++              StringRef Doubt, const Twine &Repair = "");
++  void reportLate(const Event &First, unsigned Flags, const Event &X);
+   std::string getName(const Event &E) const;
+   void insert(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
+               const DebugLoc &DL, const Fill &F);
+@@ -1287,9 +1310,10 @@ void Hazards::passBehind(State &S, unsigned E) {
+     S.Config.clear();
+   if (StallBehind[E])
+     S.Work.clear();
+-  for (unsigned I = 0; I != NumFacts; ++I) {
+-    S.F[I].Age += Facts[I].VectorOnly ? NopBehind[E] : Number;
+-    if (Facts[I].Distance && S.F[I].Age >= Facts[I].Distance)
++  for (unsigned I = 0; I != 2 * NumFacts; ++I) {
++    const FactInfo &Info = Facts[I % NumFacts];
++    S.F[I].Age += Info.VectorOnly ? NopBehind[E] : Number;
++    if (Info.Distance && S.F[I].Age >= Info.Distance)
+       S.F[I] = Fact();
+   }
+ }
+@@ -1311,8 +1335,13 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+       if (Place != OpenList::NoPlace)
+         putBehind(Place, What);
+       else
+-        report(X, "needs a wait between it and '" + getName(Events[First]) + "'",
+-               Events[First].MI, /*Certain=*/false);
++        report(X, "a wait between it and '" + getName(Events[First]) + "'",
++               Events[First].MI,
++               &What == &StallBehind
++                   ? "it tells others that the vector code has finished"
++                   : "it uses what the first sets",
++               &What == &StallBehind ? "'ttstallwait 2, 2048' between them"
++                                     : "an 'sfpnop' between them");
+     };
+     // Spec: HAZ-059
+     if (X.Op >= OpSEMINIT && X.Op <= OpSEMGET) {
+@@ -1332,13 +1361,22 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+   uint16_t Conditions = 0;
+   unsigned Nops = 0;
+   // Returns true if the wait can be placed.
+-  auto CanWaitFor = [&](FactKind K) {
+-    Fact F = S.F[K];
+-    if (P.Before && !F.Inside)
++  auto CanWaitFor = [&](unsigned I) {
++    FactKind K = FactKind(I % NumFacts);
++    Fact F = S.F[I];
++    if (P.Before && I < NumFacts)
+       return true;
+-    report(X, Twine("needs a wait after ") + Facts[K].Name, nullptr,
+-           /*Certain=*/false);
+-    S.F[K] = Fact();
++    const Event *First = F.First == Fact::NoEvent ? nullptr : &Events[F.First];
++    std::string Repair = Facts[K].Distance
++                             ? utostr(Facts[K].Distance) + " 'sfpnop'"
++                             : "'ttstallwait 256, " +
++                                   utostr(Facts[K].Condition) + "'";
++    report(X,
++           Twine("a wait after ") + Facts[K].Name + " by '" +
++               (First ? getName(*First) : "a RISC-V store") + "'",
++           First ? First->MI : nullptr, Facts[K].Doubt,
++           Repair + " between them");
++    S.F[I] = Fact();
+     return false;
+   };
+   auto Meets = [&](FactKind K) {
+@@ -1363,26 +1401,42 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+     return false;
+   };
+   if (!X.Hand) {
+-    for (unsigned I = 0; I != NumFacts; ++I) {
+-      FactKind K = FactKind(I);
+-      if (S.F[I].Pending && !Facts[I].Distance && Meets(K) && CanWaitFor(K)) {
+-        Conditions |= Facts[I].Condition;
++    for (unsigned I = 0; I != 2 * NumFacts; ++I) {
++      const FactInfo &Info = Facts[I % NumFacts];
++      if (S.F[I].Pending && !Info.Distance && Meets(FactKind(I % NumFacts)) &&
++          CanWaitFor(I)) {
++        Conditions |= Info.Condition;
+         S.F[I] = Fact();
+       }
+     }
+-    for (unsigned I = 0; I != NumFacts; ++I) {
+-      FactKind K = FactKind(I);
+-      if (!S.F[I].Pending || !Facts[I].Distance || !Meets(K) || !CanWaitFor(K))
++    for (unsigned I = 0; I != 2 * NumFacts; ++I) {
++      const FactInfo &Info = Facts[I % NumFacts];
++      if (!S.F[I].Pending || !Info.Distance ||
++          !Meets(FactKind(I % NumFacts)) || !CanWaitFor(I))
+         continue;
+-      unsigned Age = S.F[I].Age + (Conditions && !Facts[I].VectorOnly);
+-      if (Age < Facts[I].Distance)
+-        Nops = std::max(Nops, Facts[I].Distance - Age);
++      unsigned Age = S.F[I].Age + (Conditions && !Info.VectorOnly);
++      if (Age < Info.Distance)
++        Nops = std::max(Nops, Info.Distance - Age);
+     }
+     // One RISC-V instruction between them is enough to split the bundle.
+     // Spec: HAZ-088
+-    if (S.Bundle && X.InCode && X.accessesDst() && P.Before && !P.Remote) {
+-      if (Final)
+-        Before[P.Before].Break = true;
++    if (S.Bundle && X.InCode && X.accessesDst()) {
++      unsigned First = E - 1;
++      while (Events[First].Op != OpSETC16)
++        --First;
++      if (P.Before && (!P.Remote || First < S.Recording.front().first)) {
++        if (Final)
++          Before[P.Before].Break = true;
++      } else {
++        report(X,
++               "a RISC-V instruction between it and '" +
++                   getName(Events[First]) + "'",
++               Events[First].MI,
++               P.Before && Events[First].field(16, 8)
++                   ? ""
++                   : "the first selects a configuration state",
++               "'addi x0, x0, 0' between them");
++      }
+       S.Bundle = 0;
+     }
+   }
+@@ -1398,8 +1452,7 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+       Nops = std::max(Nops, 1u);
+       continue;
+     }
+-    report(X, "needs an instruction between it and '" + getName(First) + "'",
+-           First.MI, /*Certain=*/!First.Opaque && !X.Opaque);
++    reportLate(First, Item % 4, X);
+     Open.insert(Item);
+   }
+   // Said once. What follows does not depend on it.
+@@ -1412,6 +1465,7 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+     F.VectorStall |= Conditions;
+     F.Nops += Nops;
+   }
++  // What began in the recording comes after the waits in front of it.
+   for (unsigned I = 0; I != NumFacts; ++I) {
+     if (!S.F[I].Pending)
+       continue;
+@@ -1457,18 +1511,20 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+   if (Held)
+     S.Last.insert(EventSet::make(E, Inside | EventSet::HeldFlag));
+ 
+-  for (unsigned I = 0; I != NumFacts; ++I) {
+-    if (!S.F[I].Pending || !Facts[I].Distance ||
+-        (Facts[I].VectorOnly && !X.isVector()))
++  for (unsigned I = 0; I != 2 * NumFacts; ++I) {
++    const FactInfo &Info = Facts[I % NumFacts];
++    if (!S.F[I].Pending || !Info.Distance ||
++        (Info.VectorOnly && !X.isVector()))
+       continue;
+-    if (++S.F[I].Age >= Facts[I].Distance)
++    if (++S.F[I].Age >= Info.Distance)
+       S.F[I] = Fact();
+   }
+ 
+   auto Begin = [&](FactKind K) {
+-    S.F[K] = Fact();
+-    S.F[K].Pending = true;
+-    S.F[K].Inside = Inside;
++    Fact &F = S.F[K + (Inside ? NumFacts : 0)];
++    F = Fact();
++    F.Pending = true;
++    F.First = E;
+   };
+   auto WritesConfig = [&](unsigned Lsb, unsigned Width, bool Quad) {
+     std::optional<unsigned> R = X.field(Lsb, Width);
+@@ -1487,8 +1543,8 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+       break;
+     Units = Units ? Units : BlockMatrix;
+     Wait = Wait ? Wait : 0xf;
+-    for (unsigned I = 0; I != NumFacts; ++I)
+-      if (S.F[I].Pending && (Facts[I].Condition & Wait))
++    for (unsigned I = 0; I != 2 * NumFacts; ++I)
++      if (S.F[I].Pending && (Facts[I % NumFacts].Condition & Wait))
+         S.F[I].Armed |= Units;
+     if (Wait & condition(11))
+       S.Work.arm(Units);
+@@ -1540,6 +1596,10 @@ void Hazards::play(State &S, unsigned E) {
+   if (!Start || !Count)
+     return issue(S, E, {R.MI});
+   Place P = {R.MI, /*Remote=*/true};
++  // What is played does not stand behind the SETC16 in memory. What stands
++  // behind the REPLAY does.
++  // Spec: HAZ-088
++  unsigned Bundle = std::exchange(S.Bundle, 0);
+   // Spec: INS-REPLAY
+   for (unsigned I = 0, N = *Count ? *Count : 64; I != N; ++I) {
+     unsigned Slot = (*Start + I) % ReplayBuffer::Size;
+@@ -1557,6 +1617,7 @@ void Hazards::play(State &S, unsigned E) {
+     issue(S, Choices.back(), P);
+     S.join(Out);
+   }
++  S.Bundle = Bundle;
+   S.clearInside(getPlaceBehind(E));
+ }
+ 
+@@ -1612,9 +1673,7 @@ void Hazards::visit(State &S, unsigned E) {
+            S.Buffer->Slots[(*Start + Done - 1) % ReplayBuffer::Size]) {
+         const Event &First = Events[EventSet::event(Item)];
+         if (!(First.Hand && X.Hand) && needsWait(First, 0, X))
+-          report(X,
+-                 "needs an instruction between it and '" + getName(First) + "'",
+-                 First.MI, /*Certain=*/!First.Opaque && !X.Opaque);
++          reportLate(First, 0, X);
+       }
+   }
+ 
+@@ -1660,6 +1719,20 @@ void Hazards::leave(State &S, MachineInstr &MI) {
+       for (auto [First, Place, Armed] : S.Config)
+         if (Place != OpenList::NoPlace)
+           putBehind(Place, NopBehind);
++  } else {
++    // The next instruction is recorded, and may be issued too.
++    for (unsigned Item : S.Last) {
++      const Event &E = Events[EventSet::event(Item)];
++      if (!(Item & EventSet::HeldFlag) && (E.Late || E.isAnyCode()))
++        report(E, "an instruction behind it before the function ends", nullptr,
++               "the next instruction uses its result",
++               "an 'sfpnop' behind it");
++    }
++    for (auto [First, Place, Armed] : S.Config)
++      report(Events[First],
++             "an instruction behind it before the function ends", nullptr,
++             "the next instruction uses what it sets",
++             "an 'sfpnop' behind it");
+   }
+   State New = getEntryState();
+   if (!S.Recording.empty()) {
+@@ -1670,6 +1743,11 @@ void Hazards::leave(State &S, MachineInstr &MI) {
+ }
+ 
+ void Hazards::transfer(unsigned Block, State &S) {
++  auto BeginStore = [&S](FactKind K) {
++    Fact &F = S.F[K + (S.Recording.empty() ? 0 : NumFacts)];
++    F = Fact();
++    F.Pending = true;
++  };
+   for (const Step &T : Steps[Block]) {
+     if (T.Kind != Step::Issue)
+       S.Bundle = 0;
+@@ -1694,19 +1772,18 @@ void Hazards::transfer(unsigned Block, State &S) {
+       break;
+     }
+     case Step::SeedStore:
+-      S.F[Seed] = Fact();
+-      S.F[Seed].Pending = true;
++      BeginStore(Seed);
+       [[fallthrough]];
+     case Step::ConfigStore:
+-      S.F[StoreCfg] = Fact();
+-      S.F[StoreCfg].Pending = true;
++      BeginStore(StoreCfg);
+       break;
+     case Step::ConfigLoad:
+-      S.F[StoreCfg] = Fact();
++      S.F[StoreCfg] = S.F[StoreCfg + NumFacts] = Fact();
+       break;
+     case Step::Sync:
+-      for (unsigned I = 0; I != NumFacts; ++I)
+-        if (I != StoreCfg && I != Seed && I != Macro)
++      for (unsigned I = 0; I != 2 * NumFacts; ++I)
++        if (unsigned K = I % NumFacts;
++            K != StoreCfg && K != Seed && K != Macro)
+           S.F[I] = Fact();
+       S.Last.clear();
+       S.Config.clear();
+@@ -1737,16 +1814,30 @@ std::string Hazards::getName(const Event &E) const {
+ 
+ // A wait is needed where none may be inserted. Both instructions are named.
+ void Hazards::report(const Event &X, const Twine &Message,
+-                     const MachineInstr *First, bool Certain) {
++                     const MachineInstr *First, StringRef Doubt,
++                     const Twine &Repair) {
+   if (!Final || !Reported.insert({X.MI, First}).second)
+     return;
++  std::string Text = "'" + getName(X) + "' " +
++                     (Doubt.empty() ? "needs " : "may need ") + Message.str() +
++                     ", but inside a recording made by 'ttreplay' the compiler "
++                     "inserts nothing";
++  if (!Doubt.empty())
++    Text += ("; it does not know whether " + Doubt + ": if so, put " + Repair)
++                .str();
+   const Function &F = MF.getFunction();
+   F.getContext().diagnose(DiagnosticInfoUnsupported(
+-      F,
+-      "'" + getName(X) + "' " + Message +
+-          ", but inside a recording made by 'ttreplay' the compiler inserts "
+-          "nothing",
+-      X.MI->getDebugLoc(), Certain ? DS_Error : DS_Warning));
++      F, Text, X.MI->getDebugLoc(), Doubt.empty() ? DS_Error : DS_Warning));
++}
++
++void Hazards::reportLate(const Event &First, unsigned Flags, const Event &X) {
++  StringRef Doubt;
++  if (Flags & EventSet::HeldFlag)
++    Doubt = "the two use the same rows of Dst";
++  else if (!First.isExact() || !X.isExact())
++    Doubt = "the second reads what the first writes";
++  report(X, "an instruction between it and '" + getName(First) + "'", First.MI,
++         Doubt, "an 'sfpnop' between them");
+ }
+ 
+ void Hazards::insertLoop(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,

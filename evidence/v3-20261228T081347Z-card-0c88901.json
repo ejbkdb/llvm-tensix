@@ -1,0 +1,47 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name c1-reuse-over-call-2 --kind v3 --check v3 -- checks/v3/run.py docs/repro/gcc-faults/reuse-over-call --card --expect docs/repro/gcc-faults/reuse-over-call/expect.py --seed 2",
+ "seed": null,
+ "started": "2026-12-28T08:13:47Z",
+ "seconds": 2.1,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL callee_stores: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got c0a52ed0 (-5.16196), want 00000000 (0)",
+  "FAIL callee_stores: under test: 32 lanes are not what the program means, first dst_reg[32] lane 0: got c0a52ed0 (-5.16196), want 00000000 (0)",
+  "FAIL callee_uses_register: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got c1162a85 (-9.38538), want 40c2833b (6.07852)",
+  "FAIL callee_uses_register: under test: 32 lanes are not what the program means, first dst_reg[32] lane 0: got c1162a85 (-9.38538), want 40c2833b (6.07852)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "0c88901f096aea3175abae52c57ca277be58eabb",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py docs/repro/gcc-faults/reuse-over-call --card --expect docs/repro/gcc-faults/reuse-over-call/expect.py --seed 2\nThe host before it: 137 GB of memory free, load 54.57 45.53 69.79\nIts summary: V3: 0 of 2 programs agree, seed 2, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0 | V3 FAIL in 1 s (0 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T081347Z-card-0c88901.log",
+  "sha256": "a74a2b5aeba3b1e32a8397e5fadeafa251f2eb2b4fff54eae3626abbb8f6094e",
+  "bytes": 1145
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

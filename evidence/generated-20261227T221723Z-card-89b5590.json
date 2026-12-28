@@ -1,0 +1,93 @@
+{
+ "format": 1,
+ "check": "generated",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/generated.py --profile card --count 1000 --seed 41",
+ "seed": 41,
+ "started": "2026-12-27T22:17:23Z",
+ "seconds": 49.3,
+ "counts": {
+  "same": 906,
+  "refused": 51,
+  "both wrong": 43
+ },
+ "failures": [
+  "card_l5_d6_c60b6883f54c: both wrong both give dst_reg[58] lane 0: 40680000, not 4024e08f",
+  "card_l4_d6_e69736dcad81: both wrong both give dst_reg[59] lane 0: 3fc00000, not 40c00000",
+  "card_l6_d6_36b7cd924a9e: both wrong both give dst_reg[57] lane 0: ff800028, not ff800051",
+  "card_l3_d6_7a14b4fd8165: both wrong both give dst_reg[56] lane 0: 39c3fc80, not 4f43fc80",
+  "card_l5_d6_42b2868cafc3: both wrong both give dst_reg[40] lane 0: c1000000, not c2800000",
+  "card_l3_d6_1801270bcdc5: both wrong both give dst_reg[58] lane 4: 3f818000, not bf818000",
+  "card_l4_d6_cf6d2cfaa372: both wrong both give dst_reg[41] lane 1: 40800000, not c0800000",
+  "card_l4_d6_a258f7e9920c: both wrong both give dst_reg[4] lane 0: 00000001, not 00000003",
+  "card_l2_d6_1eee9e86d309: both wrong both give dst_reg[44] lane 1: 7fc00000, not 7f800000",
+  "card_l1_d6_6c5a177ddae7: both wrong both give dst_reg[43] lane 0: 00000000, not 40800000",
+  "card_l2_d6_59b3700a1573: both wrong both give dst_reg[56] lane 0: 0000ffef, not 00000059",
+  "card_l4_d6_4ad4cf6f9291: both wrong both give dst_reg[59] lane 0: 00000000, not 40800000",
+  "card_l6_d6_10d6b3a7308b: both wrong both give dst_reg[43] lane 2: 00000000, not 00000004",
+  "card_l2_d6_6549d42b33eb: both wrong both give dst_reg[52] lane 0: 8fc00000, not 0fc00000",
+  "card_l1_d6_ccf8bc7f5e5e: both wrong both give dst_reg[34] lane 3: 7f800000, not 7fc00000",
+  "card_l4_d6_d816c213ff61: both wrong both give dst_reg[58] lane 5: ff800000, not fffe7f00",
+  "card_l4_d6_73d8bd8808f3: both wrong both give dst_reg[58] lane 21: 3f810001, not 3f810000",
+  "card_l1_d6_c91f968e6d0a: both wrong both give dst_reg[35] lane 0: 00000000, not 00ffffff",
+  "card_l3_d6_d6898bcacc26: both wrong both give dst_reg[4] lane 0: 7f800000, not 7fc00000",
+  "card_l5_d6_aba671910dd6: both wrong both give dst_reg[60] lane 0: 7f800000, not ff800000",
+  "card_l1_d6_3f970abce314: both wrong both give dst_reg[56] lane 2: 91000000, not 11000000",
+  "card_l7_d6_4a28d5837d32: both wrong both give dst_reg[59] lane 0: 407ffffa, not 40400000",
+  "card_l5_d6_2457756da76d: both wrong both give dst_reg[58] lane 10: 0a800000, not 0a8000ff",
+  "card_l2_d6_3e0d201da659: both wrong both give dst_reg[35] lane 0: 45e4c000, not 44960000",
+  "card_l5_d6_3a3b0d0ded98: both wrong both give dst_reg[58] lane 4: c0811268, not bf011268",
+  "card_l1_d6_8777a57afd99: both wrong both give dst_reg[56] lane 0: 5fa20000, not 5f610000",
+  "card_l2_d6_0a2dd253e464: both wrong both give dst_reg[56] lane 2: 7fc00000, not ff800000",
+  "card_l2_d6_4648fb97d87e: both wrong both give dst_reg[56] lane 1: 39808000, not e2a125ed",
+  "card_l4_d6_6d8f262834ff: both wrong both give dst_reg[59] lane 0: 01000002, not 00000000",
+  "card_l5_d6_9a522b7b3fb4: both wrong both give dst_reg[58] lane 0: 6b8f4b2b, not 6b800003",
+  "card_l2_d6_6e0853917597: both wrong both give dst_reg[56] lane 0: c0a00000, not c2200000",
+  "card_l3_d6_0caa9bb1d739: both wrong both give dst_reg[56] lane 0: 7f9fffff, not 001fffff",
+  "card_l1_d6_7907876ed6c1: both wrong both give dst_reg[34] lane 0: 81a8e000, not 01a8e000",
+  "card_l1_d6_32cb0e7f4688: both wrong both give dst_reg[41] lane 1: 40fffff5, not 410ffff5",
+  "card_l5_d6_21fe65588f27: both wrong both give dst_reg[57] lane 0: 80000000, not ff800000",
+  "card_l6_d6_16b8575381b2: both wrong both give dst_reg[58] lane 0: b77fffff, not ce7fffff",
+  "card_l4_d6_15745175ed10: both wrong both give dst_reg[44] lane 0: 00000000, not 77800000",
+  "card_l5_d6_d65614f130d9: both wrong both give dst_reg[51] lane 1: bff1ff7d, not 82f1ff7d",
+  "card_l6_d6_4c5fe3e1eb33: both wrong both give dst_reg[52] lane 3: 80000000, not 00000000",
+  "card_l5_d6_ba44625eaa40: both wrong both give dst_reg[59] lane 0: 3f7ffffe, not 7ffffffe",
+  "card_l7_d6_388d7b89b6a8: both wrong both give dst_reg[56] lane 0: 40a00000, not c0a00000",
+  "card_l1_d6_8b4d7ed0e47a: both wrong both give dst_reg[47] lane 0: 800000e0, not 00000000",
+  "card_l8_d6_8f801f4977a5: both wrong both give dst_reg[63] lane 0: 2e603dda, not 2fe03dda"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "89b559034bdb778da09acafae2cc365c905ddebb",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 949
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "generated-20261227T221723Z-card-89b5590.log",
+  "sha256": "16e162a6627a829458edc18ec203e6b5803eba76cfc0443b858b8dc254630a22",
+  "bytes": 8554
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

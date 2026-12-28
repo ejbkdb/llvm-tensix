@@ -1,0 +1,66 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py checks/hw/rowmask --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --expect checks/hw/rowmask/expect.py --seed 2",
+ "seed": 2,
+ "started": "2026-12-28T09:20:59Z",
+ "seconds": 1.3,
+ "counts": {
+  "programs": 3,
+  "agree": 2
+ },
+ "failures": [
+  "no_sfpencc (seed 2): 8 lanes differ, first dst_reg[32] lane 0: GCC 0ab795f5 (1.76787e-32), under test 0ab795f6 (1.76787e-32)",
+  "no_sfpencc: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got 0ab795f5 (1.76787e-32), want 0ab795f6 (1.76787e-32)"
+ ],
+ "ids": [
+  "INS-SFPCONFIG",
+  "INS-SFPENCC",
+  "MSK-040"
+ ],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-e79706929/bin/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 3
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T092059Z-card-3f42250.log",
+  "sha256": "096d272c074d8a886cc7ae2ea3cc1bb2497de6099672798dbdff7cb4c20b11f0",
+  "bytes": 776
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

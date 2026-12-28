@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v6-aeeb-dispatch --kind v6 --check v6 --first 600 --log work/hw/logs/20261228T041911Z-v6-aeeb-dispatch.log -v <home>/tt:/tbd:ro -- checks/hw/gated.py --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-aeeb-dispatch --target card --notes 'The five k22 programs and tt-metal'\"'\"'s dispatch kernels (cq_*) from LLVM. No options. The host was busy (load 174.66 at the start), so only the device'\"'\"'s cycles count and frames a second do not' -- checks/v6/run.py --tbd /tbd --runs 3",
+ "seed": null,
+ "started": "2026-12-28T04:19:12Z",
+ "seconds": 548.0,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 1784
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a4864ac30e29ad60ce7959d9720334bb94b130a5",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-aeeb4e9eb/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-aeeb-dispatch --target card --notes The five k22 programs and tt-metal's dispatch kernels (cq_*) from LLVM. No options. The host was busy (load 174.66 at the start), so only the device's cycles count and frames a second do not -- checks/v6/run.py --tbd /tbd --runs 3\nIts summary: V6 ref: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 30 | V6 test: kernels built by clang version 24.0.0git: 30 | V6 PASS: 12 of 12 runs equal GCC run 1 in every frame and in the final state, 2400 frames, 497 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 30",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T041912Z-card-a4864ac.log",
+  "sha256": "d272aa4484aa95cb091e8943f9245353ad2e6201e3a8312abc2ac77d59d3a43f",
+  "bytes": 23054
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

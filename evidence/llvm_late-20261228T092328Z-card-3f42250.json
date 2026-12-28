@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "llvm_late",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-e79706929-late-12 --kind v3 --check llvm_late --first 300 --log work/hw/logs/20261228T092327Z-g1-e79706929-late-12.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -- checks/hw/late/run.py --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --seed 12",
+ "seed": null,
+ "started": "2026-12-28T09:23:28Z",
+ "seconds": 4.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/late/run.py --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --seed 12\nThe host before it: 129 GB of memory free, load 93.85 88.90 106.33\nIts summary: \nCompilers the check read from the binaries, as printed in its log: clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "llvm_late-20261228T092328Z-card-3f42250.log",
+  "sha256": "d35d30a6d1bef6f642db3ffd5fe26ffc6f95a3ba93a4c995975d5964c1711b7e",
+  "bytes": 1070
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

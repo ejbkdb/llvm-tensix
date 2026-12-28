@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 23:27:47 -0700
+Subject: [PATCH] Merge pkg/C1: no use after free if nobody reads a merged result
+
+- [C1] [RISCV][Tensix] No use after free if nobody reads a merged result
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp b/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
+index 8ea942d014c1..b5adac2a8268 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
+@@ -403,12 +403,15 @@ Combiner::Next Combiner::finish(ArrayRef<IntrinsicInst *> Chain, Value *New) {
+   IRBuilder<> B(Last);
+   New = castTo(B, New, Last->getType()->getScalarType());
+   Last->replaceAllUsesWith(New);
++  // If the program never reads the result, nothing uses New either. Is it an
++  // operand too, as x is in -(-x), then it goes with the others.
++  WeakVH Left(New);
+   for (IntrinsicInst *I : Chain)
+     eraseUnused(I);
+   for (WeakVH &VH : Operands)
+     if (Value *V = VH)
+       eraseUnused(cast<Instruction>(V));
+-  return dyn_cast<IntrinsicInst>(strip(New));
++  return Left ? dyn_cast<IntrinsicInst>(strip(Left)) : nullptr;
+ }
+ 
+ /// The result is \p V, which is there already.

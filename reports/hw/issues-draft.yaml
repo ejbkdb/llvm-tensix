@@ -1,0 +1,118 @@
+# DRAFT, not read by any tool. These entries go into checks/issues.yaml only after they have been made again (integrator, 2026-12-28), because their basis changes:
+# they come from LLVM d814b8df6 and the checker e0a9ab80af86, which did not judge code behind a call to an unknown address and ran past the end of recordings that a loop fills (B6).
+# With the repaired checker and the programs of the present compiler some of these may be gone or be others. Then a cause has at most 40 words. "GCC's program has the same" needs the repaired checker too.
+# --- What the gate of the card refuses (checks/hw/gate_compare.py). It refuses what nobody has shown to be safe, so a refusal is no proof of a fault. Each `cause` begins with whose it is:
+# the source's (GCC's program has the same), the checker's (it cannot see that the pair is safe), the compiler's, or open. The numbers are variants of card.library with LLVM d814b8df6,
+# judged by the rules and the checker of 2026-12-28 (reports/hw/llvm.md): 209 of 1,224. A variant can have several.
+- id: ISS-015
+  title: A MOP is programmed while the last one may still run, 56 variants
+  test: card.library
+  shows: '(topk_test|moe_gate|sdpa_bcast|top32_rm|eltwise_mul_scalar|layernorm_sharded|fast_untilize)\S* \| HAZ-103'
+  kind: refused
+  cause: The source's. ckernel_template::run() and then program(), without a wait that the checker sees. GCC's programs have the row at the same stores. They are refused because another instruction is named inside the MOP
+  owner: HW, for a rule or a measurement
+  state: open
+- id: ISS-016
+  title: The same in topk_xl, 48 variants
+  test: card.library
+  shows: 'topk_xl_test\S* \| HAZ-103'
+  kind: refused
+  cause: The checker's, in part. mop_sync() stands in front of the store, but its address comes from the variable pc_buf_base, which the checker does not follow (reports/B6.md). SFPSTORE in ckernel_sfpu_topk_xl.h:1124 is open
+  owner: B6
+  state: open
+- id: ISS-017
+  title: A store to Config, then the unpacker, in the matmul tests, 47 variants
+  test: card.library
+  shows: 'matmul\S* \| HAZ-100'
+  kind: refused
+  cause: The checker's. LLVM works out the length of a recording before the branch that depends on the same condition, and the checker does not link the two. Shown in one program, 88 of 89 pairs go (reports/B6.md). The other programs were not read
+  owner: B6
+  state: open. It needs a change in the core of the checker
+- id: ISS-018
+  title: The same in topk_xl, 38 variants
+  test: card.library
+  shows: 'topk_xl_test\S* \| HAZ-100'
+  kind: refused
+  cause: The checker's. It does not follow an argument into a call, and LLVM keeps a function that GCC inlines. Shown in one program, 32 of 34 pairs go. A caller with fewer than 1024 elements would have the pair with either compiler
+  owner: B6
+  state: open. It needs a change in the core of the checker
+- id: ISS-019
+  title: SETDMAREG or RDCFG, then WRCFG, RDCFG or SETDMAREG without a wait, 45 variants
+  test: card.library
+  shows: '(fast_untilize|fast_tilize|reduce_block_max|cfg_state_flip|sdpa_reinits)\S* \| HAZ-08[345]'
+  kind: refused
+  cause: The source's. The documents ask for a STALLWAIT that is not there, in GCC's program either. LLVM has fewer instructions between, or a loop or a REPLAY leaves no number. Those pairs that were measured on the card pass. These were not
+  owner: HW, to measure them on the card
+  state: open
+- id: ISS-020
+  title: UNPACR in a MOP, then a semaphore, another UNPACR or SETC16, in topk_test, 11 variants
+  test: card.library
+  shows: 'topk_test\S* \| HAZ-0(59|66|67|69)'
+  kind: refused
+  cause: The source's, llk_unpack_A.h:224 and 227. GCC's program has the same MOP, but the checker does not know the words in it there ("bits unknown", and a recording that nothing is seen to play), so it finds none of these rows. LLVM's program shows the words. Read in one program of each compiler
+  owner: HW, for a rule
+  state: open
+- id: ISS-021
+  title: UNPACR_NOP, then a semaphore, in topk_xl, 38 variants
+  test: card.library
+  shows: 'topk_xl_test\S* \| HAZ-059'
+  kind: refused
+  cause: Open. GCC's program has a pair of the same two instructions with other operands
+  owner: HW
+  state: open
+- id: ISS-022
+  title: MOVA2D, then SFPLOAD, in topk_xl, 16 variants
+  test: card.library
+  shows: 'topk_xl_test\S* \| HAZ-047'
+  kind: refused
+  cause: Open. ckernel_sfpu_topk_xl.h:1868. The gate finds no such pair in GCC's program. In the one that was read GCC's code has the same order without a wait
+  owner: HW
+  state: open
+- id: ISS-023
+  title: SFPADD or SFPMUL, then SFPSHFT2, in sfpu_reduce, 3 variants
+  test: card.library
+  shows: 'sfpu_reduce\S* \| HAZ-011'
+  kind: refused
+  cause: The checker's. The source puts a TT_SFPSTORE between, and the checker does not know the word that is pushed
+  owner: B6
+  state: open
+- id: ISS-024
+  title: Vector instructions in the pack program of topk_xl_split, 1 variant
+  test: card.library
+  shows: 'topk_xl_split\S* \| vector unit'
+  kind: refused
+  cause: The source's. The pack program uses SFPLOADMACRO itself, so the rule for a kernel's own vector instructions does not hold (reports/B6.md)
+  owner: integrator
+  state: decided
+- id: ISS-025
+  title: Vector instructions in the pack programs of clamped_silu and logit_softcap
+  test: card.library
+  shows: '(clamped_silu|logit_softcap)\S* \| (vector unit|HAZ-059)'
+  kind: refused
+  cause: The source's, since it runs this function on the pack thread on purpose. The gate allows them by rule since 2026-12-28. Open are 2 variants of clamped_silu, where vector stores of the compiler stand before a semaphore (HAZ-059)
+  owner: HW
+  state: open for the 2
+- id: ISS-026
+  title: SFPCONFIG, then SFPLOADMACRO, in eltwise_unary_sfpu, 1 variant
+  test: card.library
+  shows: 'eltwise_unary_sfpu\S* \| HAZ-021'
+  kind: refused
+  cause: The source's. ckernel_sfpu_exp.h, and GCC's program has the pair. A loop is between, so there is no number of instructions. Refused only since the gate counts instructions and not bytes
+  owner: HW, to measure it on the card
+  state: open
+- id: ISS-027
+  title: Three of the fused tests, five rows
+  test: card.library
+  shows: 'fused_tests/\S* \| HAZ-(059|066|084|100)'
+  kind: refused
+  cause: Open. tilize_a__tiles_8x32, sfpu_binary__tiles_16x32 and fpu_matmul_no_mop. GCC's program has no such pair, or one with other operands
+  owner: HW
+  state: open
+- id: ISS-028
+  title: The math program of topk_xl is too large, 6 variants
+  test: card.library
+  shows: 'topk_xl\S*.*(does not build|did not compile|FileNotFoundError)'
+  kind: not_built
+  cause: The compiler's. clang ignored the pragma for O2 in topk_xl_test.cpp (reports/C1.md, section 1)
+  owner: C1
+  state: repaired and merged. The card has not run them yet

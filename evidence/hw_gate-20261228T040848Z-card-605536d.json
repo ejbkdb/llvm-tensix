@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "check": "hw_gate",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/gated.py --cc work/out/HW/clang-b2-ecde96eb6/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-ecde-unroll-150 --target card --notes 'only the reader from LLVM, the rest from GCC. Options: -riscv-tt-unroll-threshold=150' -- checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels 'k22*' --procs ncrisc",
+ "seed": null,
+ "started": "2026-12-28T04:08:48Z",
+ "seconds": 229.6,
+ "counts": {
+  "programs": 3,
+  "certain_findings": 0,
+  "possible_findings": 0,
+  "programs_of_gcc": 14,
+  "certain_findings_in_gccs": 0,
+  "possible_findings_in_gccs": 106
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "605536d956e22fecdd5350eaa68019ed64f49507",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "ecde96eb6d025d537fdfeea19c6bb7e1cdb5fee4",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-b2-ecde96eb6/bin/clang++",
+   "sha256": "634658b89e23bb0a8a01583629c33f5546f05f548291c98fcb7c900688c79bb5",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The check: checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels k22* --procs ncrisc. only the reader from LLVM, the rest from GCC. Options: -riscv-tt-unroll-threshold=150",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hw_gate-20261228T040848Z-card-605536d.log",
+  "sha256": "c282e982d395cd2bbea5c427204a1e6590e92e08f5776b2d985da51b4b2a99b0",
+  "bytes": 10172
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

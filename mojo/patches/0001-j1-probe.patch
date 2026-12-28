@@ -1,0 +1,96 @@
+Probe for package J1: shows that a change to LLVM reaches Mojo.
+
+Three visible changes, none of which affects code for an existing CPU:
+1. The description of the riscv32 target, printed by
+   `mojo build --print-supported-targets`.
+2. A new CPU, tt-j1-probe, which goes through TableGen.
+3. A pass at the start of the optimization pipeline, for that CPU only. It
+   writes an .ident string with the number of <32 x float> multiplies and
+   adds it found. This is where the pinning pass of fixed decision 4 can go.
+
+Applies to LLVM db883809348f472bc5f16f29015581e4e2978af1. For checking only: not part of the port.
+
+--- a/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp	2026-12-27 11:40:56.065497994 -0700
++++ b/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp	2026-12-27 14:01:57.282554414 -0700
+@@ -32,6 +32,8 @@
+ #include "llvm/CodeGen/SelectOptimize.h"
+ #include "llvm/CodeGen/TypePromotion.h"
+ #include "llvm/CodeGen/VirtRegMap.h"
++#include "llvm/IR/InstIterator.h"
++#include "llvm/IR/Module.h"
+ #include "llvm/IR/PassInstrumentation.h"
+ #include "llvm/MC/MCStreamer.h"
+ #include "llvm/Passes/CodeGenPassBuilder.h"
+@@ -338,7 +340,46 @@
+   addModulePass(RISCVAsmPrinterEndPass(), PMW, /*Force=*/true);
+ }
+ 
++namespace {
++// tt-llvm-port J1 probe. Runs at the start of the optimization pipeline and
++// records, in the module's identification string, how many <32 x float>
++// multiplies and adds are still plain arithmetic at that point. It changes no
++// code and runs only for the CPU this patch adds.
++struct TTJ1ProbePass : RequiredPassInfoMixin<TTJ1ProbePass> {
++  PreservedAnalyses run(Module &M, ModuleAnalysisManager &) {
++    unsigned FMul = 0, FAdd = 0, Contract = 0;
++    for (Function &F : M)
++      for (Instruction &I : instructions(F)) {
++        auto *VT = dyn_cast<FixedVectorType>(I.getType());
++        if (!VT || VT->getNumElements() != 32 ||
++            !VT->getElementType()->isFloatTy())
++          continue;
++        bool IsMul = I.getOpcode() == Instruction::FMul;
++        bool IsAdd = I.getOpcode() == Instruction::FAdd;
++        FMul += IsMul;
++        FAdd += IsAdd;
++        if (IsMul || IsAdd)
++          Contract += I.hasAllowContract();
++      }
++    LLVMContext &Ctx = M.getContext();
++    std::string Text = ("tt-j1-probe at pipeline start: fmul=" + Twine(FMul) +
++                        " fadd=" + Twine(FAdd) +
++                        " contract=" + Twine(Contract))
++                           .str();
++    M.getOrInsertNamedMetadata("llvm.ident")
++        ->addOperand(MDNode::get(Ctx, MDString::get(Ctx, Text)));
++    return PreservedAnalyses::all();
++  }
++};
++} // namespace
++
+ void RISCVTargetMachine::registerPassBuilderCallbacks(PassBuilder &PB) {
++  if (getTargetCPU() == "tt-j1-probe")
++    PB.registerPipelineStartEPCallback(
++        [](ModulePassManager &MPM, OptimizationLevel) {
++          MPM.addPass(TTJ1ProbePass());
++        });
++
+ #define GET_PASS_REGISTRY "RISCVPassRegistry.def"
+ #include "llvm/Passes/TargetPassRegistry.inc"
+ 
+--- a/llvm/lib/Target/RISCV/RISCVProcessors.td	2026-12-27 11:40:56.061497995 -0700
++++ b/llvm/lib/Target/RISCV/RISCVProcessors.td	2026-12-27 11:40:56.082362379 -0700
+@@ -107,6 +107,11 @@
+                                         FeatureStdExtI],
+                                        GenericTuneFeatures>,
+                    GenericTuneInfo;
++// tt-llvm-port J1 probe: shows that a CPU added by a patch reaches Mojo.
++def TT_J1_PROBE : RISCVProcessorModel<"tt-j1-probe",
++                                      NoSchedModel,
++                                      [Feature32Bit,
++                                       FeatureStdExtI]>;
+ def GENERIC_RV64 : RISCVProcessorModel<"generic-rv64",
+                                        SpacemitX60Model,
+                                        [Feature64Bit,
+--- a/llvm/lib/Target/RISCV/TargetInfo/RISCVTargetInfo.cpp	2026-12-27 11:40:56.056739705 -0700
++++ b/llvm/lib/Target/RISCV/TargetInfo/RISCVTargetInfo.cpp	2026-12-27 11:40:56.082123189 -0700
+@@ -34,7 +34,8 @@
+ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void
+ LLVMInitializeRISCVTargetInfo() {
+   RegisterTarget<Triple::riscv32, /*HasJIT=*/true> X(
+-      getTheRISCV32Target(), "riscv32", "32-bit RISC-V", "RISCV");
++      getTheRISCV32Target(), "riscv32", "32-bit RISC-V (tt-llvm-port J1 probe)",
++      "RISCV");
+   RegisterTarget<Triple::riscv64, /*HasJIT=*/true> Y(
+       getTheRISCV64Target(), "riscv64", "64-bit RISC-V", "RISCV");
+   RegisterTarget<Triple::riscv32be> A(getTheRISCV32beTarget(), "riscv32be",

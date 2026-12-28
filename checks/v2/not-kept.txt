@@ -1,0 +1,8 @@
+# Registers that hold a value after the function only because of GCC's register choice. The lanes part does not compare them for LLVM.
+# A kernel may not rely on such a value: a register that sfpwritelreg wrote is free for the next vector instruction. To have the value at the
+# end, a program writes it at the end, as tt-metal's functions do with their tables. Decided by the integrator.
+# The last kind is another one: the test gives a builtin an instruction word that contradicts its own address, and LLVM goes by the address.
+# <test> <function> <register> <ID> <reason>
+sfpi/lut-51346-bh _Z4llk3v L0 BLT-sfpwritelreg The table is written to L0 before the lookup and not again after it. LLVM uses L0 for the result
+sfpi/lut-51346-bh _Z5llk1bv L0 BLT-sfpwritelreg As above
+tensix/synth-1-bh _Z3twov L1 BLT-sfpload The word in `sum` names the address behind the one in `i`. `sum` and `id` are GCC's own bookkeeping, SFPI's headers always pass 0, and LLVM drops them (spec/interfaces.md, section 9)

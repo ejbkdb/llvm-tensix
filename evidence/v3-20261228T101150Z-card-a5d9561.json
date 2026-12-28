@@ -1,0 +1,49 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name builtins-gcc-gcc --kind v3 --check v3 -- checks/v3/builtins.py --cc /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ --seed 912101 --card",
+ "seed": null,
+ "started": "2026-12-28T10:11:50Z",
+ "seconds": 3.0,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 3
+ },
+ "failures": [
+  "FAIL sfpcast_0 (seed 912101): 9 lanes differ, first dst_reg[21] lane 3: GCC ce820d2f (-1.09095e+09), under test ce820d2e (-1.09095e+09)",
+  "FAIL sfpcast_lv_0 (seed 912101): 11 lanes differ, first dst_reg[21] lane 2: GCC ce7f5ee0 (-1.0711e+09), under test ce7f5ee1 (-1.0711e+09)",
+  "FAIL sfpstochrnd_0 (seed 912101): 15 lanes differ, first dst_reg[20] lane 6: GCC 5578e000 (1.71026e+13), under test 55790000 (1.71111e+13)",
+  "FAIL sfpstochrnd_descale_v_0 (seed 912101): 1 lanes differ, first dst_reg[21] lane 16: GCC 00000000 (0), under test 80000000 (-0)",
+  "FAIL sfpstochrnd_descale_v_lv_0 (seed 912101): 1 lanes differ, first dst_reg[21] lane 15: GCC 80000000 (-0), under test 00000000 (0)",
+  "FAIL sfpstochrnd_lv_0 (seed 912101): 14 lanes differ, first dst_reg[20] lane 0: GCC 3ebec000 (0.372559), under test 3ebea000 (0.372314)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "a5d95613b803a5e69a2d60da4ccfdb76496fba7c",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/builtins.py --cc /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ --seed 912101 --card\nThe host before it: 127 GB of memory free, load 79.54 101.21 108.78\nIts summary: V3 builtins FAIL, seed 912101\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T101150Z-card-a5d9561.log",
+  "sha256": "3bfd4c3fc5e20c0789f32466e6dd01be33a04258febeecc23b1d7d52ce98e0cc",
+  "bytes": 2269
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

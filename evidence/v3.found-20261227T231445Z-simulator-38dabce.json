@@ -1,0 +1,55 @@
+{
+ "format": 1,
+ "check": "v3.found",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/found.py",
+ "seed": 1,
+ "started": "2026-12-27T23:14:45Z",
+ "seconds": 2.9,
+ "counts": {
+  "cases": 9,
+  "passed": 9
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfpsetman_i",
+  "BLT-sfpshft2_subvec_shfl1",
+  "INS-SFPSETMAN",
+  "MSK-034",
+  "MSK-041",
+  "MSK-042",
+  "MSK-048",
+  "MSK-068",
+  "MSK-069",
+  "MSK-070",
+  "PAS-dce_4"
+ ],
+ "repo": {
+  "commit": "38dabce6dbc5eaea5304175ca334c453646541e6",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.found-20261227T231445Z-simulator-38dabce.log",
+  "sha256": "1b0974c18cab1f90a586dd35b452c8271c1a02e64b8a62971a2be808ae5d63e3",
+  "bytes": 2212
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v2-tests-1 --kind v2 --check v2 -v work/ref/gcc-src/gcc/testsuite:/ref/gcc-tests:ro -- bash -c 'checks/hw/gate.sh work/out/HW/v2-gate-tests-1 work/out/HW/clang-tensix-587a783c0/bin/clang++ objects && exec checks/v2/run.py --cc work/out/HW/v2-gate-tests-1/clang++ --mode llvm --part lanes --card --seed 1 --tests sfpi/setman-bh tensix/gtle-bh tensix/synth-1-bh'",
+ "seed": null,
+ "started": "2026-12-28T09:16:31Z",
+ "seconds": 4.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 3
+ },
+ "failures": [
+  "FAIL lanes: 1 in 1 tests, for example"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "bbee51473de601a2b94e392bd0a4561055893b73",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v2-gate-tests-1 work/out/HW/clang-tensix-587a783c0/bin/clang++ objects && exec checks/v2/run.py --cc work/out/HW/v2-gate-tests-1/clang++ --mode llvm --part lanes --card --seed 1 --tests sfpi/setman-bh tensix/gtle-bh tensix/synth-1-bh\nThe host before it: 124 GB of memory free, load 54.75 91.14 117.43\nIts summary: V2: lanes: 13 of 14 functions agree, in 27 programs, seed 1, card. 3 of them leave nothing but the mask. V3 saw 3 of 3 planted differences in between | V2: not run, the simulator lacks something: 2 functions | V2 FAIL in 3 s\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T091631Z-card-bbee514-2.log",
+  "sha256": "0f9968c0e98622c0377d026f614d8cd3556a2006a79d4cc9e70cfc8f12f4932a",
+  "bytes": 983
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

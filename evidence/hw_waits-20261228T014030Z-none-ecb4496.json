@@ -1,0 +1,51 @@
+{
+ "format": 1,
+ "check": "hw_waits",
+ "result": "pass",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/hw/waits.py checks/hw/own_waits --cc work/out/HW/clang-tensix-1bc2c722b/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T01:40:30Z",
+ "seconds": 3.5,
+ "counts": {
+  "programs": 2
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "ecb4496e81364f329263278b53e6d27fe9c6c32e",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-1bc2c722b/bin/clang++",
+   "sha256": "7a40bbd2d3c47347e56af01f0403d2a4868dfb2cf214797aa250edaba0125f6f",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "objects under test: chosen.test.o 3581ba497713f94900b2480d26fbe491231ed180b6fc842ab1b321f158429dd7, config.test.o c35a8c7d83e32771382067f9dc7380be88cdf7fc5a289facee4400f0d89152f1",
+ "log": {
+  "name": "hw_waits-20261228T014030Z-none-ecb4496.log",
+  "sha256": "1f97a2ae797386132adcffad16a9c36fd529be8d29d871aa622d84c6b4403505",
+  "bytes": 810
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

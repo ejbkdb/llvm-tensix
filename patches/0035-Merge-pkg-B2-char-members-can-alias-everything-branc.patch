@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 21:22:26 -0700
+Subject: [PATCH] Merge pkg/B2: char members can alias everything, branches are expensive on Blackhole
+
+- [B2] [clang] Test for the contents of constants, not for their names
+- [B2] [RISCV] Branches are expensive on Blackhole
+- [B2] [clang] Char members can alias everything on Blackhole
+- [B2] [clang] Test the tag of a char member in bitcode for the linker
+---
+diff --git a/clang/lib/Driver/ToolChains/BareMetal.cpp b/clang/lib/Driver/ToolChains/BareMetal.cpp
+index 3aa55362b39c..bec1622209b9 100644
+--- a/clang/lib/Driver/ToolChains/BareMetal.cpp
++++ b/clang/lib/Driver/ToolChains/BareMetal.cpp
+@@ -415,6 +415,14 @@ void BareMetal::addClangTargetOptions(const ArgList &DriverArgs,
+   // warning that they are slow would be wrong, and an error with -Werror.
+   if (IsBlackhole)
+     CC1Args.push_back("-Wno-atomic-alignment");
++
++  // tt-metal writes a member of type uint8_t and reads the whole structure as
++  // words. With the vendor's GCC an access of character type can touch any
++  // object, also when it names a member. By default clang looks at the member's
++  // place too, and drops the store. DEVICE_PRINT of a tile printed nothing.
++  if (IsBlackhole && !DriverArgs.hasArg(options::OPT_fstruct_path_tbaa,
++                                        options::OPT_fno_struct_path_tbaa))
++    CC1Args.push_back("-no-struct-path-tbaa");
+ }
+ 
+ void BareMetal::addLibStdCxxIncludePaths(
+diff --git a/llvm/lib/Target/RISCV/RISCVProcessors.td b/llvm/lib/Target/RISCV/RISCVProcessors.td
+index db4850d563a5..47f44960c6a8 100644
+--- a/llvm/lib/Target/RISCV/RISCVProcessors.td
++++ b/llvm/lib/Target/RISCV/RISCVProcessors.td
+@@ -800,8 +800,14 @@ defvar TTBlackholeTuneFeatures = [TuneTTFixEBreak,
+ // function into programs that have no other use for it. In 221 data movement
+ // kernels of tt-metal all 246 calls cleared one object of 40 bytes. Without them
+ // the kernels are 0.8% smaller.
++//
++// A mispredicted branch costs four more cycles, and a load from the memory of the
++// tile takes at least eight. A condition of several loaded values that is split
++// into branches waits for each load on its own. As one value it takes the loads in
++// a row. On the card a reader of recursive_tbd is 0.7% faster that way.
+ class TTBlackholeTuneInfo : RISCVTuneInfo {
+   let MaxStoresPerMemset = 16;
++  let IsJumpExpensive = true;
+ }
+ 
+ // Spec: PAS-cpu

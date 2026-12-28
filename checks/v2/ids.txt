@@ -1,0 +1,543 @@
+# Which spec entries each function of GCC's tests depends on: test, function, how it was found, IDs. Read ids.py before using or changing this.
+rv/divp2-bh _Z3foov measured BLT-sfpdivp2 BLT-sfpreadlreg BLT-sfpwritelreg
+sfpi/arecip-14595-bh _ZN5expon3barEv measured BLT-sfparecip BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-live PAS-noval_elide PAS-vif
+sfpi/arecip-14595-bh _ZN5expon3barEv read MSK-010 MSK-012 MSK-020 MSK-042
+sfpi/arecip-14595-bh _ZN5expon3fooEv measured BLT-sfparecip BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/arecip-14595-bh _ZN5recip3barEv measured BLT-sfparecip BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-live PAS-noval_elide PAS-vif
+sfpi/arecip-14595-bh _ZN5recip3barEv read MSK-010 MSK-012 MSK-020 MSK-042
+sfpi/arecip-14595-bh _ZN5recip3fooEv measured BLT-sfparecip BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/arecip-14595-bh _ZN8negrecip3barEv measured BLT-sfparecip BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-live PAS-noval_elide PAS-vif
+sfpi/arecip-14595-bh _ZN8negrecip3barEv read MSK-010 MSK-012 MSK-020 MSK-042
+sfpi/arecip-14595-bh _ZN8negrecip3fooEv measured BLT-sfparecip BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/cast-14599-1 _Z4condv measured BLT-sfpassign_lv BLT-sfpcast BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+sfpi/cast-14599-1 _Z4condv read MRG-024 MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cast-14599-1 _Z4i2smv measured BLT-sfpcast BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/cast-14599-1 _Z7i2f_rnev measured BLT-sfpcast BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/cast-14599-1 _Z7i2f_rnsv measured BLT-sfpcast BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/chain-53164-bh _Z4loopv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred BLT-synth_opcode PAS-cc PAS-immvar_expand PAS-live PAS-synth_opcode PAS-synth_split PAS-vif
+sfpi/chain-53164-bh _Z4loopv read MSK-010 MSK-012 MSK-014 MSK-015 MSK-020 MSK-044
+sfpi/chain-53164-bh _Z5emptyv measured BLT-sfppopc BLT-sfppushc BLT-sfpxpred PAS-cc PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/chain-53164-bh _Z5emptyv read MSK-014
+sfpi/chain-53164-bh _Z5splitj measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immvar_expand PAS-live PAS-synth_split PAS-vif
+sfpi/chain-53164-bh _Z5splitj read MSK-010 MSK-012 MSK-016 MSK-020 MSK-060
+sfpi/clobber-45648-bh _ZN4sadd3oneEv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/clobber-45648-bh _ZN4sadd3oneEv read MSK-010 MSK-025 MSK-040 MSK-046
+sfpi/clobber-45648-bh _ZN4sadd3twoEv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/clobber-45648-bh _ZN4sadd3twoEv read MSK-010 MSK-025 MSK-040 MSK-046
+sfpi/clobber-45648-bh _ZN4sexp3oneEv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpsetexp_v BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/clobber-45648-bh _ZN4sexp3oneEv read MSK-010 MSK-025 MSK-040 MSK-046
+sfpi/clobber-45648-bh _ZN4sexp3twoEv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpsetexp_v BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/clobber-45648-bh _ZN4sexp3twoEv read MSK-010 MSK-025 MSK-040 MSK-046
+sfpi/clobber _Z4copyv measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand
+sfpi/clobber _Z7clobberv measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand
+sfpi/cmp-14598-bh-eq-1 _Z3fnsv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-eq-1 _Z3fnsv read MRG-024 MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-eq-1 _Z5fnuvcv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-eq-1 _Z5fnuvcv read MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-eq-1 _Z5fnuvii measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfploadi_lv BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred BLT-synth_opcode PAS-cc PAS-combine PAS-immvar_expand PAS-synth_opcode PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-eq-1 _Z5fnuvii read MRG-024 MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-eq-1 _Z5fnuvvv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-eq-1 _Z5fnuvvv read MRG-024 MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-ne-1 _Z3fnsv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-ne-1 _Z3fnsv read MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-ne-1 _Z5fnuvcv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-ne-1 _Z5fnuvcv read MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-ne-1 _Z5fnuvii measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfploadi_lv BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred BLT-synth_opcode PAS-cc PAS-immvar_expand PAS-synth_opcode PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-ne-1 _Z5fnuvii read MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-14598-bh-ne-1 _Z5fnuvvv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-immvar_expand PAS-synth_split PAS-vif
+sfpi/cmp-14598-bh-ne-1 _Z5fnuvvv read MSK-010 MSK-012 MSK-022 MSK-042
+sfpi/cmp-53152-bh _Z3barv measured BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-53152-bh _Z3barv read MSK-010 MSK-020
+sfpi/cmp-53152-bh _Z3foov measured BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-53152-bh _Z3foov read MSK-010 MSK-020
+sfpi/cmp-58601-bh _Z6eq_cstv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-combine PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-58601-bh _Z6eq_cstv read MRG-024 MSK-010 MSK-022 MSK-040
+sfpi/cmp-58601-bh _Z6eq_vecv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-combine PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-58601-bh _Z6eq_vecv read MRG-024 MSK-010 MSK-022 MSK-040
+sfpi/cmp-58601-bh _Z6ne_cstv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-58601-bh _Z6ne_cstv read MSK-010 MSK-022 MSK-040
+sfpi/cmp-58601-bh _Z6ne_vecv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-58601-bh _Z6ne_vecv read MSK-010 MSK-022 MSK-040
+sfpi/cmp-bh _Z2gtv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-bh _Z2gtv read MSK-010 MSK-011 MSK-025 MSK-040
+sfpi/cmp-bh _Z2lev measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-bh _Z2lev read MSK-010 MSK-011 MSK-025 MSK-040
+sfpi/cmp-bh _Z3onev measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-combine PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/cmp-bh _Z3onev read MRG-024 MSK-010 MSK-011 MSK-022 MSK-040
+sfpi/cmp-bh _Z3twov measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/cmp-bh _Z3twov read MSK-010 MSK-011 MSK-022 MSK-040
+sfpi/cmp-bh _Z5fp16bv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-bh _Z5fp16bv read MSK-010 MSK-023 MSK-040
+sfpi/cmp-bh _Z6eqoreqv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/cmp-bh _Z6eqoreqv read MSK-010 MSK-011 MSK-022 MSK-032 MSK-040
+sfpi/combine-46215-bh _Z10exexpxiaddv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-combine PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/combine-46215-bh _Z10exexpxiaddv read MRG-026 MSK-010 MSK-025 MSK-040
+sfpi/combine-46215-bh _Z10xiaddxiaddv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-combine PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/combine-46215-bh _Z10xiaddxiaddv read MRG-025 MSK-010 MSK-025 MSK-040
+sfpi/conv-bh _Z3onev measured BLT-sfpload BLT-sfpstochrnd BLT-sfpstore PAS-immvar_expand PAS-vif
+sfpi/conv-bh _Z3twov measured BLT-sfpassign_lv BLT-sfpcast BLT-sfpload BLT-sfpstore PAS-immvar_expand PAS-live PAS-vif
+sfpi/conv-bh _Z5threev measured BLT-sfpassign_lv BLT-sfpcast BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpsetsgn_i BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/conv-bh _Z9availablev measured BLT-sfpassign_lv BLT-sfpcast BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpsetsgn_i BLT-sfpstochrnd BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/cstneg1-53943-bh _Z4neg1v measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/cstneg1-53943-bh _Z4pos1v measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/dataformat-bh _Z10load_storeIN4sfpi5impl_7vNarrowINS0_6vFloatENS0_9sFloat16aEEEEvv measured BLT-sfpload BLT-sfpstore
+sfpi/dataformat-bh _Z10load_storeIN4sfpi5impl_7vNarrowINS0_6vFloatENS0_9sFloat16bEEEEvv measured BLT-sfpload BLT-sfpstore
+sfpi/dataformat-bh _Z10load_storeIN4sfpi6vFloatEEvv measured BLT-sfpload BLT-sfpstore
+sfpi/dstreg-bh _Z3onev measured BLT-sfpload BLT-sfpstore
+sfpi/dstreg-bh _Z3twov measured BLT-sfpload BLT-sfpstore
+sfpi/dstreg-bh _Z4fourv measured BLT-sfpload BLT-sfpstore
+sfpi/dstreg-bh _Z5threev measured BLT-sfpload BLT-sfpstore
+sfpi/fpsub-14604-bh _Z4sub1v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-vif
+sfpi/fpsub-14604-bh _Z4sub1v read MRG-016
+sfpi/fpsub-14604-bh _Z4sub2v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-live PAS-vif
+sfpi/fpsub-14604-bh _Z4sub2v read MRG-016
+sfpi/fpsub-14604-bh _Z4sub3v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-vif
+sfpi/fpsub-14604-bh _Z4sub3v read MRG-016
+sfpi/fpsub-14604-bh _Z4sub4v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpmov BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+sfpi/fpsub-14604-bh _Z4sub4v read MRG-016 MSK-010 MSK-012 MSK-020 MSK-042
+sfpi/fpsub-14604-bh _Z4sub5v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpmov BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+sfpi/fpsub-14604-bh _Z4sub5v read MRG-016 MSK-010 MSK-012 MSK-020 MSK-040
+sfpi/fpsub-14604-bh _Z4sub6v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpmov BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+sfpi/fpsub-14604-bh _Z4sub6v read MRG-016 MSK-010 MSK-012 MSK-020 MSK-042
+sfpi/gtzero-26919-bh _Z3badv measured BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/gtzero-26919-bh _Z3badv read MSK-010 MSK-025
+sfpi/if-smag-bh _Z3onev measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/if-smag-bh _Z3onev read MSK-010 MSK-040
+sfpi/layout-46394-bh _Z3onev measured BLT-sfpload BLT-sfpstore PAS-immvar_expand
+sfpi/layout-46394-bh _Z3twov measured BLT-sfpload BLT-sfpstore PAS-immvar_expand
+sfpi/layout-46394-bh _Z5threev measured BLT-sfploadi BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand
+sfpi/ldexp-49580-bh _Z6ldexp0v measured BLT-sfpassign_lv BLT-sfpdivp2 BLT-sfpreadlreg BLT-sfpwritelreg PAS-immvar_expand PAS-live PAS-vif
+sfpi/ldexp-49580-bh _Z6ldexp1v measured BLT-sfpassign_lv BLT-sfpiadd_v BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/ldexp-49580-bh _Z6ldexp2v measured BLT-sfpassign_lv BLT-sfpiadd_v BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/ldexp-49580-bh _Z6ldexp3v measured BLT-sfpassign_lv BLT-sfpexexp BLT-sfpiadd_v BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg PAS-immvar_expand PAS-live PAS-vif
+sfpi/load-imm-48400-bh _Z3llkv measured BLT-sfpiadd_v BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_combine PAS-immload_shorten PAS-immvar_expand
+sfpi/load-imm-48400-bh _Z4shftv measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/load-imm-48400-bh _Z5near1v measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/load-imm-48400-bh _Z6nearn1v measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/load-imm-48400-bh _Z9loadp8373v measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/load-imm-48400-bh _Z9nearp8373v measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+sfpi/load-store-26284-bh-1 _Z8load_immILj0EEvv measured BLT-sfpload BLT-sfpwritelreg PAS-synth_split
+sfpi/load-store-26284-bh-1 _Z8load_immILj8191EEvv measured BLT-sfpload BLT-sfpwritelreg PAS-synth_split
+sfpi/load-store-26284-bh-1 _Z8load_varj measured BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/load-store-26284-bh-1 _Z9store_immILj0EEvv measured BLT-sfpreadlreg BLT-sfpstore PAS-synth_split
+sfpi/load-store-26284-bh-1 _Z9store_immILj8191EEvv measured BLT-sfpreadlreg BLT-sfpstore PAS-synth_split
+sfpi/load-store-26284-bh-1 _Z9store_varj measured BLT-sfpreadlreg BLT-sfpstore BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/lut-51346-bh _Z11LUT2_FP16_3v measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfplutfp32_3r BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z12LUT2_FP16_6av measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfplutfp32_6r BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z12LUT2_FP16_6bv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfplutfp32_6r BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z3LUTv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfplut BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z4llk3v measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfplut BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z5llk1bv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfplut BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z5llk4bv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfplutfp32_6r BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z5llk5bv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfplutfp32_6r BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z5llk6bv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfplutfp32_6r BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z8LUT_SIGNv measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfplut BLT-sfpnovalue BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-live PAS-vif
+sfpi/lut-51346-bh _Z9LUT2_FP32v measured BLT-sfpassign_lv BLT-sfpload BLT-sfploadi BLT-sfplutfp32_6r BLT-sfpstore BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/mask-59874-bh _Z2eqv measured BLT-sfpand BLT-sfpconcat2 BLT-sfple BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+sfpi/mask-59874-bh _Z2gev measured BLT-sfpconcat2 BLT-sfple BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+sfpi/mask-59874-bh _Z2gtv measured BLT-sfpconcat2 BLT-sfpgt BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+sfpi/mask-59874-bh _Z2lev measured BLT-sfpconcat2 BLT-sfple BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+sfpi/mask-59874-bh _Z2ltv measured BLT-sfpconcat2 BLT-sfpgt BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+sfpi/mask-59874-bh _Z2nev measured BLT-sfpconcat2 BLT-sfpgt BLT-sfpor BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+sfpi/min-max-49580-bh _Z4max1v measured BLT-sfpassign_lv BLT-sfploadi BLT-sfpnot BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min-max-49580-bh _Z4min1v measured BLT-sfpassign_lv BLT-sfploadi BLT-sfpnot BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min-max-49580-bh _Z6clamp1v measured BLT-sfpassign_lv BLT-sfploadi BLT-sfploadi_lv BLT-sfpnot BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min-max-49580-bh _Z6clamp1v read MRG-002
+sfpi/min_max-48396-bh _Z3icev measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z3maxv measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z3minv measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z4maxlv measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z4minlv measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z5clampv measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z6clamp2v measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z6clamp3v measured BLT-sfpabs BLT-sfploadi BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpsetsgn_v BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z6clamplv measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z7clamp4av measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z7clamp4bv measured BLT-sfpabs BLT-sfploadi BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpsetsgn_v BLT-sfpswap BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z9min_max_1v measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-immvar_expand PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-48396-bh _Z9min_max_2v measured PAS-immvar_expand PAS-vif
+sfpi/min_max-57257-bh _Z3maxv measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-rtl_unspec_prop
+sfpi/min_max-57257-bh _Z3minv measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-rtl_unspec_prop
+sfpi/min_max-57257-bh _Z4maxlv measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-57257-bh _Z4minlv measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-57257-bh _Z5clampv measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-rtl_unspec_prop
+sfpi/min_max-57257-bh _Z6clamplv measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-live PAS-rtl_unspec_prop PAS-vif
+sfpi/min_max-57257-bh _Z9min_max_1v measured BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-rtl_unspec_prop
+sfpi/mul24-14603-bh _Z3barv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpmul24 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-live PAS-noval_elide PAS-vif
+sfpi/mul24-14603-bh _Z3barv read MSK-010 MSK-012 MSK-042
+sfpi/mul24-14603-bh _Z3foov measured BLT-sfpmul24 BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+sfpi/muladd-14604-bh _Z10negmuladd2v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpmul BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+sfpi/muladd-14604-bh _Z10negmuladd2v read MRG-015 MRG-017
+sfpi/muladd-14604-bh _Z10negmulsub2v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpmul BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+sfpi/muladd-14604-bh _Z10negmulsub2v read MRG-015 MRG-016 MRG-017
+sfpi/muladd-14604-bh _Z6muladdv measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmul BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+sfpi/muladd-14604-bh _Z6muladdv read MRG-017
+sfpi/muladd-14604-bh _Z6mulsubv measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpmul BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+sfpi/muladd-14604-bh _Z6mulsubv read MRG-016 MRG-017
+sfpi/muladd-14604-bh _Z9negmuladdv measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpmul BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+sfpi/muladd-14604-bh _Z9negmuladdv read MRG-015 MRG-017
+sfpi/muladd-14604-bh _Z9negmulsubv measured BLT-sfpadd BLT-sfpassign_lv BLT-sfpmov BLT-sfpmul BLT-sfpnovalue BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+sfpi/muladd-14604-bh _Z9negmulsubv read MRG-015 MRG-016 MRG-017
+sfpi/muliaddi-55368-bh _Z3onev measured BLT-sfpadd BLT-sfpassign_lv BLT-sfploadi BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immvar_expand PAS-live PAS-vif
+sfpi/muliaddi-55368-bh _Z3onev read MRG-011 MRG-013
+sfpi/muliaddi-55368-bh _Z3twov measured BLT-lreg_pressure BLT-sfpadd BLT-sfpassign_lv BLT-sfploadi BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immvar_expand PAS-live PAS-vif
+sfpi/muliaddi-55368-bh _Z3twov read MRG-011 MRG-013 MRG-017 MRG-108 MRG-109
+sfpi/nearby-57568-bh _Z3Foov measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/nearby-57568-bh _Z3Foov read MSK-010 MSK-040
+sfpi/poly-49580-bh _Z5poly1v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/poly-49580-bh _Z5poly1v read MRG-017
+sfpi/poly-49580-bh _Z5poly2v measured BLT-sfpadd BLT-sfpassign_lv BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/poly-49580-bh _Z5poly2v read MRG-017
+sfpi/pred-29305-bh _Z3infv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpexman BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z3infv read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z3nanv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpexman BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z3nanv read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z3negv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfplz BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z3negv read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z3posv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfplz BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z3posv read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z4zerov measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpshft_i BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z4zerov read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z6borkedv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpexman BLT-sfploadi BLT-sfplz BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/pred-29305-bh _Z6borkedv read MSK-010 MSK-022 MSK-031 MSK-040
+sfpi/pred-29305-bh _Z6finitev measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z6finitev read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z6normalv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z6normalv read MSK-010 MSK-040
+sfpi/pred-29305-bh _Z7neg_infv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpexman BLT-sfploadi BLT-sfplz BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z7neg_infv read MSK-010 MSK-031 MSK-040
+sfpi/pred-29305-bh _Z7pos_infv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpexman BLT-sfploadi BLT-sfplz BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z7pos_infv read MSK-010 MSK-031 MSK-040
+sfpi/pred-29305-bh _Z9subnormalv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpexman BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/pred-29305-bh _Z9subnormalv read MSK-010 MSK-040
+sfpi/rand-14597-bh _Z3barv measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpreadconfig BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-live PAS-noval_elide PAS-vif
+sfpi/rand-14597-bh _Z3barv read MSK-010 MSK-012 MSK-042
+sfpi/rand-14597-bh _Z3bazv measured BLT-sfpiadd_v BLT-sfpreadconfig BLT-sfpwritelreg PAS-vif
+sfpi/rand-14597-bh _Z3foov measured BLT-sfpreadconfig BLT-sfpwritelreg PAS-vif
+sfpi/replay-22101-bh _Z6recordv measured BLT-ttreplay
+sfpi/replay-22101-bh _Z6replayv measured BLT-ttreplay
+sfpi/replay-29538 _Z6recordj measured BLT-synth_opcode BLT-ttreplay PAS-synth_opcode PAS-synth_split
+sfpi/replay-29538 _Z6replayj measured BLT-synth_opcode BLT-ttreplay PAS-synth_opcode PAS-synth_split
+sfpi/setman-bh _Z3barj measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg BLT-synth_opcode PAS-immvar_expand PAS-synth_opcode PAS-synth_split
+sfpi/setman-bh _Z3bazv measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split
+sfpi/setman-bh _Z3foov measured BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split
+sfpi/setman-bh _Z4totov measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand PAS-synth_split
+sfpi/sfpiadd-57012-bh _Z3optv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpiadd_v BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpsetexp_v BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-combine PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/sfpiadd-57012-bh _Z3optv read MRG-025 MSK-010 MSK-016 MSK-025 MSK-040
+sfpi/sfpiadd-57012-bh _Z4origv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfpiadd_i BLT-sfpiadd_v BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpsetexp_v BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/sfpiadd-57012-bh _Z4origv read MSK-010 MSK-014 MSK-040
+sfpi/sfpiadd-57012-bh _Z6betterv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfpexexp BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpsetexp_v BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/sfpiadd-57012-bh _Z6betterv read MSK-010 MSK-016 MSK-022 MSK-040
+sfpi/sfpmad-55060-bh _Z3onev measured BLT-sfpadd BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immvar_expand
+sfpi/sfpmad-55060-bh _Z3onev read MRG-017 MRG-108
+sfpi/sfpmad-55060-bh _Z3twov measured BLT-lreg_pressure BLT-sfpadd BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immvar_expand
+sfpi/sfpmad-55060-bh _Z3twov read MRG-012 MRG-014 MRG-109
+sfpi/sfpstore-25182-bh _Z4frobi measured BLT-sfpreadlreg BLT-sfpstore BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/sfpstore-25182-bh _Z4frobv measured BLT-sfpreadlreg BLT-sfpstore PAS-synth_split
+sfpi/shift-14605-bh-1 _Z2f1v measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-1 _Z2f2v measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-1 _Z2f3i measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/shift-14605-bh-1 _Z2f4i measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/shift-14605-bh-1 _Z2f5v measured BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-1 _Z2f6v measured BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-2 _Z2f1v measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-2 _Z2f2v measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-2 _Z2f3i measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/shift-14605-bh-2 _Z2f4i measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/shift-14605-bh-2 _Z3f1rv measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-2 _Z3f2rv measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg PAS-synth_split
+sfpi/shift-14605-bh-2 _Z3f3ri measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/shift-14605-bh-2 _Z3f4ri measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/shift-18161-bh-1 _Z2f5v measured BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpwritelreg PAS-immvar_expand
+sfpi/shift-18161-bh-1 _Z2f6v measured BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpwritelreg PAS-immvar_expand
+sfpi/shift-18161-bh-1 _Z3f5rv measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand
+sfpi/shift-18161-bh-1 _Z3f6rv measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_shorten PAS-immvar_expand
+sfpi/smag-bh _Z3onev measured BLT-sfpassign_lv BLT-sfpcast BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpsetsgn_i BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/smag-bh _Z3twov measured BLT-sfpassign_lv BLT-sfpcast BLT-sfpconcat2 BLT-sfpiadd_v BLT-sfpload BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpselect2 BLT-sfpsetsgn_i BLT-sfpstore BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/synth-insn-1 _Z3onei measured BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+sfpi/synth-insn-1 _Z3twoi measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-live PAS-synth_opcode PAS-synth_split PAS-vif
+sfpi/synth-insn-2 _Z11loop_commoni measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-live PAS-synth_opcode PAS-synth_split PAS-vif
+sfpi/synth-insn-2 _Z9loop_diffi measured BLT-sfpassign_lv BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg BLT-synth_opcode PAS-live PAS-synth_opcode PAS-synth_renumber PAS-synth_split PAS-vif
+sfpi/vconst _Z1iv measured BLT-sfploadi BLT-sfpwriteconfig_v BLT-sfpxloadi PAS-immvar_expand
+sfpi/vconst _Z2fpv measured BLT-sfpadd BLT-sfploadi BLT-sfpmov BLT-sfpstore BLT-sfpwriteconfig_v BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_shorten PAS-immvar_expand
+sfpi/vconst _Z2fpv read MRG-016
+sfpi/velse-26365-bh _Z4bug1v measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/velse-26365-bh _Z4bug1v read MSK-010 MSK-011 MSK-020 MSK-040
+sfpi/velse-26365-bh _Z4bug2v measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/velse-26365-bh _Z4bug2v read MSK-010 MSK-011 MSK-020 MSK-030 MSK-040
+sfpi/velse-26365-bh _Z5good1v measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/velse-26365-bh _Z5good1v read MSK-010 MSK-011 MSK-020 MSK-040
+sfpi/velse-26365-bh _Z5good2v measured BLT-sfpassign_lv BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxlogic BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-live PAS-vif
+sfpi/velse-26365-bh _Z5good2v read MSK-010 MSK-011 MSK-020 MSK-030 MSK-040
+sfpi/vif-chain-53164-bh-01 * measured BLT-sfpconcat2 BLT-sfploadi BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-immvar_expand PAS-vif
+sfpi/vif-chain-53164-bh-01 * read MSK-060
+sfpi/vif-chain-53164-bh-02 * measured BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-immvar_expand PAS-vif
+sfpi/vif-chain-53164-bh-02 * read MSK-060
+sfpi/vif-chain-53164-bh-03 * measured BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-immvar_expand PAS-vif
+sfpi/vif-chain-53164-bh-03 * read MSK-060
+sfpi/vif-chain-53164-bh-04 * measured BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-immvar_expand PAS-vif
+sfpi/vif-chain-53164-bh-04 * read MSK-060
+sfpi/vif-chain-53164-bh-05 * measured BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-immvar_expand PAS-vif
+sfpi/vif-chain-53164-bh-05 * read MSK-060
+sfpi/vif-chain-53164-bh-06 * measured BLT-sfpcompc BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-immvar_expand PAS-vif
+sfpi/vif-chain-53164-bh-06 * read MSK-060
+sfpi/vint-bh _Z6logic0v measured BLT-sfpand BLT-sfploadi BLT-sfpor BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi BLT-sfpxor PAS-immvar_expand PAS-vif
+sfpi/vint-bh _Z6logic1v measured BLT-sfpand BLT-sfpor BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxor PAS-immvar_expand PAS-vif
+sfpi/vint-bh _Z6logic2v measured BLT-sfpand BLT-sfploadi BLT-sfpor BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi BLT-sfpxor PAS-immvar_expand PAS-vif
+sfpi/vint-bh _Z6negatev measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpnot BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/vint-bh _Z7slengthv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_shorten PAS-immvar_expand PAS-vif
+sfpi/vint-bh _Z7slengthv read MSK-010 MSK-022 MSK-025
+sfpi/vint-bh _Z7ulengthv measured BLT-sfpassign_lv BLT-sfpconcat2 BLT-sfploadi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxloadi BLT-sfpxpred PAS-cc PAS-immload_combine PAS-immvar_expand PAS-vif
+sfpi/vint-bh _Z7ulengthv read MSK-010 MSK-022 MSK-023
+tensix/clobber-45648-bh _Z3foov measured BLT-sfpiadd_v_lv BLT-sfpload BLT-sfpnovalue BLT-sfppopc BLT-sfppushc BLT-sfpstore PAS-cc PAS-vif
+tensix/clobber-45648-bh _Z3foov read MSK-046
+tensix/combine-46215-bh _Z10loadimul1aj measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/combine-46215-bh _Z10loadimul1bj measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-synth_opcode PAS-combine PAS-rmext PAS-synth_opcode PAS-synth_split
+tensix/combine-46215-bh _Z10loadimul1bj read MRG-012
+tensix/combine-46215-bh _Z10muladd_lv1v measured BLT-sfpadd_lv BLT-sfpmul_lv BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z10muladd_lv1v read MRG-017 MRG-105
+tensix/combine-46215-bh _Z10muladd_lv2v measured BLT-sfpadd_lv BLT-sfpmul_lv BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z10muladd_lv2v read MRG-017 MRG-105
+tensix/combine-46215-bh _Z11muln1muladdv measured BLT-sfpadd BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z11muln1muladdv read MRG-015 MRG-017
+tensix/combine-46215-bh _Z16muln1muladdmuln1v measured BLT-sfpadd BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z16muln1muladdmuln1v read MRG-015 MRG-017
+tensix/combine-46215-bh _Z6mulno1v measured BLT-sfpadd BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-synth_split
+tensix/combine-46215-bh _Z6mulno1v read MRG-103
+tensix/combine-46215-bh _Z6mulno2v measured BLT-sfpadd_lv BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-synth_split
+tensix/combine-46215-bh _Z6mulno2v read MRG-103
+tensix/combine-46215-bh _Z7muladd1v measured BLT-sfpadd BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z7muladd1v read MRG-017
+tensix/combine-46215-bh _Z7muladd2v measured BLT-sfpadd BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z7muladd2v read MRG-017
+tensix/combine-46215-bh _Z8loadiaddv measured BLT-sfpadd BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z8loadiaddv read MRG-014
+tensix/combine-46215-bh _Z8loadimulv measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z8loadimulv read MRG-012
+tensix/combine-46215-bh _Z8muln1addv measured BLT-sfpadd BLT-sfpmov BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z8muln1addv read MRG-016
+tensix/combine-46215-bh _Z8muln1mulv measured BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z8muln1mulv read MRG-015
+tensix/combine-46215-bh _Z9loadimul1j measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-synth_opcode PAS-combine PAS-rmext PAS-synth_opcode PAS-synth_split
+tensix/combine-46215-bh _Z9loadimul1j read MRG-012
+tensix/combine-46215-bh _Z9loadimul2j measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/combine-46215-bh _Z9loadimulav measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-synth_split
+tensix/combine-46215-bh _Z9loadimulav read MRG-012
+tensix/combine-49822-bh _Z6negnegv measured BLT-sfpmov BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/combine-49822-bh _Z6negnegv read MRG-003
+tensix/combine-49822-bh _Z6notnotv measured BLT-sfpnot BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/combine-49822-bh _Z6notnotv read MRG-002
+tensix/combine-49822-bh _Z8notnotlvv measured BLT-sfpnot_lv BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/combine-49822-bh _Z8notnotlvv read MRG-002
+tensix/combine-49822-bh _Z9notnotlv2v measured BLT-sfpnot_lv BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/combine-49822-bh _Z9notnotlv2v read MRG-002
+tensix/commute-52472-bh _Z15sfpand_or_xor_1v measured BLT-sfpand_lv BLT-sfpor_lv BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxor_lv
+tensix/commute-52472-bh _Z15sfpand_or_xor_2v measured BLT-sfpand_lv BLT-sfpor_lv BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxor_lv
+tensix/commute-52472-bh _Z9sfpiadd_1v measured BLT-sfpiadd_v_lv BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/commute-52472-bh _Z9sfpiadd_2v measured BLT-sfpiadd_v_lv BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/dce _Z4loopj measured BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-dce
+tensix/dce _Z4warnv measured BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/deferred-bh-55060 _Z3madv measured BLT-sfpadd BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immvar_expand
+tensix/deferred-bh-55060 _Z3madv read MRG-017 MRG-108
+tensix/deferred-bh-55060 _Z8muliaddiv measured BLT-lreg_pressure BLT-sfpadd BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immvar_expand
+tensix/deferred-bh-55060 _Z8muliaddiv read MRG-012 MRG-014 MRG-109
+tensix/delay-34602-bh _ZN3dyn3oneEj measured BLT-sfpload BLT-sfpmuli BLT-sfpstore BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/delay-34602-bh _ZN3dyn3oneEv measured BLT-sfpload BLT-sfpmuli BLT-sfpstore PAS-synth_split
+tensix/delay-34602-bh _ZN3dyn3twoEj measured BLT-sfpload BLT-sfpmuli BLT-sfpstore BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/delay-34602-bh _ZN3dyn3twoEv measured BLT-sfpload BLT-sfpmuli BLT-sfpstore BLT-sfpwritelreg PAS-synth_split
+tensix/delay-34602-bh _ZN3dyn5threeEv measured BLT-sfpload BLT-sfpmuli BLT-sfpstore BLT-sfpwritelreg PAS-synth_split
+tensix/delay-34602-bh _ZN3nop3oneEv measured BLT-sfpload BLT-sfpnop BLT-sfpshft2_subvec_shfl1 BLT-sfpstore PAS-synth_split
+tensix/delay-34602-bh _ZN3nop5threeEv measured BLT-sfpload BLT-sfpnop BLT-sfpshft2_subvec_shfl1 BLT-sfpwritelreg PAS-synth_split
+tensix/delay-34602-bh _ZN4stat3oneEv measured BLT-sfpload BLT-sfpshft2_subvec_shfl1 BLT-sfpstore PAS-rtl_schedule PAS-synth_split
+tensix/dyn-bh _Z3fooj measured BLT-sfpreadlreg BLT-sfpselect4 BLT-sfpshft2_subvec_copy4 BLT-sfpwritelreg PAS-rtl_unspec_prop PAS-synth_split
+tensix/dyn-bh _Z5divp2j measured BLT-sfpdivp2 BLT-sfpreadlreg BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/dyn-bh _Z6setexpj measured BLT-sfpreadlreg BLT-sfpsetexp_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/dyn-bh _Z6setsgnj measured BLT-sfpreadlreg BLT-sfpsetsgn_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/dyn-bh _Z8stochrndj measured BLT-sfpreadlreg BLT-sfpstochrnd_descale_i BLT-sfpwritelreg BLT-synth_opcode PAS-synth_opcode PAS-synth_split
+tensix/ebreak-bh _Z3barv measured PAS-fix_ebreak
+tensix/ebreak-bh _Z3bazv measured PAS-fix_ebreak
+tensix/ebreak-bh _Z3foov measured PAS-fix_ebreak
+tensix/gtle-bh _ZN2gt3barEv measured BLT-sfpgt BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/gtle-bh _ZN2gt3bazEv measured BLT-sfpgt BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg PAS-cc PAS-vif
+tensix/gtle-bh _ZN2gt3fooEv measured BLT-sfpgt BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/gtle-bh _ZN2le3barEv measured BLT-sfple BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/gtle-bh _ZN2le3bazEv measured BLT-sfpiadd_v BLT-sfple BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg PAS-cc PAS-dce PAS-vif
+tensix/gtle-bh _ZN2le3fooEv measured BLT-sfple BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/gtle-bh _ZN2le4totoEv measured BLT-sfple BLT-sfpreadlreg PAS-dce
+tensix/iadd_v-58291-bh _Z3foov measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpwritelreg BLT-sfpxloadi PAS-immvar_expand
+tensix/imm-combine-bh _Z3onev measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpsetman_v BLT-sfpwritelreg PAS-immvar_expand
+tensix/imm-combine-bh _Z3sixv measured BLT-sfpiadd_v BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_combine PAS-immvar_expand
+tensix/imm-combine-bh _Z3sixv read MRG-001
+tensix/imm-combine-bh _Z3twov measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand
+tensix/imm-combine-bh _Z4fivev measured BLT-sfpiadd_i BLT-sfpreadlreg BLT-sfpwritelreg PAS-immvar_expand
+tensix/imm-combine-bh _Z4fourv measured BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg PAS-immload_combine PAS-immvar_expand
+tensix/imm-combine-bh _Z4zerov measured BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg PAS-immvar_expand
+tensix/imm-combine-bh _Z5eightv measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand
+tensix/imm-combine-bh _Z5five0v measured BLT-sfpiadd_i BLT-sfpreadlreg BLT-sfpwritelreg PAS-immvar_expand
+tensix/imm-combine-bh _Z5five1v measured BLT-sfpiadd_i BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg PAS-immload_combine PAS-immvar_expand
+tensix/imm-combine-bh _Z5sevenv measured BLT-sfpiadd_v BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-immload_combine PAS-immvar_expand PAS-vif
+tensix/imm-combine-bh _Z5threev measured BLT-sfploadi BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg BLT-sfpxloadi PAS-immload_combine PAS-immvar_expand
+tensix/imm-combine-bh _Z8float16av measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg BLT-sfpxloadi PAS-dce PAS-immload_shorten PAS-immvar_expand
+tensix/imm-shorten-bh _ZN4hilo3barEv measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg PAS-immload_shorten
+tensix/imm-shorten-bh _ZN4hilo3fooEv measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg PAS-immload_shorten
+tensix/imm-shorten-bh _ZN4lohi3barEv measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg PAS-immload_shorten
+tensix/imm-shorten-bh _ZN4lohi3fooEv measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwritelreg
+tensix/logical-26928-bh _ZN3ors3barEv measured BLT-sfpassign_lv BLT-sfpor BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+tensix/logical-26928-bh _ZN3ors3barEv read MRG-024
+tensix/logical-26928-bh _ZN3ors3fooEv measured BLT-sfpor BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+tensix/logical-26928-bh _ZN4ands3barEv measured BLT-sfpand BLT-sfpassign_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+tensix/logical-26928-bh _ZN4ands3barEv read MRG-024
+tensix/logical-26928-bh _ZN4ands3fooEv measured BLT-sfpand BLT-sfpreadlreg BLT-sfpwritelreg PAS-vif
+tensix/logical-26928-bh _ZN4xors3barEv measured BLT-sfpassign_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxcmp BLT-sfpxcond BLT-sfpxor BLT-sfpxpred PAS-cc PAS-combine PAS-live PAS-vif
+tensix/logical-26928-bh _ZN4xors3barEv read MRG-024
+tensix/logical-26928-bh _ZN4xors3fooEv measured BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxor PAS-vif
+tensix/lut-35315-bh _Z3onev measured BLT-sfpload BLT-sfplut BLT-sfpstore
+tensix/lut-35315-bh _Z3twov measured BLT-sfpload BLT-sfplutfp32_6r BLT-sfpstore
+tensix/lut-35315-bh _Z4fourv measured BLT-sfpload BLT-sfplutfp32_3r BLT-sfpstore PAS-replay
+tensix/lut-35315-bh _Z5threev measured BLT-sfpload BLT-sfplutfp32_3r BLT-sfpstore
+tensix/muladd-55060-bh _Z7muladd1v measured BLT-sfpadd BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/muladd-55060-bh _Z7muladd1v read MRG-017 MRG-108
+tensix/muladd-55060-bh _Z7muladd3v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/muladd-55060-bh _Z7muladd3v read MRG-012
+tensix/muli-47984-bh _Z8addidiffv measured BLT-sfpaddi_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/muli-47984-bh _Z8addidiffv read MSK-046
+tensix/muli-47984-bh _Z8addinonev measured BLT-sfpaddi BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/muli-47984-bh _Z8addisamev measured BLT-sfpaddi_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/muli-47984-bh _Z8mulidiffv measured BLT-sfpmuli_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/muli-47984-bh _Z8mulidiffv read MSK-046
+tensix/muli-47984-bh _Z8mulinonev measured BLT-sfpmuli BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/muli-47984-bh _Z8mulisamev measured BLT-sfpmuli_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/read-write-uninit * measured BLT-sfpload BLT-sfpreadlreg BLT-sfpstore PAS-check_early PAS-check_late
+tensix/readlreg-32528-bh _Z4loopi measured BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/readlreg-32528-bh _ZN2lv3barEi measured BLT-sfpload BLT-sfpmul_lv BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/readlreg-32528-bh _ZN2lv3fooEv measured BLT-sfpload_lv BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/readlreg-32528-bh _ZN3cst3barEi measured BLT-sfpload BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/readlreg-32528-bh _ZN3cst3bazEv measured BLT-sfpreadlreg BLT-sfpstore
+tensix/readlreg-32528-bh _ZN3cst3fooEv measured BLT-sfpload BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/readlreg-32528-bh _ZN3cst4sub5Ev measured BLT-sfpassign_lv BLT-sfpmad BLT-sfpreadlreg BLT-sfpwritelreg PAS-live PAS-vif
+tensix/readlreg-32528-bh _ZN3cst4swapEv measured BLT-sfpload BLT-sfpmul BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap BLT-sfpwritelreg PAS-rtl_unspec_prop
+tensix/readlreg-32528-bh _ZN3vol3barEi measured BLT-sfpload BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/readlreg-32528-bh _ZN3vol3fooEv measured BLT-sfpload BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg
+tensix/replay-22617-bh _Z3onev measured BLT-sfpload BLT-sfpmul BLT-sfpstore BLT-ttreplay PAS-replay
+tensix/replay-22617-bh _Z3twoPVj measured BLT-sfpload BLT-sfpmul BLT-sfpnop BLT-sfpstore BLT-ttreplay PAS-replay
+tensix/replay-22617-bh _Z5threePVj measured BLT-sfpload BLT-sfpmul BLT-sfpnop BLT-sfpstore BLT-ttreplay
+tensix/replay-34602-bh _Z3onev measured BLT-sfpload BLT-sfpmul BLT-sfpstore PAS-replay PAS-synth_split
+tensix/replay-34602-bh _Z3sixj measured BLT-sfpadd BLT-sfpload BLT-sfpmul BLT-sfpshft_i BLT-sfpstore BLT-synth_opcode PAS-replay PAS-synth_opcode PAS-synth_split
+tensix/replay-34602-bh _Z3twoPVj measured BLT-sfpload BLT-sfpmul BLT-sfpstore PAS-replay PAS-synth_split
+tensix/replay-34602-bh _Z4fivev measured BLT-sfpadd BLT-sfpload BLT-sfpmul BLT-sfpstore BLT-ttincrwc PAS-replay PAS-synth_split
+tensix/replay-34602-bh _Z4fourPVj measured BLT-sfpadd BLT-sfpload BLT-sfpmul BLT-sfpstore PAS-replay PAS-synth_split
+tensix/replay-34602-bh _Z5threev measured BLT-sfpadd BLT-sfpload BLT-sfpmul BLT-sfpstore PAS-replay PAS-synth_split
+tensix/replay-52208-bh _Z3foov measured BLT-sfpmuli BLT-sfpreadlreg BLT-sfpwritelreg PAS-replay
+tensix/schedule-14591-bh _ZN3nop10mad_configEv measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpwriteconfig_v PAS-rtl_schedule
+tensix/schedule-14591-bh _ZN3nop13mad_swap_cst1Ev measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_schedule PAS-rtl_unspec_prop
+tensix/schedule-14591-bh _ZN3nop13mad_swap_cst2Ev measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_schedule PAS-rtl_unspec_prop
+tensix/schedule-14591-bh _ZN3nop6mad_orEv measured BLT-sfpmad BLT-sfpor BLT-sfpreadlreg BLT-sfpwritelreg PAS-rtl_schedule
+tensix/schedule-14591-bh _ZN3nop7mad_andEv measured BLT-sfpand BLT-sfpmad BLT-sfpreadlreg BLT-sfpwritelreg PAS-rtl_schedule
+tensix/schedule-14591-bh _ZN3nop8mad_iaddEv measured BLT-sfpiadd_v BLT-sfpmad BLT-sfpreadlreg BLT-sfpstore PAS-rtl_schedule
+tensix/schedule-14591-bh _ZN3nop8mad_swapEv measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_schedule PAS-rtl_unspec_prop
+tensix/schedule-14591-bh _ZN3nop9mad_shft2Ev measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpshft2_subvec_shfl1 BLT-sfpstore PAS-rtl_schedule
+tensix/schedule-14591-bh _ZN3nop9mad_shftvEv measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpshft_v BLT-sfpstore PAS-rtl_schedule
+tensix/schedule-14591-bh _ZN5nonop13mad_swap_cst3Ev measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpstore BLT-sfpswap PAS-dce
+tensix/schedule-14591-bh _ZN5nonop7mad_mulEv measured BLT-sfpmad BLT-sfpmul BLT-sfpreadlreg BLT-sfpstore
+tensix/schedule-14591-bh _ZN5nonop8mad_iaddEv measured BLT-sfpiadd_i BLT-sfpmad BLT-sfpreadlreg BLT-sfpstore
+tensix/schedule-14591-bh _ZN5nonop9mad_shftiEv measured BLT-sfpmad BLT-sfpreadlreg BLT-sfpshft_i BLT-sfpwritelreg
+tensix/select-concat-59874-bh _Z3onev measured BLT-sfpconcat2 BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg PAS-dce PAS-immvar_expand
+tensix/select-concat-59874-bh _Z3twov measured BLT-sfpconcat2 BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpwritelreg
+tensix/setexpmansgn-bh _ZN6setexp5cpy_vEv measured BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg
+tensix/setexpmansgn-bh _ZN6setexp5set_iEv measured BLT-sfpreadlreg BLT-sfpsetexp_i BLT-sfpwritelreg
+tensix/setexpmansgn-bh _ZN6setexp5set_vEv measured BLT-sfpreadlreg BLT-sfpsetexp_v BLT-sfpwritelreg
+tensix/setexpmansgn-bh _ZN6setman5set_iEv measured BLT-sfpreadlreg BLT-sfpsetman_i BLT-sfpwritelreg
+tensix/setexpmansgn-bh _ZN6setman5set_vEv measured BLT-sfpreadlreg BLT-sfpsetman_v BLT-sfpwritelreg
+tensix/setexpmansgn-bh _ZN6setsgn5set_iEv measured BLT-sfpreadlreg BLT-sfpsetsgn_i BLT-sfpwritelreg PAS-check_late
+tensix/setexpmansgn-bh _ZN6setsgn5set_vEv measured BLT-sfpreadlreg BLT-sfpsetsgn_v BLT-sfpwritelreg
+tensix/sfpiadd-52978-bh _Z3onev measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_combine PAS-immvar_expand
+tensix/sfpiadd-52978-bh _Z3onev read MRG-001
+tensix/sfpiadd-52978-bh _Z3twov measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_combine PAS-immvar_expand
+tensix/sfpiadd-52978-bh _Z3twov read MRG-001
+tensix/sfpiadd-52978-bh _Z5threev measured BLT-sfpiadd_v BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg BLT-sfpxloadi PAS-combine PAS-immload_combine PAS-immvar_expand
+tensix/sfpiadd-52978-bh _Z5threev read MRG-001
+tensix/sfpmuli-bh _Z3barv measured BLT-sfpload BLT-sfploadi BLT-sfpmul BLT-sfpstore BLT-sfpxloadi PAS-combine PAS-immvar_expand PAS-synth_split
+tensix/sfpmuli-bh _Z3barv read MRG-012
+tensix/sfpmuli-bh _Z3bazv measured BLT-sfpload BLT-sfploadi BLT-sfpmul BLT-sfpstore PAS-combine PAS-immvar_expand PAS-synth_split
+tensix/sfpmuli-bh _Z3bazv read MRG-012
+tensix/sfpmuli-bh _Z3foov measured BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfpmul BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-synth_split
+tensix/sfpmuli-bh _Z4totoj measured BLT-sfpload BLT-sfploadi BLT-sfpmul BLT-sfpstore BLT-synth_opcode PAS-combine PAS-immvar_expand PAS-rmext PAS-synth_opcode PAS-synth_split
+tensix/sfpmuli-bh _Z4totoj read MRG-012
+tensix/sfpstore-51345-bh _Z3barj measured BLT-sfpload BLT-sfpnop BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg PAS-schedule
+tensix/sfpstore-51345-bh _Z3bazv measured BLT-sfpload BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg
+tensix/sfpstore-51345-bh _Z3foov measured BLT-sfpload BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg PAS-schedule
+tensix/sfpstore-51345-bh _Z3insj measured BLT-sfpload BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg
+tensix/sfpstore-51345-bh _Z4totov measured BLT-sfpload BLT-sfpreadlreg BLT-sfpstore BLT-sfpwritelreg
+tensix/sfpxloadi-bh _Z3cstv measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpstore BLT-sfpxloadi PAS-immvar_expand PAS-synth_split
+tensix/sfpxloadi-bh _Z3vari measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpstore BLT-sfpxloadi BLT-synth_opcode PAS-immvar_expand PAS-synth_opcode PAS-synth_split
+tensix/shft-39709-bh _Z7scldiffv measured BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpshft_i_lv BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/shft-39709-bh _Z7sclsamev measured BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpshft_i_lv BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/shft-39709-bh _Z7vecdiffv measured BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpshft_v_lv BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/shft-39709-bh _Z7vecdiffv read MSK-046
+tensix/shft-39709-bh _Z7vecsamev measured BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpshft_v_lv BLT-sfpwritelreg PAS-cc PAS-vif
+tensix/shft2-26462-bh _Z11subvec_copyv measured BLT-sfpload BLT-sfpselect4 BLT-sfpshft2_subvec_copy4 BLT-sfpstore PAS-rtl_unspec_prop
+tensix/shft2-26462-bh _Z15subvec_shfl_rotv measured BLT-sfpload BLT-sfpshft2_subvec_shfl1 BLT-sfpstore PAS-rtl_schedule
+tensix/shft2-26462-bh _Z16subvec_shfl_copyv measured BLT-sfpload BLT-sfpselect4 BLT-sfpshft2_subvec_shfl1_copy4 BLT-sfpstore PAS-rtl_schedule PAS-rtl_unspec_prop
+tensix/shft2-26462-bh _Z16subvec_shfl_deadv measured BLT-sfpload BLT-sfpshft2_subvec_shfl1
+tensix/shft2-26462-bh _Z17subvec_shfl_shiftv measured BLT-sfpload BLT-sfpshft2_subvec_shfl1 BLT-sfpstore PAS-rtl_schedule
+tensix/shft2-26462-bh _Z4copyv measured BLT-sfpload BLT-sfpselect4 BLT-sfpshft2_copy4 BLT-sfpstore PAS-rtl_unspec_prop
+tensix/stochrnd-bh _Z3barv measured BLT-sfpreadlreg BLT-sfpstochrnd_descale_v BLT-sfpwritelreg
+tensix/stochrnd-bh _Z3foov measured BLT-sfpreadlreg BLT-sfpstochrnd_descale_i BLT-sfpwritelreg
+tensix/strength-49763-bh _Z4add0v measured BLT-sfpadd BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg PAS-immload_shorten
+tensix/strength-49763-bh _Z4mul0v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-immload_shorten
+tensix/strength-49763-bh _Z4mul1v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-bh _Z4mul1v read MRG-006
+tensix/strength-49763-bh _Z7mulneg1v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-bh _Z7mulneg1v read MRG-007
+tensix/strength-49763-bh _Z7negate1v measured BLT-sfploadi BLT-sfpmov BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-bh _Z7negate1v read MRG-005
+tensix/strength-49763-bh _Z7negate2v measured BLT-sfploadi BLT-sfpmul BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-bh _Z7negate2v read MRG-008
+tensix/strength-49763-bh _Z8commute1v measured BLT-sfpadd BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/strength-49763-bh _Z8commute1v read MRG-017 MRG-107
+tensix/strength-49763-bh _Z8commute2v measured BLT-sfpadd BLT-sfpmov BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine
+tensix/strength-49763-bh _Z8commute2v read MRG-017 MRG-107
+tensix/strength-49763-fast-bh _Z4add0v measured BLT-sfpadd BLT-sfploadi BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-fast-bh _Z4add0v read MRG-010
+tensix/strength-49763-fast-bh _Z4mul0v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-fast-bh _Z4mul0v read MRG-009
+tensix/strength-49763-fast-bh _Z4mul1v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-fast-bh _Z4mul1v read MRG-006
+tensix/strength-49763-fast-bh _Z7mulneg1v measured BLT-sfploadi BLT-sfpmul BLT-sfpreadlreg BLT-sfpwritelreg PAS-combine PAS-immload_shorten
+tensix/strength-49763-fast-bh _Z7mulneg1v read MRG-007
+tensix/strength-49763-fast-bh _Z7negate1v measured BLT-sfploadi BLT-sfpmov BLT-sfpwritelreg PAS-combine PAS-immload_shorten PAS-rtl_unspec_prop
+tensix/strength-49763-fast-bh _Z7negate1v read MRG-004 MRG-005
+tensix/strength-49763-fast-bh _Z7negate2v measured BLT-sfploadi BLT-sfpmul BLT-sfpwritelreg PAS-combine PAS-immload_shorten PAS-rtl_unspec_prop
+tensix/strength-49763-fast-bh _Z7negate2v read MRG-008
+tensix/swap-34602-bh _ZN3tng10cstdead01aEv measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng3depEv measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng4cst0Ev measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng4cst1Ev measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng4liveEv measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng5dead0Ev measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng5dead1Ev measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng6nondepEv measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng8cstdead0Ev measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng8cstdead1Ev measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng9cstdead01Ev measured BLT-sfpload BLT-sfpreadlreg BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng9cstdead0aEv measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tng9cstdead1aEv measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tos3depEv measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/swap-34602-bh _ZN3tos6nondepEv measured BLT-sfpload BLT-sfpselect2 BLT-sfpstore BLT-sfpswap PAS-rtl_unspec_prop
+tensix/synth-1-bh _Z3onev measured BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_cse PAS-synth_opcode PAS-synth_renumber
+tensix/synth-1-bh _Z3twov measured BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_cse PAS-synth_opcode PAS-synth_renumber
+tensix/synth-1-bh _Z4fourv measured BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_cse PAS-synth_opcode
+tensix/synth-1-bh _Z4zerov measured BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_cse PAS-synth_opcode
+tensix/synth-1-bh _Z5threev measured BLT-sfpload BLT-sfpwritelreg BLT-synth_opcode PAS-synth_cse PAS-synth_opcode
+tensix/transp-26462-bh _ZN3tng3oneEv measured BLT-sfpload BLT-sfpselect8 BLT-sfpstore BLT-sfptransp PAS-rtl_unspec_prop
+tensix/transp-26462-bh _ZN3tng3twoEv measured BLT-sfpload BLT-sfpselect8 BLT-sfpstore BLT-sfptransp PAS-rtl_unspec_prop
+tensix/transp-26462-bh _ZN3tng5threeEv measured BLT-sfpload BLT-sfpreadlreg BLT-sfpselect8 BLT-sfpstore BLT-sfptransp PAS-rtl_unspec_prop
+tensix/ttinsn-bh-bad * measured BLT-ttinsn PAS-immload_shorten
+tensix/ttinsn-bh _Z3fooj measured BLT-ttinsn
+tensix/unused-46063-bh _Z2lzv measured BLT-sfpassign_lv BLT-sfpload BLT-sfplz BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpstore PAS-cc PAS-synth_split PAS-vif
+tensix/unused-46063-bh _Z4addij measured BLT-sfpassign_lv BLT-sfpiadd_i BLT-sfpiadd_v BLT-sfpload BLT-sfploadi BLT-sfploadi_lv BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpstore BLT-synth_opcode PAS-cc PAS-immvar_expand PAS-synth_opcode PAS-synth_split PAS-vif
+tensix/unused-46063-bh _Z4addiv measured BLT-sfpassign_lv BLT-sfpiadd_i BLT-sfpload BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpstore PAS-cc PAS-synth_split PAS-vif
+tensix/unused-46063-bh _Z4addvv measured BLT-sfpassign_lv BLT-sfpiadd_v BLT-sfpload BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpstore PAS-cc PAS-synth_split PAS-vif
+tensix/unused-46063-bh _Z5exexpv measured BLT-sfpassign_lv BLT-sfpexexp BLT-sfpload BLT-sfppopc BLT-sfppushc BLT-sfpreadlreg BLT-sfpstore PAS-cc PAS-synth_split PAS-vif
+tensix/vops _Z3foov measured BLT-sfpnop
+tensix/writeconfig-58308-bh _Z3foov measured BLT-sfploadi BLT-sfploadi_lv BLT-sfpwriteconfig_i BLT-sfpwriteconfig_v PAS-immvar_expand

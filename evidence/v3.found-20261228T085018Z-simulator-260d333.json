@@ -1,0 +1,66 @@
+{
+ "format": 2,
+ "check": "v3.found",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/found.py",
+ "seed": 1,
+ "started": "2026-12-28T08:50:18Z",
+ "seconds": 2.1,
+ "counts": {
+  "cases": 14,
+  "passed": 14
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfpreadlreg",
+  "BLT-sfpsetman_i",
+  "BLT-sfpshft2_subvec_shfl1",
+  "BLT-sfpwriteconfig_v",
+  "FND-042",
+  "FND-048",
+  "FND-050",
+  "FND-056",
+  "INS-SFPSETMAN",
+  "MSK-034",
+  "MSK-041",
+  "MSK-042",
+  "MSK-048",
+  "MSK-068",
+  "MSK-069",
+  "MSK-070",
+  "MSK-071",
+  "PAS-combine",
+  "PAS-dce_4",
+  "PAS-live",
+  "PAS-rtl_unspec_prop",
+  "PAS-schedule"
+ ],
+ "repo": {
+  "commit": "260d333235d0b43157976aeadaf605bdf7de84f9",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "46cab93aea1c7b20b51e10d0d4759357ebef7c4e",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.found-20261228T085018Z-simulator-260d333.log",
+  "sha256": "d3f903c961506bf87ed11f1782704cdf5c107ff30760a69091484c30d60239a4",
+  "bytes": 3666
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

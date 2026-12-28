@@ -1,0 +1,71 @@
+{
+ "format": 1,
+ "check": "traps",
+ "result": "pass",
+ "target": "none",
+ "package": "D1",
+ "command": "python3 docs/repro/traps.py",
+ "seed": null,
+ "started": "2026-12-27T22:01:22Z",
+ "seconds": 12.1,
+ "counts": {
+  "findings": 16,
+  "shown": 16
+ },
+ "failures": [],
+ "ids": [
+  "FND-001",
+  "FND-002",
+  "FND-003",
+  "FND-006",
+  "FND-007",
+  "FND-008",
+  "FND-012",
+  "FND-013",
+  "FND-014",
+  "FND-017",
+  "FND-020",
+  "FND-023",
+  "FND-024",
+  "FND-025",
+  "FND-027",
+  "FND-028"
+ ],
+ "repo": {
+  "commit": "96f85f701bace2bc46f81a6b861a986cec0fe27b",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "gcc": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 7
+   }
+  },
+  "clang": {
+   "program": "clang++-23",
+   "sha256": "c5e3c88b381aaa714e13a5fefcf84f5942ef8eedb1f11a5f04e0c3a1ac0ecd6b",
+   "named_in_binaries": {
+    "Ubuntu clang version 23.1.6 (++20261103094155+2875c6073a7e-1~exp1~20261103214206.98)": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "traps-20261227T220122Z-none-96f85f7.log",
+  "sha256": "58ca6dd90617662fcb728159d375e3ce240c0ebc106b05672f24d017929f2c55",
+  "bytes": 1722
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

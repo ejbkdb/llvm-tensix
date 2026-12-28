@@ -1,0 +1,48 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --cc checks/B6/no-waits --full --sets inkling --only glue_step --keep work/out/MAIN/v5-off",
+ "seed": null,
+ "started": "2026-12-28T07:30:26Z",
+ "seconds": 5.4,
+ "counts": {
+  "inkling": 110
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "005be8ee5c8d9e2aa006c73bc416c82b7b61a4c9",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d1744ba6344ff54c7ef6101f815ca0055fc69052",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "checks/B6/no-waits",
+   "sha256": "6ec084225e62d6831a9a02666f09ea63627bacbb36819ce431a3317351d06bbf",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 110
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 110 programs, 110 selected, 110 built, 0 exact duplicates; size: 1272524 bytes, GCC 982204 (1.296); compilers: 110 by clang version 24.0.0git",
+ "log": {
+  "name": "v5-20261228T073026Z-none-005be8e.log",
+  "sha256": "af52ccb38998e115056921215c7142f5c6ce5ce787841c4f4aadca7eead84dfb",
+  "bytes": 164
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

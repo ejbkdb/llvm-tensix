@@ -1,0 +1,48 @@
+{
+ "format": 1,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/v5/run.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --sets recursive_tbd --procs ncrisc --keep work/out/HW/reader/inline-225",
+ "seed": null,
+ "started": "2026-12-28T02:47:53Z",
+ "seconds": 1.5,
+ "counts": {
+  "recursive_tbd": 1
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "b19da212ef0c09a751c277337af3b757885b4446",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-85e6ca596/bin/clang++",
+   "sha256": "291d5081582c8dc8785727d4e5ea26e700cdd9f9bb7b882b959d0c9746dccc1a",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "recursive_tbd: 1 programs built; compilers: 1 by clang version 24.0.0git",
+ "log": {
+  "name": "v5-20261228T024753Z-none-b19da21.log",
+  "sha256": "86af0c22ec56f0c1b69ad38b6b0ab0a74fbaefe11df0a947ee8ca2ee0277d82f",
+  "bytes": 87
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

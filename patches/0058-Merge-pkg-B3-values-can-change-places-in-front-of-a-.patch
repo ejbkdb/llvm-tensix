@@ -1,0 +1,482 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 03:50:48 -0700
+Subject: [PATCH] Merge pkg/B3: values can change places in front of a group, behind it and between two
+
+- [RISCV][Tensix] [B3] Values can change places in front of a group, behind it and between two
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+index 2bed865282d0..965c9d01f6e7 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+@@ -27,6 +27,9 @@
+ //   instruction and comes back behind it.
+ // - If every block has an order and there is still no assignment, the values
+ //   that live at a lookup get registers of their own there.
++// - If that is not enough, the members of a group are taken apart, except at
++//   the instruction that works on the group. There they change places all at
++//   once, so they can come from any registers and go to any.
+ //
+ // Relies on live intervals after the coalescer.
+ //
+@@ -108,6 +111,21 @@ void forEachPart(const LiveInterval &LI, const MachineRegisterInfo &MRI, Fn F) {
+   }
+ }
+ 
++/// Copies in a row that mean one step: the members of a group take their
++/// places, or leave them. Their order is chosen when the registers are known,
++/// so that none overwrites what another one still has to read.
++struct ParallelCopy {
++  /// What to do, in this order. Without \p MI it saves a value.
++  struct Step {
++    MachineInstr *MI;
++    Register To, From;
++    unsigned FromSub;
++  };
++  SmallVector<MachineInstr *, 8> Copies;
++  SmallVector<Step, 10> Steps;
++  SlotIndex First, Last;
++};
++
+ /// Looks for a register for every vector of a function.
+ class RegisterAssignment {
+   /// A register that a class allows, and L0 to L7 as far as it covers them.
+@@ -147,6 +165,7 @@ class RegisterAssignment {
+   MachineRegisterInfo &MRI;
+   const TargetRegisterInfo &TRI;
+   LiveIntervals &LIS;
++  MutableArrayRef<ParallelCopy> ParallelCopies;
+   std::vector<Node> Nodes;
+ 
+   uint8_t getUnits(MCRegister Reg) const {
+@@ -187,11 +206,16 @@ class RegisterAssignment {
+   bool assign(unsigned N, SmallVectorImpl<unsigned> &Work);
+   void addFixedMove(MachineInstr &MI,
+                     const DenseMap<Register, unsigned> &Index);
++  uint8_t getOccupied(SlotIndex At) const;
++  bool plan(ParallelCopy &PC, const DenseMap<Register, MCRegister> &Taken);
++  void rewrite(const ParallelCopy &PC, SmallSetVector<Register, 8> &Changed);
+ 
+ public:
+-  RegisterAssignment(MachineFunction &MF, LiveIntervals &LIS)
++  /// \p ParallelCopies are in the order of the program.
++  RegisterAssignment(MachineFunction &MF, LiveIntervals &LIS,
++                     MutableArrayRef<ParallelCopy> ParallelCopies = {})
+       : MF(MF), MRI(MF.getRegInfo()), TRI(*MF.getSubtarget().getRegisterInfo()),
+-        LIS(LIS) {}
++        LIS(LIS), ParallelCopies(ParallelCopies) {}
+ 
+   /// Returns false if it finds no assignment.
+   bool find();
+@@ -246,13 +270,23 @@ void RegisterAssignment::addNeighbours() {
+     unsigned N;
+     uint8_t Units;
+   };
++  // Parallel copies read everything before they write anything.
++  auto AsOneStep = [&](SlotIndex I) {
++    const ParallelCopy *PC = partition_point(
++        ParallelCopies, [&](const ParallelCopy &P) { return P.Last < I; });
++    return PC != ParallelCopies.end() && PC->First < I ? PC->First : I;
++  };
+   std::vector<Piece> Pieces;
+   for (unsigned N = 0; N != Nodes.size(); ++N)
+     forEachPart(*Nodes[N].LI, MRI,
+                 [&](std::optional<unsigned> Part, auto &Range) {
+                   uint8_t Units = Part ? 1 << *Part : 0xff;
+-                  for (const LiveRange::Segment &S : Range.segments)
+-                    Pieces.push_back({S.start, S.end, N, Units});
++                  for (const LiveRange::Segment &S : Range.segments) {
++                    SlotIndex Start = AsOneStep(S.start);
++                    SlotIndex End = AsOneStep(S.end);
++                    if (Start < End)
++                      Pieces.push_back({Start, End, N, Units});
++                  }
+                 });
+   llvm::sort(Pieces, [](const Piece &A, const Piece &B) {
+     return std::tie(A.Start, A.N, A.Units) < std::tie(B.Start, B.N, B.Units);
+@@ -394,14 +428,176 @@ bool RegisterAssignment::find() {
+       return false;
+     }
+   }
++
++  DenseMap<Register, MCRegister> Taken;
++  for (const Node &N : Nodes)
++    Taken[N.LI->reg()] = N.Taken->Reg;
++  return all_of(ParallelCopies,
++                [&](ParallelCopy &PC) { return plan(PC, Taken); });
++}
++
++/// Which of L0 to L7 have a value at \p At.
++uint8_t RegisterAssignment::getOccupied(SlotIndex At) const {
++  uint8_t Units = 0;
++  for (unsigned I = 0; I != NumVectorRegs; ++I)
++    if (LIS.getRegUnit(*TRI.regunits(RISCV::L0 + I).begin()).liveAt(At))
++      Units |= 1 << I;
++  for (const Node &N : Nodes)
++    forEachPart(*N.LI, MRI, [&](std::optional<unsigned> Part, auto &Range) {
++      if (Range.liveAt(At))
++        Units |= Part ? 1 << *Part : N.Taken->Units;
++    });
++  return Units;
++}
++
++/// Finds an order for \p PC. A copy is possible as soon as nothing has to be
++/// read any more from the register it writes. If copies wait for each other in
++/// a circle, one value is saved in a free register. Returns false if there is
++/// none.
++bool RegisterAssignment::plan(ParallelCopy &PC,
++                              const DenseMap<Register, MCRegister> &Taken) {
++  struct Copy {
++    MachineInstr *MI;
++    unsigned To, From;
++    Register FromReg;
++    unsigned FromSub;
++  };
++  auto GetUnit = [&](const MachineOperand &MO) -> unsigned {
++    MCRegister Reg = Taken.lookup(MO.getReg());
++    if (MO.getSubReg())
++      Reg = TRI.getSubReg(Reg, MO.getSubReg());
++    return Reg - RISCV::L0;
++  };
++  SmallVector<Copy, 8> Open;
++  for (MachineInstr *MI : PC.Copies) {
++    const MachineOperand &From = MI->getOperand(1);
++    Open.push_back({MI, GetUnit(MI->getOperand(0)), GetUnit(From),
++                    From.getReg(), From.getSubReg()});
++  }
++  uint8_t Occupied = getOccupied(PC.First), Kept = 0;
++  // What lives on behind the copies keeps its register.
++  for (const Copy &C : Open)
++    if (LIS.getInterval(C.FromReg).liveAt(PC.Last))
++      Kept |= 1 << C.From;
++
++  // The value of register \p Unit is now somewhere else too. Who still has to
++  // read it reads it there.
++  auto ReadAt = [&](unsigned Unit, unsigned To, Register Reg, unsigned Sub) {
++    for (Copy &C : Open)
++      if (C.From == Unit) {
++        C.From = To;
++        C.FromReg = Reg;
++        C.FromSub = Sub;
++      }
++  };
++  auto Make = [&](unsigned I) {
++    Copy C = Open[I];
++    Open.erase(Open.begin() + I);
++    const MachineOperand &To = C.MI->getOperand(0);
++    PC.Steps.push_back({C.MI, To.getReg(), C.FromReg, C.FromSub});
++    if (!(Kept & 1 << C.From))
++      Occupied &= ~(1 << C.From);
++    Kept |= 1 << C.To;
++    Occupied |= 1 << C.To;
++    ReadAt(C.From, C.To, To.getReg(), To.getSubReg());
++  };
++  auto FindWriter = [&](unsigned Unit) {
++    return find_if(Open, [&](const Copy &C) { return C.To == Unit; });
++  };
++  auto IsRead = [&](unsigned Unit) {
++    return any_of(Open, [&](const Copy &C) { return C.From == Unit; });
++  };
++  // Whether \p Unit is in a circle that nothing else reads from. A copy to a
++  // register outside opens a circle, and nothing has to be saved.
++  auto IsInCircle = [&](unsigned Unit) {
++    unsigned At = Unit;
++    do {
++      const Copy *C = FindWriter(At);
++      if (C == Open.end() ||
++          count_if(Open, [&](const Copy &O) { return O.From == At; }) != 1)
++        return false;
++      At = C->From;
++    } while (At != Unit);
++    return true;
++  };
++
++  // What is in its place already is not in the way of anything.
++  for (unsigned I = 0; I != Open.size();)
++    if (Open[I].To == Open[I].From)
++      Make(I), I = 0;
++    else
++      ++I;
++  while (!Open.empty()) {
++    // Circles come first. Later there are not more free registers.
++    const Copy *Circle =
++        find_if(Open, [&](const Copy &C) { return IsInCircle(C.To); });
++    if (Circle == Open.end()) {
++      const Copy *C =
++          find_if(Open, [&](const Copy &C) { return !IsRead(C.To); });
++      assert(C != Open.end() && "Every circle is open");
++      Make(C - Open.begin());
++      continue;
++    }
++    uint8_t Free = ~Occupied;
++    if (!Free) {
++      LLVM_DEBUG(dbgs() << "No free register to change places\n");
++      return false;
++    }
++    unsigned Unit = countr_zero(Free), At = Circle->To;
++    const Copy *Reader =
++        find_if(Open, [&](const Copy &C) { return C.From == At; });
++    Register Temp = MRI.createVirtualRegister(&RISCV::SFPRRegClass);
++    MRI.setRegAllocationHint(Temp, RISCVRI::TensixReg, RISCV::L0 + Unit);
++    PC.Steps.push_back({nullptr, Temp, Reader->FromReg, Reader->FromSub});
++    ReadAt(At, Unit, Temp, 0);
++    while (At != Unit) {
++      const Copy *C = FindWriter(At);
++      At = C->From;
++      Make(C - Open.begin());
++    }
++  }
+   return true;
+ }
+ 
++/// Does what plan() has found. The intervals of \p Changed are wrong then.
++void RegisterAssignment::rewrite(const ParallelCopy &PC,
++                                 SmallSetVector<Register, 8> &Changed) {
++  MachineBasicBlock &MBB = *PC.Copies.front()->getParent();
++  MachineBasicBlock::iterator End = std::next(PC.Copies.back()->getIterator());
++  const DebugLoc &DL = PC.Copies.front()->getDebugLoc();
++  for (MachineInstr *MI : PC.Copies)
++    LIS.RemoveMachineInstrFromMaps(*MI);
++  Register Begun;
++  for (const ParallelCopy::Step &S : PC.Steps) {
++    MachineInstr *MI = S.MI;
++    if (MI) {
++      MBB.splice(End, &MBB, MI->getIterator());
++      MachineOperand &From = MI->getOperand(1);
++      From.setReg(S.From);
++      From.setSubReg(S.FromSub);
++      // The first member that is written says that the others have no value.
++      MachineOperand &To = MI->getOperand(0);
++      To.setIsUndef(To.getSubReg() && Begun != S.To);
++      if (To.getSubReg())
++        Begun = S.To;
++    } else {
++      MI = BuildMI(MBB, End, DL, MF.getSubtarget().getInstrInfo()->get(
++                                     TargetOpcode::COPY), S.To)
++               .addReg(S.From, {}, S.FromSub);
++    }
++    LIS.InsertMachineInstrInMaps(*MI);
++    Changed.insert(S.To);
++    Changed.insert(S.From);
++  }
++}
++
+ void RegisterAssignment::apply() {
+   for (const Node &N : Nodes)
+     MRI.setRegAllocationHint(N.LI->reg(), RISCVRI::TensixReg, N.Taken->Reg);
+ 
+   SmallSetVector<Register, 8> Changed;
++  for (const ParallelCopy &PC : ParallelCopies)
++    rewrite(PC, Changed);
+   for (const Node &N : Nodes) {
+     if (!N.Move || !isInPlace(N, Nodes[N.Move->Source].Taken->Reg))
+       continue;
+@@ -421,7 +617,9 @@ void RegisterAssignment::apply() {
+     Changed.insert(Source);
+   }
+   for (Register Reg : Changed) {
+-    LIS.removeInterval(Reg);
++    MRI.clearKillFlags(Reg);
++    if (LIS.hasInterval(Reg))
++      LIS.removeInterval(Reg);
+     LIS.createAndComputeVirtRegInterval(Reg);
+   }
+ }
+@@ -1052,6 +1250,7 @@ class TensixScheduler : public ScheduleDAGMILive {
+   bool delayCopies();
+   bool returnFixedOperands();
+   bool splitAtFixedOperands();
++  std::vector<ParallelCopy> takeGroupsApart();
+   void scheduleVectors();
+ 
+ public:
+@@ -1300,17 +1499,180 @@ bool TensixScheduler::splitAtFixedOperands() {
+   return Changed;
+ }
+ 
+-void TensixScheduler::finalizeSchedule() {
+-  // Once more only, so that the work has an end.
+-  for (bool IsSplit : {false, true}) {
+-    if (IsSplit && !splitAtFixedOperands())
+-      return;
+-    RegisterAssignment Assignment(MF, *LIS);
+-    if (Assignment.find()) {
+-      Assignment.apply();
+-      return;
++/// The members of a group are in fixed registers as long as the group lives.
++/// The coalescer has joined each value with its place in the group, so a value
++/// is in this place from the start and up to the end. That cannot be if it
++/// comes from a register that another one goes to, or goes to one that another
++/// one comes from:
++///   %g.tt_l1 = COPY $l0       L1 still has the next value
++///   %g.tt_l0 = COPY $l1
++/// It does not matter then how many registers are free. Here each member gets
++/// a vector of its own. Only the instruction that works on the group has the
++/// group, with copies in front of it and behind it.
++/// Returns these copies in the order of the program.
++std::vector<ParallelCopy> TensixScheduler::takeGroupsApart() {
++  std::vector<ParallelCopy> Result;
++  auto IsGroup = [&](Register Reg) {
++    return Reg.isVirtual() &&
++           (MRI.getRegClass(Reg) == &RISCV::SFPRG4RegClass ||
++            MRI.getRegClass(Reg) == &RISCV::SFPRG8RegClass);
++  };
++  // The members of each group.
++  MapVector<Register, SmallVector<Register, 8>> Members;
++  for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
++    Register Group = Register::index2VirtReg(I);
++    if (!MRI.getRegClassOrNull(Group) || !IsGroup(Group) ||
++        !LIS->hasInterval(Group))
++      continue;
++    unsigned Size = TRI->getRegSizeInBits(*MRI.getRegClass(Group)) / 1024;
++    for (unsigned M = 0; M != Size; ++M)
++      Members[Group].push_back(MRI.createVirtualRegister(&RISCV::SFPRRegClass));
++  }
++
++  const MCInstrDesc &Copy = TII->get(TargetOpcode::COPY);
++  auto HasValue = [&](Register Group, unsigned Member, SlotIndex At,
++                      bool Behind) {
++    const LiveInterval &LI = LIS->getInterval(Group);
++    LaneBitmask Lanes = TRI->getSubRegIndexLaneMask(RISCV::tt_l0 + Member);
++    auto Has = [&](const LiveRange &Range) {
++      LiveQueryResult Q = Range.Query(At);
++      return Behind ? Q.valueOut() != nullptr : Q.valueIn() != nullptr;
++    };
++    if (!LI.hasSubRanges())
++      return Has(LI);
++    return any_of(LI.subranges(), [&](const LiveInterval::SubRange &SR) {
++      return (SR.LaneMask & Lanes).any() && Has(SR);
++    });
++  };
++  SmallVector<Register, 8> New;
++  for (MachineBasicBlock &MBB : MF)
++    for (MachineInstr &MI : make_early_inc_range(MBB)) {
++      if (MI.isDebugInstr())
++        continue;
++      Register Group;
++      for (const MachineOperand &MO : MI.operands())
++        if (MO.isReg() && !MO.getSubReg() && Members.count(MO.getReg()))
++          Group = MO.getReg();
++      if (!Group)
++        continue;
++      SlotIndex At = LIS->getInstructionIndex(MI);
++      const DebugLoc &DL = MI.getDebugLoc();
++      if (MI.isFullCopy()) {
++        Register To = MI.getOperand(0).getReg();
++        Register From = MI.getOperand(1).getReg();
++        for (unsigned M = 0; M != Members[From].size(); ++M)
++          if (HasValue(From, M, At, /*Behind=*/false))
++            LIS->InsertMachineInstrInMaps(
++                *BuildMI(MBB, MI, DL, Copy, Members[To][M])
++                     .addReg(Members[From][M]));
++        LIS->RemoveMachineInstrFromMaps(MI);
++        MI.eraseFromParent();
++        continue;
++      }
++
++      Register Own = MRI.createVirtualRegister(MRI.getRegClass(Group));
++      New.push_back(Own);
++      for (MachineOperand &MO : MI.operands())
++        if (MO.isReg() && MO.getReg() == Group && !MO.getSubReg())
++          MO.setReg(Own);
++      MachineBasicBlock::iterator Next = std::next(MI.getIterator());
++      for (bool Behind : {false, true}) {
++        ParallelCopy PC;
++        for (unsigned M = 0; M != Members[Group].size(); ++M) {
++          if (!HasValue(Group, M, At, Behind))
++            continue;
++          Register Member = Members[Group][M];
++          unsigned Sub = RISCV::tt_l0 + M;
++          MachineInstrBuilder MIB =
++              Behind ? BuildMI(MBB, Next, DL, Copy, Member).addReg(Own, {}, Sub)
++                     : BuildMI(MBB, MI, DL, Copy)
++                           .addReg(Own,
++                                   RegState::Define |
++                                       getUndefRegState(PC.Copies.empty()),
++                                   Sub)
++                           .addReg(Member);
++          LIS->InsertMachineInstrInMaps(*MIB);
++          PC.Copies.push_back(MIB);
++        }
++        if (PC.Copies.empty())
++          continue;
++        PC.First = LIS->getInstructionIndex(*PC.Copies.front()).getBaseIndex();
++        PC.Last = LIS->getInstructionIndex(*PC.Copies.back()).getDeadSlot();
++        Result.push_back(std::move(PC));
++      }
++    }
++
++  for (auto &[Group, List] : Members) {
++    for (MachineOperand &MO :
++         make_early_inc_range(MRI.reg_operands(Group))) {
++      if (unsigned Sub = MO.getSubReg()) {
++        Register Member = List[Sub - RISCV::tt_l0];
++        MachineInstr &MI = *MO.getParent();
++        MO.setReg(Member);
++        MO.setSubReg(0);
++        if (MO.isDef())
++          MO.setIsUndef(false);
++        // It may have been joined with an operand in a fixed register.
++        if (const TargetRegisterClass *RC =
++                MI.getRegClassConstraint(MO.getOperandNo(), TII, TRI))
++          MRI.constrainRegClass(Member, RC);
++      } else {
++        assert(MO.isDebug() && "Group in an unknown instruction");
++        MO.setReg(Register());
++      }
+     }
++    LIS->removeInterval(Group);
++    append_range(New, List);
+   }
++  for (Register Reg : New) {
++    if (MRI.reg_nodbg_empty(Reg))
++      continue;
++    MRI.clearKillFlags(Reg);
++    LIS->createAndComputeVirtRegInterval(Reg);
++    SmallVector<LiveInterval *, 2> Parts;
++    LIS->splitSeparateComponents(LIS->getInterval(Reg), Parts);
++  }
++
++  // A value that is two members was copied in front of the group. The copies
++  // here can read it twice, and until then one register is enough for it.
++  for (ParallelCopy &PC : Result)
++    for (MachineInstr *MI : PC.Copies) {
++      Register Reg = MI->getOperand(1).getReg();
++      MachineInstr *Def = MRI.getUniqueVRegDef(Reg);
++      if (MI->getOperand(1).getSubReg() || !Def || !Def->isFullCopy() ||
++          Def->getParent() != MI->getParent() || !MRI.hasOneUse(Reg))
++        continue;
++      Register Source = Def->getOperand(1).getReg();
++      if (!Source.isVirtual() ||
++          MRI.getRegClass(Source) != &RISCV::SFPRRegClass ||
++          !isUnwritten(LIS->getInterval(Source), *Def, *MI, *LIS))
++        continue;
++      MI->getOperand(1).setReg(Source);
++      LIS->RemoveMachineInstrFromMaps(*Def);
++      Def->eraseFromParent();
++      LIS->removeInterval(Reg);
++      LIS->removeInterval(Source);
++      MRI.clearKillFlags(Source);
++      LIS->createAndComputeVirtRegInterval(Source);
++    }
++  return Result;
++}
++
++void TensixScheduler::finalizeSchedule() {
++  std::vector<ParallelCopy> ParallelCopies;
++  auto Assign = [&] {
++    RegisterAssignment Assignment(MF, *LIS, ParallelCopies);
++    if (!Assignment.find())
++      return false;
++    Assignment.apply();
++    return true;
++  };
++  // Each of these once, so that the work has an end.
++  if (Assign() || (splitAtFixedOperands() && Assign()))
++    return;
++  ParallelCopies = takeGroupsApart();
++  if (!ParallelCopies.empty())
++    Assign();
+ }
+ 
+ ScheduleDAGInstrs *RISCVTensix::createMachineScheduler(MachineSchedContext *C) {

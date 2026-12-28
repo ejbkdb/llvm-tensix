@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "check": "haz_070",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name haz_070 --check haz_070 --ids HAZ-070 --first 400 --image tt-model/qwen4-35b-a3b-tt-p150:25a29aad4626 -e TT_METAL_CACHE=/tmp/cache -- python3 checks/hw/kernels/haz_070.py --rounds 1",
+ "seed": null,
+ "started": "2026-12-27T22:54:35Z",
+ "seconds": 35.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 1
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-070"
+ ],
+ "repo": {
+  "commit": "4c3dc22e42050c0804dde0159b98c37aa40c5163",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:25a29aad46263d70e66548b6eed1ef03f7ad414b27cf089bc8dc6830a586171d",
+ "notes": "The job: python3 checks/hw/kernels/haz_070.py --rounds 1\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "haz_070-20261227T225435Z-card-4c3dc22.log",
+  "sha256": "d926f5f8f771243136c7f103ec3ffef8ceca6825c7a4da99a770c5f08cb7881c",
+  "bytes": 688443
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

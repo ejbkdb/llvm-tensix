@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# clang++ with B6's pass switched off, at compile time and at link time. B6 gives the pass this switch.
+exec "$LLVM_BUILD/bin/clang++" "$@" -Qunused-arguments -mllvm -riscv-tt-insert-waits=false -Wl,-mllvm,-riscv-tt-insert-waits=false

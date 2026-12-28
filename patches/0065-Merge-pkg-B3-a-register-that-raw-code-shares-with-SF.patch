@@ -1,0 +1,1024 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 12:15:40 -0700
+Subject: [PATCH] Merge pkg/B3: a register that raw code shares with SFPI keeps its value, nothing of the compiler gets into a hand-written recording
+
+- [RISCV][Tensix] [B3] in_use() counts as a read and holds the pieces of a run together
+- [RISCV][Tensix] [B3] WIP: words read and write the registers they are held for
+- [RISCV][Tensix] [B3] Raw code shows the registers it is held for, and a write is held as long as promised
+- [RISCV][Tensix] [B3] A check behind the register allocator that every vector operand has the value of the program
+- [RISCV][Tensix] [B3] O3-pipeline.ll: the two passes of the check behind the register allocator
+- [RISCV][Tensix] [B3] RegisterCarrier: one comment says where the set comes from
+- [RISCV][Tensix] [B3] hidden-uses.ll: a comment that says what is promised
+- [RISCV][Tensix] [B3] A register that raw code uses is free behind an SFPI operation
+- [RISCV][Tensix] [B3] A write of L0 to L7 holds until an operation with a vector result
+- [RISCV][Tensix] [B3] A constant ends no write of L0 to L7, and an undefined value builds
+- [RISCV][Tensix] [B3] A pushed MOP or REPLAY uses any of L0 to L7
+- [RISCV][Tensix] [B3] Nothing gets into a hand-written recording
+---
+diff --git a/llvm/lib/Target/RISCV/RISCV.h b/llvm/lib/Target/RISCV/RISCV.h
+index 0224048bf7a7..27b175680300 100644
+--- a/llvm/lib/Target/RISCV/RISCV.h
++++ b/llvm/lib/Target/RISCV/RISCV.h
+@@ -500,6 +500,9 @@ public:
+   PreservedAnalyses run(MachineFunction &MF,
+                         MachineFunctionAnalysisManager &MFAM);
+ };
++/// One pass for each side of the register allocator.
++std::pair<FunctionPass *, FunctionPass *> createRISCVTensixValueCheckPasses();
++
+ FunctionPass *createRISCVTensixHazardsLegacyPass();
+ void initializeRISCVTensixHazardsLegacyPass(PassRegistry &);
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp b/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp
+index 1bb4549eccf1..b761c5f9d196 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp
+@@ -426,7 +426,12 @@ void RISCVPassConfig::addRegAssignAndRewriteOptimized() {
+   addPass(createRISCVInsertVSETVLILegacyPass());
+   if (TM->getOptLevel() != CodeGenOptLevel::None && CLOpts.enable_dead_defs)
+     addPass(createRISCVDeadRegisterDefinitionsLegacyPass());
++  if (!TM->getTargetTriple().isRISCV32())
++    return TargetPassConfig::addRegAssignAndRewriteOptimized();
++  auto [Before, Behind] = createRISCVTensixValueCheckPasses();
++  addPass(Before);
+   TargetPassConfig::addRegAssignAndRewriteOptimized();
++  addPass(Behind);
+ }
+ 
+ void RISCVPassConfig::addIRPasses() {
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index ede560febbe6..2d6e2787a4b2 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -296,6 +296,12 @@ static bool mayPush(const MachineInstr &MI) {
+   });
+ }
+ 
++static cl::opt<bool> WordsShowRegisters(
++    "riscv-tt-words-show-registers", cl::Hidden, cl::init(true),
++    cl::desc("Tensix: give code that LLVM does not see into the registers it "
++             "holds as operands. Without it there is a fault for the check "
++             "behind the register allocator to find"));
++
+ // PseudoSFPWriteLReg uses the register that a value was copied to and
+ // PseudoSFPReadLReg defines the one that a value is copied from. In front of
+ // each step of code that LLVM does not see into, RegisterCarrier in
+@@ -303,6 +309,12 @@ static bool mayPush(const MachineInstr &MI) {
+ // and behind the step a read of it. Here the write moves down to that read, or
+ // to the return or the call that ends the step. So the register is in use for
+ // LLVM over the whole step, and it cannot put anything else into it.
++//
++// Each instruction of the step that can hand over others also gets the register
++// as an operand that it reads and writes. Else the register would still have
++// the value from in front of the step for LLVM, and the register allocator
++// takes that value from there behind the instruction that has changed it. A
++// return or a call that ends the step reads it.
+ // Spec: BLT-sfpreadlreg, BLT-sfpwritelreg
+ static void holdFixedTensixRegisters(MachineFunction &MF) {
+   for (MachineBasicBlock &MBB : MF) {
+@@ -315,9 +327,19 @@ static void holdFixedTensixRegisters(MachineFunction &MF) {
+       unsigned Read = Write->getOpcode() - RISCV::PseudoSFPWriteLReg0 +
+                       RISCV::PseudoSFPReadLReg0;
+       MachineBasicBlock::iterator End = std::next(Write->getIterator());
+-      while (End != MBB.end() && !End->isCall() && !End->isReturn() &&
+-             End->getOpcode() != Read)
+-        ++End;
++      MCRegister Reg = Write->getOperand(0).getReg();
++      for (; End != MBB.end() && !End->isCall() && !End->isReturn() &&
++             End->getOpcode() != Read;
++           ++End)
++        if (WordsShowRegisters &&
++            all_of(RISCVTensix::getStateRegisters(), [&](MCPhysReg State) {
++              return End->modifiesRegister(State, /*TRI=*/nullptr);
++            }))
++          MachineInstrBuilder(MF, *End)
++              .addReg(Reg, RegState::ImplicitDefine)
++              .addReg(Reg, RegState::Implicit);
++      if (WordsShowRegisters && End != MBB.end() && End->getOpcode() != Read)
++        MachineInstrBuilder(MF, *End).addReg(Reg, RegState::Implicit);
+       if (End == MBB.end())
+         reportFatalInternalError("Tensix register held over a block's end");
+       MBB.splice(End, &MBB, Write->getIterator());
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixInstrInfo.cpp b/llvm/lib/Target/RISCV/RISCVTensixInstrInfo.cpp
+index cbbf961de6b1..bffc0deda45e 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixInstrInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixInstrInfo.cpp
+@@ -104,4 +104,6 @@ void RISCVTensix::reportSpill(MachineBasicBlock &MBB,
+       "(8), and they cannot be stored in memory (function " +
+           (SP ? SP->getName() : F.getName()) + ")",
+       DL));
++  // The code from here on is of no use, and nothing has to check it.
++  MBB.getParent()->getProperties().setFailedRegAlloc();
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+index 46569b126e0b..29e2567776d5 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+@@ -977,11 +977,14 @@ namespace {
+ /// put into the register directly in front of such code and taken out directly
+ /// behind it, and is an ordinary value in between, which can wait in any
+ /// register. That is done where the variable matters:
+-/// - in front of a read, over the whole last run that uses the register. What
+-///   was in it in front of the run only matters if the program has written it.
+-///   Then it is in the register from that sfpwritelreg on.
+-/// - behind a write, up to the last such code that can read it. The end of the
+-///   function is one.
++/// - in front of a read, back over the whole last run that uses the register.
++/// - behind a write, up to the first such code that can read it and over the
++///   rest of its run. The end of the function is such code.
++/// - behind a read, over the rest of a run that has begun in front of it.
++/// Holding a register longer would take it from the program for something that
++/// no rule promises.
++/// SFPI's in_use() reads the register and writes the same value back. It counts
++/// as a read whose value nobody needs.
+ ///
+ /// Such code in a row in one block is a step. holdFixedTensixRegisters() keeps
+ /// the registers in use from its first instruction to its last one. Steps
+@@ -1004,23 +1007,28 @@ class RegisterCarrier {
+     /// Of a step, the registers that its run can read or write. What it writes
+     /// for certain is no use to know: where lanes are off the old value stays.
+     Set Uses = 0;
+-    /// Those that the program can have written in front of it, and those that
+-    /// matter in front of it and behind it.
+-    Set Written = 0, Before = 0, Behind = 0;
+-    /// Those that the program only keeps free for the run.
+-    Set Reserved = 0;
++    /// Of a step, those that its own instructions can read or write.
++    Set Own = 0;
++    /// Those that findReserved() finds, and those that matter in front of it and
++    /// behind it.
++    Set Reserved = 0, Before = 0, Behind = 0;
+   };
+   struct Block {
+     SmallVector<Event, 8> Events;
+-    Set WrittenOut = 0, WantedIn = 0, HeldIn = 0;
++    Set WrittenOut = 0, ReadOut = 0, UnreadOut = 0, WantedIn = 0, HeldIn = 0;
++    /// Whether its end is behind the first step of a run.
++    bool EndsInRun = false;
+   };
+ 
+   Function &F;
+   MapVector<BasicBlock *, Block> Blocks;
+   Set Named = 0;
++  /// How many instructions a recording still takes at the start of a block.
++  DenseMap<BasicBlock *, unsigned> Recorded;
+ 
++  void findRecordings();
+   void collect(BasicBlock &BB);
+-  void findWritten();
++  void findReserved();
+   void findNeeded();
+   void joinRuns();
+   void rewrite(DominatorTree &DT);
+@@ -1044,8 +1052,9 @@ static uint8_t getUseOfWord(const KnownBits &Word) {
+       Top.isConstant()
+           ? RISCVTensix::getTensixOpcodeInfo(Top.getConstant().getZExtValue())
+           : nullptr;
+-  // MOP and REPLAY issue other instructions, and so does SFPLOADMACRO.
+-  if (!Info || Info->Instr == RISCV::SFPLOADMACRO ||
++  // These three issue other instructions, which their own operands do not show.
++  if (!Info || Info->Instr == RISCV::MOP || Info->Instr == RISCV::REPLAY ||
++      Info->Instr == RISCV::SFPLOADMACRO ||
+       !RISCVTensix::getTensixInstrInfo(Info->Instr))
+     return AnyVector;
+   bool IsTopLayout = Info->TTOpcode >= 0x70 && Info->TTOpcode <= 0x75;
+@@ -1078,9 +1087,53 @@ static uint8_t getUseOfWord(const KnownBits &Word) {
+   return Use;
+ }
+ 
++/// How many instructions behind \p I a REPLAY records if \p I is one, at most,
++/// or 0. The REPLAY issues nothing, and each of those counts for itself.
++static unsigned getRecordedLength(const Instruction &I) {
++  constexpr unsigned Longest = 64;
++  const Value *Word = nullptr;
++  if (auto *II = dyn_cast<IntrinsicInst>(&I)) {
++    if (II->getIntrinsicID() == Intrinsic::riscv_tt_ttreplay) {
++      auto *IsRecord = dyn_cast<ConstantInt>(II->getArgOperand(4));
++      if (!IsRecord || IsRecord->isZero())
++        return 0;
++      auto *Length = dyn_cast<ConstantInt>(II->getArgOperand(1));
++      return Length && !Length->isZero() ? Length->getZExtValue() : Longest;
++    }
++    if (II->getIntrinsicID() == Intrinsic::riscv_tt_ttinsn)
++      Word = II->getArgOperand(1);
++  } else if (auto *Store = dyn_cast<StoreInst>(&I)) {
++    // To an address that cannot be the instruction buffer it has no effect.
++    if (RISCVTensix::getMaskEffect(I) != RISCVTensix::MaskEffect::None)
++      Word = Store->getValueOperand();
++  }
++  if (!Word || !Word->getType()->isIntegerTy(32))
++    return 0;
++  KnownBits Bits = computeKnownBits(Word, I.getDataLayout());
++  KnownBits Top = Bits.extractBits(8, 24), Length = Bits.extractBits(10, 4);
++  if (!Top.isConstant() || Top.getConstant() != 0x04 || !Bits.One[0])
++    return 0;
++  return Length.isConstant() && !Length.isZero()
++             ? Length.getConstant().getZExtValue()
++             : Longest;
++}
++
++/// Changes \p Left, how many instructions a recording still takes at most, to
++/// what it is behind \p I. Only what is one instruction for certain counts.
++static void countRecorded(const Instruction &I, unsigned &Left) {
++  auto *II = dyn_cast<IntrinsicInst>(&I);
++  if (unsigned Length = getRecordedLength(I))
++    Left = Length;
++  else if (Left && II &&
++           (II->getIntrinsicID() == Intrinsic::riscv_tt_ttinsn ||
++            II->getIntrinsicID() == Intrinsic::riscv_tt_ttreplay))
++    --Left;
++}
++
+ /// Which of L0 to L7 \p I reads or writes without LLVM seeing it.
+ static uint8_t getUnseenUse(const Instruction &I) {
+-  if (RISCVTensix::getMaskEffect(I) == RISCVTensix::MaskEffect::None)
++  if (RISCVTensix::getMaskEffect(I) == RISCVTensix::MaskEffect::None ||
++      getRecordedLength(I))
+     return 0;
+   if (auto *II = dyn_cast<IntrinsicInst>(&I);
+       II && RISCVTensix::isTensixIntrinsic(I)) {
+@@ -1100,7 +1153,11 @@ static uint8_t getUnseenUse(const Instruction &I) {
+ }
+ 
+ /// Whether \p I is an instruction of the program that works on a vector.
++/// Reading one of L8 to L15 is none, no more than reading L0 to L7.
+ static bool isOperation(const Instruction &I) {
++  if (auto *II = dyn_cast<IntrinsicInst>(&I);
++      II && II->getIntrinsicID() == Intrinsic::riscv_tt_sfpreadlreg)
++    return false;
+   return RISCVTensix::isTensixIntrinsic(I) &&
+          (I.getType()->isVectorTy() || I.getType()->isStructTy() ||
+           any_of(I.operands(), [](const Use &U) {
+@@ -1108,6 +1165,31 @@ static bool isOperation(const Instruction &I) {
+           }));
+ }
+ 
++/// Whether \p I loads a constant into all lanes, with one instruction or two.
++static bool isConstantLoad(const Instruction &I) {
++  auto *II = dyn_cast<IntrinsicInst>(&I);
++  if (!II)
++    return false;
++  if (II->getIntrinsicID() == Intrinsic::riscv_tt_sfpxloadi)
++    return true;
++  if (II->getIntrinsicID() != Intrinsic::riscv_tt_sfploadi)
++    return false;
++  const Value *Old = II->getArgOperand(1);
++  auto *First = dyn_cast<Instruction>(Old);
++  return isa<PoisonValue>(Old) || (First && isConstantLoad(*First));
++}
++
++/// Whether \p I ends what a write of L0 to L7 promises: in the program it is an
++/// operation with a vector as its result. Loading a constant is none. The
++/// program can have it as an operand, as in `vConstFloatPrgm0 = 5.0f`,
++/// `dst_reg[0] = 5.0f` and `v_if (v < 5.0f)`, and nothing here tells that from a
++/// variable with this value. An operation that makes a vector of it ends the
++/// promise itself.
++static bool endsWrite(const Instruction &I) {
++  return (I.getType()->isVectorTy() || I.getType()->isStructTy()) &&
++         !isConstantLoad(I);
++}
++
+ /// Whether \p I can stand within a step: it neither makes a vector nor takes
+ /// one, which may have to be in a register that the step holds, and selection
+ /// makes no branch and no call of it. LLVM cannot keep a register in use across
+@@ -1133,32 +1215,75 @@ static bool isCall(const Instruction &I) {
+   return Call && !Call->isInlineAsm() && !isa<IntrinsicInst>(I);
+ }
+ 
++void RegisterCarrier::findRecordings() {
++  ReversePostOrderTraversal<Function *> RPOT(&F);
++  for (bool Changed = true; Changed;) {
++    Changed = false;
++    for (BasicBlock *BB : RPOT) {
++      unsigned Left = Recorded.lookup(BB);
++      for (Instruction &I : *BB)
++        countRecorded(I, Left);
++      for (BasicBlock *Succ : successors(BB))
++        if (unsigned &In = Recorded[Succ]; In < Left) {
++          In = Left;
++          Changed = true;
++        }
++    }
++  }
++}
++
++/// Finds the steps of \p BB and what stands between them. Nothing may be put
++/// in between a REPLAY that records and the last instruction that it takes: it
++/// would be recorded in place of that one. So a step begins with the REPLAY and
++/// goes on to the end of the recording, also over what uses no vector register.
++/// If the recording goes on in another block, the registers are held at the end
++/// of this one. Then the value has no reason to leave its register.
+ void RegisterCarrier::collect(BasicBlock &BB) {
+   SmallVector<Event, 8> &Events = Blocks[&BB].Events;
+   // The step that the next unseen code belongs to.
+   bool IsOpen = false;
++  // How many instructions a recording still takes. If none of them has used a
++  // vector register yet, also the REPLAY and the last of them.
++  unsigned Left = Recorded.lookup(&BB);
++  Instruction *Recording = nullptr, *LastRecorded = nullptr;
+   auto AddUnseen = [&](Instruction *I, Set Uses) {
+     // LLVM sees that a call writes the registers, so none is held over it. Only
+     // the return can follow in the same step, as in a tail call.
+     if (!IsOpen || (isCall(*Events.back().Last) && !isa<ReturnInst>(I)))
+-      Events.push_back({Event::Unseen, I, I});
++      Events.push_back({Event::Unseen, Recording ? Recording : I, I});
+     IsOpen = true;
++    Recording = nullptr;
+     Events.back().Last = I;
+     Events.back().Uses |= Uses;
++    Events.back().Own |= getUnseenUse(*I);
++  };
++  // Each block ends with a branch or a return, so this has the last step too.
++  auto EndStep = [&](bool GoesOn) {
++    // The recording goes on behind the end, so the step holds the registers
++    // over the REPLAY.
++    if (Recording && GoesOn) {
++      if (!IsOpen)
++        Events.push_back({Event::Unseen, Recording, Recording});
++      Events.back().Last = LastRecorded;
++    }
++    IsOpen = false;
++    Recording = nullptr;
+   };
+   if (BB.isEntryBlock()) {
+     AddUnseen(&*BB.getFirstNonPHIOrAlloca(), AnyVector);
+     Events.back().FromEntry = true;
+   }
+   for (Instruction &I : BB) {
++    bool IsRecorded = Left != 0;
++    countRecorded(I, Left);
+     if (auto N = getNamedRegister(I, Intrinsic::riscv_tt_sfpreadlreg, 0)) {
++      EndStep(/*GoesOn=*/false);
+       Events.push_back({Event::Read, &I, &I, *N});
+       Named |= 1 << *N;
+-      IsOpen = false;
+     } else if (auto N =
+                    getNamedRegister(I, Intrinsic::riscv_tt_sfpwritelreg, 1)) {
+-      // This is what SFPI's in_use() is, l_reg[n] = l_reg[n]. It stands beside
+-      // words that use the register for themselves. No value is wanted.
++      // This is what SFPI's in_use() is, l_reg[n] = l_reg[n]. The variable
++      // stays as it is.
+       if (!Events.empty() && Events.back().Kind == Event::Read &&
+           Events.back().Reg == *N && Events.back().First->hasOneUse() &&
+           I.getOperand(0) == Events.back().First) {
+@@ -1166,23 +1291,33 @@ void RegisterCarrier::collect(BasicBlock &BB) {
+         Events.back().Last = &I;
+         continue;
+       }
++      EndStep(/*GoesOn=*/false);
+       Events.push_back({Event::Write, &I, &I, *N});
+       Named |= 1 << *N;
+-      IsOpen = false;
+     } else if (isa<ReturnInst>(I)) {
+       AddUnseen(&I, AnyVector);
+       Events.back().ToReturn = true;
+     } else if (Set Uses = getUnseenUse(I)) {
+       AddUnseen(&I, Uses);
++    } else if (getRecordedLength(I)) {
++      Recording = LastRecorded = &I;
+     } else {
+-      IsOpen &= isTransparent(I);
++      if (!isTransparent(I)) {
++        EndStep(Left && !isOperation(I));
++      } else if (IsRecorded &&
++                 (RISCVTensix::isTensixIntrinsic(I) || isa<StoreInst>(I))) {
++        if (Recording)
++          LastRecorded = &I;
++        else if (IsOpen)
++          Events.back().Last = &I;
++      }
+       if (isOperation(I))
+         Events.push_back({Event::Operation, &I, &I});
+     }
+   }
+ }
+ 
+-/// Gives every step what its whole run uses, and what is reserved for it.
++/// Gives every step what its whole run uses.
+ void RegisterCarrier::joinRuns() {
+   // The places between two operations, and the two ends of each block.
+   IntEqClasses Places;
+@@ -1204,37 +1339,69 @@ void RegisterCarrier::joinRuns() {
+     for (BasicBlock *Succ : successors(BB))
+       Places.join(End, Start[Succ]);
+ 
+-  SmallVector<Set, 16> Uses(Place), Reserved(Place);
+-  for (auto [E, At] : Members) {
+-    unsigned Run = Places.findLeader(At);
++  SmallVector<Set, 16> Uses(Place);
++  for (auto [E, At] : Members)
+     if (E->Kind == Event::Unseen)
+-      Uses[Run] |= E->Uses;
+-    if (E->Kind == Event::Reserve)
+-      Reserved[Run] |= 1 << E->Reg;
+-  }
+-  for (auto [E, At] : Members) {
+-    unsigned Run = Places.findLeader(At);
+-    E->Uses = Uses[Run];
+-    E->Reserved = Reserved[Run];
+-  }
++      Uses[Places.findLeader(At)] |= E->Uses;
++  for (auto [E, At] : Members)
++    E->Uses = Uses[Places.findLeader(At)];
+ }
+ 
+-/// Finds which registers the program can have written in front of each step.
+-void RegisterCarrier::findWritten() {
++/// Finds which registers the program has reserved in front of each step:
++/// - by a write, and in_use() is one, up to the next operation that has a vector
++///   as its result, endsWrite(). A store, a comparison or a change of the mask
++///   writes no vector register in the program, so its author can count on the
++///   register behind it. That LLVM may need a register for it does not matter.
++/// - by a write of a new value, in any case up to the first step that uses the
++///   register. That is more than what is promised, but often the program
++///   computes the value for another register in between.
++/// - by a read in a run, up to the next operation of any kind. A read in front
++///   of the first step only takes a value.
++void RegisterCarrier::findReserved() {
+   for (bool Changed = true; Changed;) {
+     Changed = false;
+     for (auto &[BB, B] : Blocks) {
+-      Set Now = 0;
++      Set Written = 0, Read = 0, Unread = 0;
++      bool IsInRun = false;
+       for (BasicBlock *Pred : predecessors(BB))
+-        if (auto It = Blocks.find(Pred); It != Blocks.end())
+-          Now |= It->second.WrittenOut;
++        if (auto It = Blocks.find(Pred); It != Blocks.end()) {
++          Written |= It->second.WrittenOut;
++          Read |= It->second.ReadOut;
++          IsInRun |= It->second.EndsInRun;
++          Unread |= It->second.UnreadOut;
++        }
+       for (Event &E : B.Events) {
+-        if (E.Kind == Event::Write)
+-          Now |= 1 << E.Reg;
+-        E.Written = Now;
++        switch (E.Kind) {
++        case Event::Operation:
++          if (endsWrite(*E.First))
++            Written = Unread;
++          Read = 0;
++          IsInRun = false;
++          break;
++        case Event::Unseen:
++          IsInRun |= E.Own != 0;
++          Unread &= ~E.Own;
++          break;
++        case Event::Write:
++          Written |= 1 << E.Reg;
++          Unread |= 1 << E.Reg;
++          break;
++        case Event::Reserve:
++          Written |= 1 << E.Reg;
++          break;
++        case Event::Read:
++          if (IsInRun)
++            Read |= 1 << E.Reg;
++          break;
++        }
++        E.Reserved = Written | Read;
+       }
+-      Changed |= Now != B.WrittenOut;
+-      B.WrittenOut = Now;
++      Changed |= Written != B.WrittenOut || Read != B.ReadOut ||
++                 Unread != B.UnreadOut || IsInRun != B.EndsInRun;
++      B.UnreadOut = Unread;
++      B.WrittenOut = Written;
++      B.ReadOut = Read;
++      B.EndsInRun = IsInRun;
+     }
+   }
+ }
+@@ -1254,6 +1421,7 @@ void RegisterCarrier::findNeeded() {
+       for (Event &E : reverse(B.Events)) {
+         switch (E.Kind) {
+         case Event::Read:
++        case Event::Reserve:
+           Wanted |= 1 << E.Reg;
+           break;
+         case Event::Write:
+@@ -1264,17 +1432,16 @@ void RegisterCarrier::findNeeded() {
+           // A value that is only read is in the register behind it too. Without
+           // taking it from there it would need a second one meanwhile.
+           E.Behind = (Wanted | Held) & E.Uses;
+-          E.Before = E.Behind | (E.Written & E.Uses);
++          E.Before = E.Behind | (E.Reserved & E.Uses);
+           Wanted &= ~E.Uses;
+           Held |= E.Before;
+           break;
+         case Event::Operation:
+           // The run begins behind it. The register has no value of the program
+-          // then, but it belongs to the run.
+-          E.Behind = Held & ~E.Written;
+-          Held &= E.Written;
+-          break;
+-        case Event::Reserve:
++          // then, but it belongs to the run. If a read wants what older code
++          // has left there, the variable has that.
++          E.Behind = Held & ~(E.Reserved | Wanted);
++          Held &= E.Reserved | Wanted;
+           break;
+         }
+       }
+@@ -1313,6 +1480,17 @@ void RegisterCarrier::rewrite(DominatorTree &DT) {
+         E.First->eraseFromParent();
+         continue;
+       }
++      if (E.Kind == Event::Operation) {
++        // Behind it, what is in a register that is not reserved does not
++        // matter. A read of it would keep the register up to the next step.
++        // Poison alone would go in a phi, and the other value of the phi would
++        // live on up to here.
++        B.SetInsertPoint(std::next(E.Last->getIterator()));
++        for (unsigned N = 0; N != NumRegs; ++N)
++          if (E.Behind >> N & 1)
++            B.CreateStore(B.CreateFreeze(PoisonValue::get(Ty)), Variables[N]);
++        continue;
++      }
+       auto ReadBehind = [&](unsigned N, BasicBlock::iterator Place) {
+         B.SetInsertPoint(Place);
+         Value *V = B.CreateIntrinsic(Intrinsic::riscv_tt_sfpreadlreg,
+@@ -1320,20 +1498,14 @@ void RegisterCarrier::rewrite(DominatorTree &DT) {
+         if (E.Behind >> N & 1)
+           B.CreateStore(V, Variables[N]);
+       };
+-      if (E.Kind == Event::Operation) {
+-        for (unsigned N = 0; N != NumRegs; ++N)
+-          if (E.Behind >> N & 1)
+-            ReadBehind(N, std::next(E.Last->getIterator()));
+-        continue;
+-      }
+       for (unsigned N = 0; N != NumRegs; ++N) {
+         // The start of the function is no instruction.
+         bool IsOnlyEntry =
+             E.FromEntry && E.First == E.Last && !getUnseenUse(*E.Last);
+-        bool IsHeld = (E.Before | E.Reserved) >> N & 1 && !IsOnlyEntry;
++        bool IsHeld = E.Before >> N & 1 && !IsOnlyEntry;
+         if (IsHeld) {
+           B.SetInsertPoint(E.First);
+-          Value *V = E.Before >> N & 1 && !E.FromEntry
++          Value *V = !E.FromEntry
+                          ? static_cast<Value *>(B.CreateLoad(Ty, Variables[N]))
+                          : B.CreateIntrinsic(Intrinsic::riscv_tt_sfpreadlreg,
+                                              {B.getInt32(N)});
+@@ -1354,12 +1526,13 @@ void RegisterCarrier::rewrite(DominatorTree &DT) {
+ }
+ 
+ bool RegisterCarrier::run() {
++  findRecordings();
+   for (BasicBlock *BB : ReversePostOrderTraversal<Function *>(&F))
+     collect(*BB);
+   if (!Named)
+     return false;
+   joinRuns();
+-  findWritten();
++  findReserved();
+   findNeeded();
+   DominatorTree DT(F);
+   rewrite(DT);
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+index 4c869da642a6..a81c30b21dcd 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+@@ -81,6 +81,11 @@ static cl::opt<bool> KeepsHiddenUses(
+     cl::desc("Tensix: keep vector code away from registers that assembly uses. "
+              "Without it there is a fault for the check of values to find"));
+ 
++static cl::opt<bool> ChecksAllocation(
++    "riscv-tt-check-allocation", cl::Hidden, cl::init(true),
++    cl::desc("Tensix: stop if register allocation gives an instruction another "
++             "vector than the program does"));
++
+ static constexpr unsigned NumVectorRegs = 8;
+ 
+ /// Whether nothing writes \p LI, or a member of it, behind \p From and in front
+@@ -152,7 +157,9 @@ static bool isVectorOperand(const MachineOperand &MO,
+   if (!MO.isReg() || !MO.getReg())
+     return false;
+   if (MO.getReg().isPhysical())
+-    return RISCV::SFPRRegClass.contains(MO.getReg());
++    return RISCV::SFPRRegClass.contains(MO.getReg()) ||
++           RISCV::SFPRG4RegClass.contains(MO.getReg()) ||
++           RISCV::SFPRG8RegClass.contains(MO.getReg());
+   const TargetRegisterClass *RC = MRI.getRegClassOrNull(MO.getReg());
+   return RC && RISCVTensix::isVectorRegClass(RC);
+ }
+@@ -210,7 +217,8 @@ class KeepHiddenUses : public ScheduleDAGMutation {
+ /// scheduler may move instructions and add and remove copies, but all of this
+ /// has to be the same behind it.
+ class ValueOrigins {
+-  /// A result: the instruction, and which of its results.
++  /// A result: the instruction, and which of its results. Without an
++  /// instruction, one of L8 to L15, or Undefined.
+   using Origin = std::pair<const MachineInstr *, unsigned>;
+   using Origins = SmallVector<Origin, 2>;
+   /// A vector, or a member of a group.
+@@ -227,7 +235,28 @@ class ValueOrigins {
+   /// For sfpreadlreg, what is in front of it without a write of a vector.
+   DenseMap<const MachineInstr *, SmallVector<const MachineInstr *, 4>> InFront;
+ 
++  /// For each instruction with a vector operand, which one it is. Behind the
++  /// register allocator another one can be in its memory.
++  DenseMap<const MachineInstr *, unsigned> Opcodes;
++  /// For an instruction that LLVM does not see into, which of L0 to L7 hold
++  /// something for it. It can write them.
++  DenseMap<const MachineInstr *, SmallVector<Register, 2>> Handed;
++  /// The state in front of the register allocator, if this is the one behind
++  /// it. There the copies are gone that say what is held.
++  const ValueOrigins *Earlier = nullptr;
++  /// For sfpreadlreg, what the last instruction has left in the register, if it
++  /// is known.
++  DenseMap<const MachineInstr *, Origins> Left;
++  /// Each sfpreadlreg that takes what the function begins with.
++  SmallPtrSet<const MachineInstr *, 8> TakesEntry;
++
+   static constexpr unsigned MaxMembers = 8;
++  /// On one way to here nothing has written the vector.
++  static constexpr unsigned Undefined = ~0u;
++  /// The number of L0 as an operand that the instruction does not show.
++  static constexpr unsigned HiddenPart = 1u << 20;
++
++  static bool isSame(const Origins &Before, const Origins &After);
+ 
+   /// Calls \p F with each vector that \p MO has, and a number for this part of
+   /// the operand. It is no place in a group: a group can be taken apart.
+@@ -235,10 +264,15 @@ class ValueOrigins {
+   void forEachPlace(const MachineOperand &MO, Fn F) const {
+     Register Reg = MO.getReg();
+     unsigned Part = MO.getOperandNo() * MaxMembers;
+-    unsigned Size =
+-        Reg.isPhysical()
+-            ? 1
+-            : TRI.getRegSizeInBits(*MRI.getRegClass(Reg)) / 1024;
++    if (Reg.isPhysical()) {
++      if (RISCV::SFPRRegClass.contains(Reg))
++        return F(Place(Reg, 0), Part);
++      for (unsigned M = 0; M != MaxMembers; ++M)
++        if (MCRegister Sub = TRI.getSubReg(Reg, RISCV::tt_l0 + M))
++          F(Place(Sub, 0), Part + M);
++      return;
++    }
++    unsigned Size = TRI.getRegSizeInBits(*MRI.getRegClass(Reg)) / 1024;
+     if (unsigned Sub = MO.getSubReg())
+       return F(Place(Reg, Sub - RISCV::tt_l0), Part);
+     for (unsigned M = 0; M != Size; ++M)
+@@ -246,37 +280,78 @@ class ValueOrigins {
+   }
+   void copy(const MachineInstr &MI, State &S) const;
+   void visitBlock(const MachineBasicBlock &MBB, State &S, bool Record);
++  ValueOrigins(const MachineFunction &MF, const LiveIntervals *LIS,
++               const ValueOrigins *Earlier);
+ 
+ public:
+-  ValueOrigins(const MachineFunction &MF, const LiveIntervals &LIS);
++  ValueOrigins(const MachineFunction &MF, const LiveIntervals *LIS)
++      : ValueOrigins(MF, LIS, nullptr) {}
++  /// For code behind the register allocator.
++  ValueOrigins(const MachineFunction &MF, const ValueOrigins &Earlier)
++      : ValueOrigins(MF, nullptr, &Earlier) {}
+   /// The instruction with an operand that is another one in \p After, or null.
+   const MachineInstr *findChange(const ValueOrigins &After) const;
++  /// The first instruction of \p MF, behind the register allocator, that gets
++  /// another value than \p Earlier says, and the register, or null. It is no
++  /// fault that an instruction is gone, and the only new ones are copies.
++  std::pair<const MachineInstr *, MCRegister>
++  findChangeByAllocator(const MachineFunction &MF) const;
+ };
+ } // namespace
+ 
+-ValueOrigins::ValueOrigins(const MachineFunction &MF, const LiveIntervals &LIS)
+-    : MRI(MF.getRegInfo()), TRI(*MF.getSubtarget().getRegisterInfo()) {
++ValueOrigins::ValueOrigins(const MachineFunction &MF, const LiveIntervals *LIS,
++                           const ValueOrigins *Earlier)
++    : MRI(MF.getRegInfo()), TRI(*MF.getSubtarget().getRegisterInfo()),
++      Earlier(Earlier) {
++  auto IsLiveIn = [&](Register Reg, const MachineBasicBlock &MBB) {
++    // A group can be live with some of its members.
++    if (Reg.isPhysical())
++      return Earlier && any_of(MBB.liveins(), [&](const auto &LI) {
++               for (MCRegUnitMaskIterator U(LI.PhysReg, &TRI); U.isValid(); ++U)
++                 if ((*U).first == *TRI.regunits(Reg).begin())
++                   return (*U).second.none() ||
++                          ((*U).second & LI.LaneMask).any();
++               return false;
++             });
++    return LIS && LIS->hasInterval(Reg) &&
++           LIS->isLiveInToMBB(LIS->getInterval(Reg), &MBB);
++  };
++  auto IsLiveOut = [&](Register Reg, const MachineBasicBlock &MBB) {
++    return Reg.isPhysical() ||
++           LIS->isLiveOutOfMBB(LIS->getInterval(Reg), &MBB);
++  };
+   DenseMap<const MachineBasicBlock *, State> In;
+   ReversePostOrderTraversal<const MachineFunction *> Blocks(&MF);
+-  for (bool Changed = true; Changed;) {
+-    Changed = false;
+-    for (const MachineBasicBlock *MBB : Blocks) {
+-      State S = In[MBB];
+-      visitBlock(*MBB, S, /*Record=*/false);
+-      for (const MachineBasicBlock *Succ : MBB->successors())
+-        for (const auto &[P, From] : S) {
+-          if (!P.first.isVirtual() || !LIS.hasInterval(P.first) ||
+-              !LIS.isLiveInToMBB(LIS.getInterval(P.first), Succ))
+-            continue;
+-          Origins &To = In[Succ][P];
+-          Origins Both;
+-          std::set_union(To.begin(), To.end(), From.begin(), From.end(),
+-                         std::back_inserter(Both));
+-          Changed |= Both.size() != To.size();
+-          To = std::move(Both);
++  auto Join = [](Origins &To, const Origins &From) {
++    Origins Both;
++    std::set_union(To.begin(), To.end(), From.begin(), From.end(),
++                   std::back_inserter(Both));
++    bool IsNew = Both.size() != To.size();
++    To = std::move(Both);
++    return IsNew;
++  };
++  const Origins None = {Origin(nullptr, Undefined)};
++  // Which vectors have no value at the end of a block is known only when all
++  // others have come around the loops.
++  for (bool IsComplete : {false, true})
++    for (bool Changed = true; Changed;) {
++      Changed = false;
++      for (const MachineBasicBlock *MBB : Blocks) {
++        State S = In[MBB];
++        visitBlock(*MBB, S, /*Record=*/false);
++        for (const MachineBasicBlock *Succ : MBB->successors()) {
++          State &Next = In[Succ];
++          for (const auto &[P, From] : S)
++            if (IsLiveIn(P.first, *Succ))
++              Changed |=
++                  Join(Next[P], IsLiveOut(P.first, *MBB) ? From : None);
++          if (IsComplete)
++            for (auto &[P, To] : Next)
++              if (!S.contains(P))
++                Changed |= Join(To, None);
+         }
++      }
+     }
+-  }
+   for (const MachineBasicBlock *MBB : Blocks)
+     visitBlock(*MBB, In[MBB], /*Record=*/true);
+ }
+@@ -285,7 +360,9 @@ void ValueOrigins::copy(const MachineInstr &MI, State &S) const {
+   const MachineOperand &To = MI.getOperand(0), &From = MI.getOperand(1);
+   SmallVector<Origins, MaxMembers> Values;
+   // L8 to L15 are not followed. Which one it is has to stay the same.
+-  if (isVectorOperand(From, MRI))
++  if (From.isUndef())
++    Values.assign(MaxMembers, {Origin(nullptr, Undefined)});
++  else if (isVectorOperand(From, MRI))
+     forEachPlace(From,
+                  [&](Place P, unsigned) { Values.push_back(S.lookup(P)); });
+   else
+@@ -304,8 +381,17 @@ void ValueOrigins::visitBlock(const MachineBasicBlock &MBB, State &S,
+   // The registers that are in use up to their PseudoSFPWriteLReg.
+   SmallSetVector<Register, MaxMembers> Held;
+   SmallVector<const MachineInstr *, 4> Hidden;
++  // The registers with a PseudoSFPWriteLReg and nothing behind it so far.
++  SmallVector<Register, 2> Ready;
++  // Those that such an instruction has left something in, with no operation of
++  // the program behind it. A sfpreadlreg takes that, or else it only reserves
++  // its register, and anything can be there.
++  SmallSet<Register, MaxMembers> Known;
++  // Whether the registers still have what the function begins with.
++  bool IsStart = MBB.isEntryBlock();
+   for (const MachineInstr &MI : MBB) {
+-    if (MI.isDebugInstr())
++    // The allocator makes a KILL of a copy from a register to itself.
++    if (MI.isDebugInstr() || MI.isKill())
+       continue;
+     bool IsCopy = (MI.isCopy() || MI.getOpcode() == RISCV::SFPMOV_ALL) &&
+                   isVectorOperand(MI.getOperand(0), MRI);
+@@ -315,14 +401,29 @@ void ValueOrigins::visitBlock(const MachineBasicBlock &MBB, State &S,
+           forEachPlace(MO, [&](Place P, unsigned Part) {
+             Operands[{&MI, Part}] = S.lookup(P);
+           });
++    bool HasVector = any_of(MI.operands(), [&](const MachineOperand &MO) {
++      return isVectorOperand(MO, MRI);
++    });
++    if (!IsCopy && Record && HasVector)
++      Opcodes[&MI] = MI.getOpcode();
+ 
+     if (usesHiddenVectors(MI)) {
+       if (isWriteLReg(MI)) {
+         Place P(RISCV::L0 + (MI.getOpcode() - RISCV::PseudoSFPWriteLReg0), 0);
++        // Written with a variable that has no value. There is no copy then, and
++        // the older value of the register is not meant.
++        if (MI.getOperand(0).isUndef())
++          S[P] = {Origin(nullptr, Undefined)};
+         Written[P] = S.lookup(P);
+         Held.remove(P.first);
++        Ready.push_back(P.first);
+       } else if (Record && isReadLReg(MI)) {
+         InFront[&MI] = Hidden;
++        Register Reg = MI.getOperand(0).getReg();
++        if (Earlier || Known.contains(Reg))
++          Left[&MI] = S.lookup(Place(Reg, 0));
++        if (IsStart)
++          TakesEntry.insert(&MI);
+       } else if (Record) {
+         for (const auto &[P, Value] : Written)
+           Kept[{&MI, P.first.id()}] = Value;
+@@ -339,6 +440,39 @@ void ValueOrigins::visitBlock(const MachineBasicBlock &MBB, State &S,
+         Written.clear();
+     }
+ 
++    bool IsMark = isReadLReg(MI) || isWriteLReg(MI);
++    if (!IsMark && !IsCopy) {
++      SmallVector<Register, 2> Registers;
++      if (Earlier)
++        Registers = Earlier->Handed.lookup(&MI);
++      else if (usesHiddenVectors(MI) || MI.isCall() || MI.isReturn()) {
++        Registers.append(Held.begin(), Held.end());
++        if (MI.isCall() || MI.isReturn())
++          Registers.append(Ready);
++      }
++      for (Register Reg : Registers) {
++        Origins &Value = S[Place(Reg, 0)];
++        unsigned Part = HiddenPart + Reg - RISCV::L0;
++        if (Record)
++          Operands[{&MI, Part}] = Value;
++        Value = {Origin(&MI, Part)};
++        Known.insert(Reg);
++      }
++      if (Record && !Registers.empty()) {
++        Opcodes[&MI] = MI.getOpcode();
++        Handed[&MI] = std::move(Registers);
++      }
++      Ready.clear();
++      if (!usesHiddenVectors(MI) && HasVector)
++        Known.clear();
++      IsStart &= !usesHiddenVectors(MI) && !MI.isCall() && !HasVector;
++    }
++    for (const MachineOperand &MO : MI.operands())
++      if (MO.isRegMask())
++        for (unsigned N = 0; N != NumVectorRegs; ++N)
++          if (MO.clobbersPhysReg(RISCV::L0 + N))
++            S.erase(Place(RISCV::L0 + N, 0));
++
+     if (IsCopy) {
+       copy(MI, S);
+       if (Register To = MI.getOperand(0).getReg(); To.isPhysical())
+@@ -348,7 +482,8 @@ void ValueOrigins::visitBlock(const MachineBasicBlock &MBB, State &S,
+     for (const MachineOperand &MO : MI.all_defs())
+       if (isVectorOperand(MO, MRI))
+         forEachPlace(MO, [&](Place P, unsigned Part) {
+-          S[P] = {Origin(&MI, Part)};
++          S[P] = {MI.isImplicitDef() ? Origin(nullptr, Undefined)
++                                     : Origin(&MI, Part)};
+         });
+   }
+ }
+@@ -371,6 +506,48 @@ const MachineInstr *ValueOrigins::findChange(const ValueOrigins &After) const {
+   return nullptr;
+ }
+ 
++/// If the program has written nothing on one way, anything can be there.
++bool ValueOrigins::isSame(const Origins &Before, const Origins &After) {
++  if (Before.empty())
++    return true;
++  if (Before.front() != Origin(nullptr, Undefined))
++    return Before == After;
++  return all_of(ArrayRef(Before).drop_front(), [&](const Origin &O) {
++    return is_contained(After, O);
++  });
++}
++
++std::pair<const MachineInstr *, MCRegister>
++ValueOrigins::findChangeByAllocator(const MachineFunction &MF) const {
++  for (const MachineBasicBlock &MBB : MF)
++    for (const MachineInstr &MI : MBB) {
++      auto It = Earlier->Opcodes.find(&MI);
++      if (It == Earlier->Opcodes.end() || It->second != MI.getOpcode())
++        continue;
++      auto IsChanged = [&](unsigned Part) {
++        auto Value = Earlier->Operands.find({&MI, Part});
++        return Value != Earlier->Operands.end() &&
++               !isSame(Value->second, Operands.lookup({&MI, Part}));
++      };
++      for (const MachineOperand &MO : MI.operands())
++        if (isVectorOperand(MO, MRI))
++          for (unsigned M = 0; M != MaxMembers; ++M)
++            if (IsChanged(MO.getOperandNo() * MaxMembers + M))
++              return {&MI, MO.getReg()};
++      for (unsigned N = 0; N != NumVectorRegs; ++N)
++        if (IsChanged(HiddenPart + N))
++          return {&MI, RISCV::L0 + N};
++      if (!isReadLReg(MI))
++        continue;
++      Origins Value = Left.lookup(&MI);
++      if (Earlier->TakesEntry.contains(&MI)
++              ? !Value.empty()
++              : !isSame(Earlier->Left.lookup(&MI), Value))
++        return {&MI, MI.getOperand(0).getReg()};
++    }
++  return {nullptr, MCRegister()};
++}
++
+ namespace {
+ /// Copies in a row that mean one step: the members of a group take their
+ /// places, or leave them. Their order is chosen when the registers are known,
+@@ -1520,7 +1697,7 @@ class TensixScheduler : public ScheduleDAGMILive {
+ public:
+   TensixScheduler(MachineSchedContext *C)
+       : ScheduleDAGMILive(C, std::make_unique<GenericScheduler>(C)),
+-        Before(MF, *LIS) {
++        Before(MF, LIS) {
+     if (KeepsHiddenUses)
+       addMutation(std::make_unique<KeepHiddenUses>());
+   }
+@@ -1963,7 +2140,7 @@ void TensixScheduler::assignRegisters() {
+ 
+ void TensixScheduler::finalizeSchedule() {
+   assignRegisters();
+-  if (const MachineInstr *MI = Before.findChange(ValueOrigins(MF, *LIS)))
++  if (const MachineInstr *MI = Before.findChange(ValueOrigins(MF, LIS)))
+     reportFatalInternalError(Twine("Tensix scheduler: ") +
+                              TII->getName(MI->getOpcode()) + " in function " +
+                              MF.getName() + " gets another value than before");
+@@ -1978,3 +2155,81 @@ ScheduleDAGInstrs *RISCVTensix::createMachineScheduler(MachineSchedContext *C) {
+       return new TensixScheduler(C);
+   return nullptr;
+ }
++
++namespace {
++/// Compares where each operand gets its value from behind the register
++/// allocator with what it was in front of it. The allocator splits live ranges
++/// and joins copies, and it can only know of the use of a register that an
++/// instruction shows. Code that LLVM does not see into shows what
++/// addTensixStateOperands() gave it. This check does not rely on that: it knows
++/// from the copies in front of a step which registers the step holds.
++///
++/// It is a pass in front of the allocator and one behind it that share the
++/// state. They change nothing. At -O0 there is no check: another allocator
++/// takes the place of this one, with other passes in front of it. A function
++/// with optnone is checked as soon as the rest is compiled with more than -O0.
++/// Spec: ADR-007
++struct SharedOrigins {
++  std::unique_ptr<ValueOrigins> Before;
++};
++
++class RISCVTensixValueCheck : public MachineFunctionPass {
++  std::shared_ptr<SharedOrigins> Shared;
++  bool IsBehind;
++
++public:
++  static char ID;
++
++  RISCVTensixValueCheck(std::shared_ptr<SharedOrigins> Shared, bool IsBehind)
++      : MachineFunctionPass(ID), Shared(std::move(Shared)), IsBehind(IsBehind) {
++  }
++
++  bool runOnMachineFunction(MachineFunction &MF) override;
++
++  StringRef getPassName() const override {
++    return IsBehind ? "RISC-V Tensix: check the values of vectors"
++                    : "RISC-V Tensix: note the values of vectors";
++  }
++
++  void getAnalysisUsage(AnalysisUsage &AU) const override {
++    if (!IsBehind)
++      AU.addRequired<LiveIntervalsWrapperPass>();
++    AU.setPreservesAll();
++    MachineFunctionPass::getAnalysisUsage(AU);
++  }
++};
++} // namespace
++
++char RISCVTensixValueCheck::ID = 0;
++
++bool RISCVTensixValueCheck::runOnMachineFunction(MachineFunction &MF) {
++  if (!ChecksAllocation ||
++      !MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
++    return false;
++  if (!IsBehind) {
++    Shared->Before = std::make_unique<ValueOrigins>(
++        MF, &getAnalysis<LiveIntervalsWrapperPass>().getLIS());
++    return false;
++  }
++  std::unique_ptr<ValueOrigins> Before = std::move(Shared->Before);
++  // With an error for the user the code is not used.
++  if (!Before || MF.getProperties().hasFailedRegAlloc())
++    return false;
++  ValueOrigins After(MF, *Before);
++  if (auto [MI, Reg] = After.findChangeByAllocator(MF); MI) {
++    const TargetSubtargetInfo &ST = MF.getSubtarget();
++    reportFatalInternalError(
++        Twine("Tensix: register allocation gives ") +
++        ST.getInstrInfo()->getName(MI->getOpcode()) + " in function " +
++        MF.getName() + " another value in " +
++        ST.getRegisterInfo()->getName(Reg) + " than the program");
++  }
++  return false;
++}
++
++std::pair<FunctionPass *, FunctionPass *>
++llvm::createRISCVTensixValueCheckPasses() {
++  auto Shared = std::make_shared<SharedOrigins>();
++  return {new RISCVTensixValueCheck(Shared, /*IsBehind=*/false),
++          new RISCVTensixValueCheck(Shared, /*IsBehind=*/true)};
++}

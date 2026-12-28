@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v2-notrun-2 --kind v2 --check v2 -v work/ref/gcc-src/gcc/testsuite:/ref/gcc-tests:ro -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -- bash -c 'checks/hw/gate.sh work/out/HW/v2-gate-e797b-notrun-2 work/out/HW/clang-tensix-e79706929/bin/clang++ objects:HAZ-030 && exec checks/v2/run.py --cc work/out/HW/v2-gate-e797b-notrun-2/clang++ --mode llvm --part lanes --card --seed 2 --not-run only'",
+ "seed": null,
+ "started": "2026-12-28T09:35:50Z",
+ "seconds": 9.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 5
+ },
+ "failures": [
+  "FAIL accept: 1 in 1 tests, for example",
+  "FAIL lanes: 15 in 5 tests, for example"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "ea5fb1930c6c0f6d801356ca66c28f3ef9342209",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v2-gate-e797b-notrun-2 work/out/HW/clang-tensix-e79706929/bin/clang++ objects:HAZ-030 && exec checks/v2/run.py --cc work/out/HW/v2-gate-e797b-notrun-2/clang++ --mode llvm --part lanes --card --seed 2 --not-run only\nThe host before it: 128 GB of memory free, load 101.39 134.43 130.07\nIts summary: V2: not run, it stops the core on purpose: 3 functions | V2: not run, it is not a valid program by itself: 7 functions | V2 FAIL in 8 s\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T093550Z-card-ea5fb19.log",
+  "sha256": "03b7ab1b1db4ff03aa8437062202eb343489b174b9fd6c8ab1508b574119c391",
+  "bytes": 3455
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

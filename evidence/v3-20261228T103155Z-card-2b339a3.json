@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name after-v4a --kind v3 --check v3 -- checks/v3/run.py --card --expect checks/v3/programs/expect.py --seed 1",
+ "seed": null,
+ "started": "2026-12-28T10:31:55Z",
+ "seconds": 5.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 4
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "2b339a36392962f7193040b0985255be66c8eb01",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py --card --expect checks/v3/programs/expect.py --seed 1\nThe host before it: 126 GB of memory free, load 223.06 140.02 116.35\nIts summary: V3: 21 of 21 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0 | V3 PASS in 2 s (1 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T103155Z-card-2b339a3.log",
+  "sha256": "4591e92295998c7dcc86e2f5f6b5442d5d52035156f9fecf42e2dfd77304630a",
+  "bytes": 1630
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

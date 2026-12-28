@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v3",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name k1 --kind v3 --check v3 -- checks/v3/run.py checks/K1/multiply --card --expect checks/K1/multiply/expect.py --cc work/out/HW/clang-k1/bin/clang++ --seed 1",
+ "seed": null,
+ "started": "2026-12-28T00:24:25Z",
+ "seconds": 2.1,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "42aa883957270e07438edd4558bfc4aab97c54ef",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py checks/K1/multiply --card --expect checks/K1/multiply/expect.py --cc work/out/HW/clang-k1/bin/clang++ --seed 1\nIts summary: V3: 1 of 1 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 PASS in 1 s (0 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T002425Z-card-42aa883-2.log",
+  "sha256": "237bc4b7144a8aa7319bfc809fb5848bdf98c35d8f9f91f11eaef03af7b15fa7",
+  "bytes": 333
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,13 @@
+// The same with a constant as the old value: it has to be loaded in all lanes.
+// Covers: MSK-040, INS-SFPCONFIG, INS-SFPENCC
+#include "../../v3/programs/v3.h"
+void program() {
+  vInt x = in(0), r = 77;
+  __instrn_buffer[0] = 0x911000f1;  // SFPCONFIG 15, 0x1000, 1: ROW_MASK holds off lanes 0 to 7
+  __instrn_buffer[0] = 0x8f000000;  // SFPNOP, so that no compiler's waits matter
+  __builtin_rvtt_sfpencc(10, 3);
+  r = x;
+  __instrn_buffer[0] = 0x910000f1;  // SFPCONFIG 15, 0, 1
+  __instrn_buffer[0] = 0x8f000000;
+  put(0, r);
+}

@@ -1,0 +1,52 @@
+{
+ "format": 1,
+ "check": "contention",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/contention/run.py --card",
+ "seed": 1,
+ "started": "2026-12-27T23:00:11Z",
+ "seconds": 5.7,
+ "counts": {
+  "cases": 160,
+  "cases_with_the_wait": 30,
+  "cases_without_it_that_went_wrong": 14
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-083",
+  "HAZ-084",
+  "HAZ-085"
+ ],
+ "repo": {
+  "commit": "18e9c953b7e6291256a9266099a1afb9b43ec888",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 10
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "contention-20261227T230011Z-card-18e9c95.log",
+  "sha256": "7555fdfb637ee072d9d1f26053abccd5dd34a06cb003924e79717f54ba593463",
+  "bytes": 18111
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

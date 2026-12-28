@@ -1,0 +1,74 @@
+{
+ "format": 2,
+ "check": "hazards_increment",
+ "result": "fail",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/hw/increment/run.py --cc work/out/HW/clang-b2-7a7ab88a8/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T05:04:42Z",
+ "seconds": 2.1,
+ "counts": {
+  "GCC_as_written_lanes_wrong_once": 0,
+  "GCC_as_written_wrong_in_2000_tries": 0,
+  "GCC_wait_lanes_wrong_once": 0,
+  "GCC_wait_wrong_in_2000_tries": 0,
+  "GCC_plain_lanes_wrong_once": 0,
+  "GCC_plain_wrong_in_2000_tries": 0,
+  "LLVM_as_written_lanes_wrong_once": 0,
+  "LLVM_as_written_wrong_in_2000_tries": 0,
+  "LLVM_wait_lanes_wrong_once": 0,
+  "LLVM_wait_wrong_in_2000_tries": 0,
+  "LLVM_plain_lanes_wrong_once": 0,
+  "LLVM_plain_wrong_in_2000_tries": 0
+ },
+ "failures": [
+  "nothing was counted, so nothing was checked"
+ ],
+ "ids": [
+  "HAZ-013"
+ ],
+ "repo": {
+  "commit": "9975ba7bb52d5478ca34d0ffa298004af1daa3a8",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "7a7ab88a82644fa25b378dee4e55292be38ce3eb",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 6
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-b2-7a7ab88a8/bin/clang++",
+   "sha256": "45dfe3cfc461f94b41a8b186d9ef17101fa3606162c08cd3e265d112e3fc1cac",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 6
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "PASS says that the controls are right. The count of `as written` is the result. S1's checker does not know this case (FND-051); the programs are harmless.",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "hazards_increment-20261228T050442Z-simulator-9975ba7.log",
+  "sha256": "9056691f5fcbee0def8991c25cd776b695fe3c1194737f24bc693e3b912c8db5",
+  "bytes": 4163
+ },
+ "missing": {
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed"
+ }
+}

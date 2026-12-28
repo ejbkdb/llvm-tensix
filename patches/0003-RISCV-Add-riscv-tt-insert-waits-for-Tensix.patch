@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:25:29 -0700
+Subject: [PATCH] [RISCV] Add -riscv-tt-insert-waits for Tensix
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 535403e2caaf..5cb70591e6ed 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -20,14 +20,23 @@
+ #include "llvm/CodeGen/MachineFunctionPass.h"
+ #include "llvm/CodeGen/MachinePassManager.h"
+ #include "llvm/InitializePasses.h"
++#include "llvm/Support/CommandLine.h"
+ 
+ using namespace llvm;
+ 
+ #define DEBUG_TYPE "riscv-tensix-hazards"
+ #define PASS_NAME "RISC-V Tensix: insert waits"
+ 
++// For tests that look at instructions and not at waits, and to show that a
++// checker finds what is missing without this pass.
++static cl::opt<bool> InsertWaits("riscv-tt-insert-waits", cl::Hidden,
++                                 cl::init(true),
++                                 cl::desc("Insert the waits that the Tensix "
++                                          "coprocessor needs"));
++
+ static bool runHazards(MachineFunction &MF) {
+-  if (!MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
++  if (!InsertWaits ||
++      !MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
+     return false;
+   // TODO: Not implemented yet.
+   return false;

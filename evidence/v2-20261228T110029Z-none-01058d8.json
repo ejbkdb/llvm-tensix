@@ -1,0 +1,40 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v2/run.py --cc work/llvm/MAIN/build/bin/clang++ --mode llvm --part accept",
+ "seed": null,
+ "started": "2026-12-28T11:00:29Z",
+ "seconds": 0.0,
+ "counts": {},
+ "failures": [
+  "the check ended before it reported a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "01058d8833708b1b707d4921df682ebc77375ad2",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d814b8df6fda9e9bdf34c829b891925bcac39a04",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v2-20261228T110029Z-none-01058d8.log",
+  "sha256": "08875e84023d0dfd02aee82331f3b0ec93aaf75f32854ed936576ce873f42a81",
+  "bytes": 47
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

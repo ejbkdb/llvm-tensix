@@ -1,0 +1,112 @@
+From fc8724e7b47387c57b5c08cceb16dbdc95883cf1 Mon Sep 17 00:00:00 2001
+Date: Mon, 28 Dec 2026 05:28:47 -0700
+Subject: [PATCH] [C1] [RISCV] At -O3 a loop with Tensix instructions is
+ unrolled only while the function stays small
+
+LLVM's limits hold for one loop. A function with many loops grew from 4 KB to
+8 KB, and its program did not fit into 16 KB. Now unrolling may let a function
+grow to 1000 instructions, about 4 KB. In a larger one a loop is unrolled if
+that costs nothing, as below -O3. combine/unroll-large.ll shows it.
+
+---
+ .../Target/RISCV/RISCVTargetTransformInfo.cpp | 32 ++++++++++++++++---
+ .../RISCV/tensix/combine/unroll-large.ll      | 30 +++++++++++++++++
+ 2 files changed, 57 insertions(+), 5 deletions(-)
+ create mode 100644 llvm/test/CodeGen/RISCV/tensix/combine/unroll-large.ll
+
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 1b7449cd2fa9..1c1e5f320bf8 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -56,6 +56,13 @@ static cl::opt<TTUnroll> TTUnrollTensix(
+                clEnumValN(TTUnroll::ByLevel, "by-level",
+                           "Up to LLVM's limits at -O3, below only if the code "
+                           "does not grow")));
++// Programs for the coprocessor live in 16 KB, and one that does not fit is worse
++// than a slower one. With LLVM's limits alone, a function with many loops grew
++// from 4 KB to 8 KB. 1000 instructions are about 4 KB.
++static cl::opt<unsigned> TTUnrollFunctionSize(
++    "riscv-tt-unroll-function-size", cl::Hidden, cl::init(1000),
++    cl::desc("Number of instructions up to which unrolling may let a function "
++             "with Tensix instructions grow at -O3"));
+ static cl::opt<int> TTInlineThreshold(
+     "riscv-tt-inline-threshold", cl::Hidden, cl::init(15),
+     cl::desc("Upper limit of the inlining threshold on Tenstorrent Blackhole "
+@@ -3666,18 +3673,33 @@ void RISCVTTIImpl::getUnrollingPreferences(
+       UP.Threshold = std::min<unsigned>(UP.Threshold, TTUnrollThreshold);
+       return;
+     }
+-    if (TTUnrollTensix == TTUnroll::LLVM ||
+-        (TTUnrollTensix == TTUnroll::ByLevel &&
+-         getOptLevel(*L->getHeader()->getParent(), TLI->getTargetMachine()) ==
+-             CodeGenOptLevel::Aggressive))
++    if (TTUnrollTensix == TTUnroll::LLVM)
+       return;
++    // At -O3 up to LLVM's limits as long as the function is small, and in a
++    // large one or below -O3 only if the loop does not grow.
++    const Function &F = *L->getHeader()->getParent();
+     // As LoopUnroll does it for functions that are optimized for size.
+     InstructionCost LoopSize = 1;
+     for (const BasicBlock *BB : L->blocks())
+       LoopSize += getCodeSize(*this, *BB);
++    unsigned Boost = 100;
++    if (TTUnrollTensix == TTUnroll::ByLevel &&
++        getOptLevel(F, TLI->getTargetMachine()) ==
++            CodeGenOptLevel::Aggressive) {
++      InstructionCost Rest = TTUnrollFunctionSize.getValue();
++      for (const BasicBlock &BB : F)
++        if (!L->contains(&BB))
++          Rest -= getCodeSize(*this, BB);
++      if (Rest.isValid() && Rest > LoopSize) {
++        // LLVM allows more than the threshold if much of the loop goes away.
++        LoopSize = std::min<InstructionCost>(Rest, UP.Threshold);
++        Boost = std::clamp<uint64_t>(Rest.getValue() * 100 / UP.Threshold, 100,
++                                     UP.MaxPercentThresholdBoost);
++      }
++    }
+     if (LoopSize.isValid())
+       UP.Threshold = std::min<unsigned>(UP.Threshold, LoopSize.getValue());
+-    UP.MaxPercentThresholdBoost = 100;
++    UP.MaxPercentThresholdBoost = Boost;
+     return;
+   }
+ 
+diff --git a/llvm/test/CodeGen/RISCV/tensix/combine/unroll-large.ll b/llvm/test/CodeGen/RISCV/tensix/combine/unroll-large.ll
+new file mode 100644
+index 000000000000..1a8f97262181
+--- /dev/null
++++ b/llvm/test/CodeGen/RISCV/tensix/combine/unroll-large.ll
+@@ -0,0 +1,30 @@
++; At -O3 a loop with Tensix instructions is unrolled up to LLVM's limits, but not
++; if the function becomes larger than -riscv-tt-unroll-function-size. A program
++; that does not fit into its memory is worse than a slower one.
++; RUN: opt -mtriple=riscv32 -mcpu=tt-bh-tensix -codegen-opt-level=3 -passes=loop-unroll -S < %s | FileCheck %s --check-prefixes=ONE
++; RUN: opt -mtriple=riscv32 -mcpu=tt-bh-tensix -codegen-opt-level=3 -riscv-tt-unroll-function-size=5 -passes=loop-unroll -S < %s | FileCheck %s --check-prefixes=NONE
++; RUN: opt -mtriple=riscv32 -mcpu=tt-bh-tensix -codegen-opt-level=3 -riscv-tt-unroll-function-size=5 -riscv-tt-unroll-tensix=llvm -passes=loop-unroll -S < %s | FileCheck %s --check-prefixes=ONE
++
++target triple = "riscv32"
++
++; ONE-LABEL:     define void @plain(
++; ONE-COUNT-4:   call void @llvm.riscv.tt.sfpstore
++; ONE-NOT:       br i1
++; ONE:           ret void
++; NONE-LABEL:    define void @plain(
++; NONE-COUNT-1:  call void @llvm.riscv.tt.sfpstore
++; NONE:          br i1
++define void @plain() {
++entry:
++  br label %loop
++loop:
++  %i = phi i32 [ 0, %entry ], [ %next, %loop ]
++  %v = call <32 x i32> @llvm.riscv.tt.sfpload(ptr null, <32 x i32> poison, i32 0, i32 4, i32 7)
++  call void @llvm.riscv.tt.sfpstore(ptr null, <32 x i32> %v, i32 2, i32 4, i32 7)
++  call void @llvm.riscv.tt.ttincrwc(i32 0, i32 2, i32 0, i32 0)
++  %next = add i32 %i, 1
++  %more = icmp ult i32 %next, 4
++  br i1 %more, label %loop, label %exit
++exit:
++  ret void
++}
+-- 
+2.53.0
+

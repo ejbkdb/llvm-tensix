@@ -1,0 +1,57 @@
+{
+ "format": 1,
+ "check": "denormal_store",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/denormal.py --card --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T01:16:34Z",
+ "seconds": 2.1,
+ "counts": {
+  "words": 256,
+  "denormals": 48,
+  "wrong_with_the_pass": 24,
+  "wrong_without_it": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "5750e377730a24a8f4170f0bcb9092c429ce52ad",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 4
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "denormal_store-20261228T011634Z-card-5750e37.log",
+  "sha256": "31d8d1c075707a9322cde5a3a04f6078c3ff39c060cd8d833d3c50bd82ebaeca",
+  "bytes": 683
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

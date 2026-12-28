@@ -1,0 +1,65 @@
+{
+ "format": 1,
+ "check": "hazards_lasting",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/lasting.py --card --case health",
+ "seed": 1,
+ "started": "2026-12-28T00:15:27Z",
+ "seconds": 1.4,
+ "counts": {
+  "before_sums_ref": 0,
+  "before_zeros_ref": 0,
+  "before_srca_ref": 0,
+  "before_srcb_ref": 0,
+  "after_sums_ref": 0,
+  "after_zeros_ref": 0,
+  "after_srca_ref": 0,
+  "after_srcb_ref": 0,
+  "before_sums_test": 0,
+  "before_zeros_test": 0,
+  "before_srca_test": 0,
+  "before_srcb_test": 0,
+  "after_sums_test": 0,
+  "after_zeros_test": 0,
+  "after_srca_test": 0,
+  "after_srcb_test": 0
+ },
+ "failures": [
+  "nothing was counted, so nothing was checked"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "bada32561d31845117b43e8313cb53cb0e0470f7",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "case health",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_lasting-20261228T001527Z-card-bada325.log",
+  "sha256": "b76955b8d7268fff8c7e03361120462b3c2d9c10c14915a21dd599a600eed1bf",
+  "bytes": 354
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

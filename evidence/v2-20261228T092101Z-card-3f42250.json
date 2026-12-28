@@ -1,0 +1,41 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v2/run.py --cc work/out/HW/v2-gate-e797-tests-3/clang++ --mode llvm --part lanes --card --seed 3 --tests sfpi/setman-bh tensix/gtle-bh tensix/synth-1-bh",
+ "seed": null,
+ "started": "2026-12-28T09:21:01Z",
+ "seconds": 1.0,
+ "counts": {},
+ "failures": [
+  "the check ended before it reported a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T092101Z-card-3f42250.log",
+  "sha256": "37337e222778f91b8d6a03e2ac0edd216157c309d81730b98d5948282cf98fb5",
+  "bytes": 244
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,236 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 19:24:36 -0700
+Subject: [PATCH] Merge pkg/B2: inline atomics, GCC's small sections, error locations without -g
+
+- [B2] [clang] Errors of the backend name the source line for Tensix without -g
+- [B2] [RISCV] Small constants and COMDAT variables in the sections of GCC on Blackhole
+- [B2] [Driver] No warning that atomics are slow on Blackhole
+- [B2] [RISCV] Inline atomics on Blackhole without Zalrsc
+---
+diff --git a/clang/lib/Driver/ToolChains/BareMetal.cpp b/clang/lib/Driver/ToolChains/BareMetal.cpp
+index 49c16afbbf7c..3aa55362b39c 100644
+--- a/clang/lib/Driver/ToolChains/BareMetal.cpp
++++ b/clang/lib/Driver/ToolChains/BareMetal.cpp
+@@ -409,6 +409,12 @@ void BareMetal::addClangTargetOptions(const ArgList &DriverArgs,
+   // .srodata, which tt-metal's linker scripts put near gp.
+   if (IsBlackhole && !DriverArgs.hasArg(options::OPT_G))
+     CC1Args.append({"-msmall-data-limit", "8"});
++
++  // Atomics count as not lock-free, as with the vendor's GCC, since there is no
++  // compare-exchange. The backend has most of them inline all the same, so the
++  // warning that they are slow would be wrong, and an error with -Werror.
++  if (IsBlackhole)
++    CC1Args.push_back("-Wno-atomic-alignment");
+ }
+ 
+ void BareMetal::addLibStdCxxIncludePaths(
+diff --git a/clang/lib/Frontend/CompilerInvocation.cpp b/clang/lib/Frontend/CompilerInvocation.cpp
+index 26acd630c858..33e0bbc20d44 100644
+--- a/clang/lib/Frontend/CompilerInvocation.cpp
++++ b/clang/lib/Frontend/CompilerInvocation.cpp
+@@ -2332,6 +2332,13 @@ bool CompilerInvocation::ParseCodeGenArgs(CodeGenOptions &Opts, ArgList &Args,
+   if (!Opts.StackUsageFile.empty())
+     NeedLocTracking = true;
+ 
++  // Only the backend finds some errors in programs for the Tensix coprocessor,
++  // for example a value that is no constant after inlining, or too many vectors
++  // at a time. They should name the place without -g too. This does not write
++  // debug information.
++  if (T.isRISCV() && Args.getLastArgValue(OPT_target_cpu) == "tt-bh-tensix")
++    NeedLocTracking = true;
++
+   // If the user requested a flag that requires source locations available in
+   // the backend, make sure that the backend tracks source location information.
+   if (NeedLocTracking &&
+diff --git a/llvm/include/llvm/CodeGen/TargetLowering.h b/llvm/include/llvm/CodeGen/TargetLowering.h
+index 9a1aa7b81b7a..b31da5a04034 100644
+--- a/llvm/include/llvm/CodeGen/TargetLowering.h
++++ b/llvm/include/llvm/CodeGen/TargetLowering.h
+@@ -2343,6 +2343,13 @@ public:
+     return MaxAtomicSizeInBitsSupported;
+   }
+ 
++  /// Returns the same for the atomic instruction \p I, for targets that support
++  /// some operations but not all, for example loads but not compare-exchange.
++  virtual unsigned
++  getMaxAtomicSizeInBitsSupportedFor(const Instruction *I) const {
++    return MaxAtomicSizeInBitsSupported;
++  }
++
+   /// Returns the size in bits of the maximum div/rem the backend supports.
+   /// Larger operations will be expanded by ExpandIRInsts.
+   unsigned getMaxDivRemBitWidthSupported() const {
+diff --git a/llvm/lib/CodeGen/AtomicExpandPass.cpp b/llvm/lib/CodeGen/AtomicExpandPass.cpp
+index 723e4bb72a9b..244c9de33935 100644
+--- a/llvm/lib/CodeGen/AtomicExpandPass.cpp
++++ b/llvm/lib/CodeGen/AtomicExpandPass.cpp
+@@ -273,7 +273,7 @@ template <typename Inst>
+ static bool atomicSizeSupported(const TargetLowering *TLI, Inst *I) {
+   unsigned Size = getAtomicOpSize(I);
+   Align Alignment = I->getAlign();
+-  unsigned MaxSize = TLI->getMaxAtomicSizeInBitsSupported() / 8;
++  unsigned MaxSize = TLI->getMaxAtomicSizeInBitsSupportedFor(I) / 8;
+   return Size <= MaxSize && TLI->isAtomicAlignmentSupported(Alignment, Size);
+ }
+ 
+@@ -291,7 +291,7 @@ static void writeUnsupportedAtomicSizeReason(const TargetLowering *TLI, Inst *I,
+     NeedSeparator = true;
+   }
+ 
+-  unsigned MaxSize = TLI->getMaxAtomicSizeInBitsSupported() / 8;
++  unsigned MaxSize = TLI->getMaxAtomicSizeInBitsSupportedFor(I) / 8;
+   if (Size > MaxSize) {
+     if (NeedSeparator)
+       OS << "; ";
+diff --git a/llvm/lib/Target/RISCV/RISCVFeatures.td b/llvm/lib/Target/RISCV/RISCVFeatures.td
+index 21bacf28e260..bc295c5b9f9f 100644
+--- a/llvm/lib/Target/RISCV/RISCVFeatures.td
++++ b/llvm/lib/Target/RISCV/RISCVFeatures.td
+@@ -2117,7 +2117,7 @@ def FeatureForcedAtomics : SubtargetFeature<
+     "forced-atomics", "HasForcedAtomics", "true",
+     "Assume that lock-free native-width atomics are available">;
+ def HasAtomicLdSt
+-    : Predicate<"Subtarget->hasStdExtZalrsc() || Subtarget->hasForcedAtomics()">;
++    : Predicate<"Subtarget->hasAtomicLdSt()">;
+ 
+ // The RISC-V Unprivileged Architecture - ISA Volume 1 (Version: 20250508)
+ // [https://docs.riscv.org/reference/isa/_attachments/riscv-unprivileged.pdf]
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+index 72cc5ccc1dfb..7d0d735adf7d 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+@@ -31889,6 +31889,41 @@ bool RISCVTargetLowering::hasMultipleConditionRegisters(EVT VT) const {
+   return Subtarget.hasVInstructions() && VT.isVector();
+ }
+ 
++// Without Zalrsc there is no compare-exchange, and LLVM calls a library for all
++// atomics then, because one that uses locks does not go together with inline
++// operations on the same object. Programs for Blackhole have no such library.
++// Tenstorrent's GCC emits what the processor can do, and so does this: loads and
++// stores, and the read-modify-write instructions of Zaamo. The rest stays a call.
++unsigned RISCVTargetLowering::getMaxAtomicSizeInBitsSupportedFor(
++    const Instruction *I) const {
++  unsigned Max = getMaxAtomicSizeInBitsSupported();
++  if (Max || !Subtarget.hasAtomicLdSt())
++    return Max;
++
++  if (isa<LoadInst, StoreInst>(I))
++    return Subtarget.getXLen();
++
++  const auto *RMW = dyn_cast<AtomicRMWInst>(I);
++  if (!RMW || !Subtarget.hasStdExtZaamo() ||
++      RMW->getType()->getPrimitiveSizeInBits() < 32)
++    return Max;
++  switch (RMW->getOperation()) {
++  case AtomicRMWInst::Xchg:
++  case AtomicRMWInst::Add:
++  case AtomicRMWInst::Sub:
++  case AtomicRMWInst::And:
++  case AtomicRMWInst::Or:
++  case AtomicRMWInst::Xor:
++  case AtomicRMWInst::Max:
++  case AtomicRMWInst::Min:
++  case AtomicRMWInst::UMax:
++  case AtomicRMWInst::UMin:
++    return Subtarget.getXLen();
++  default:
++    return Max;
++  }
++}
++
+ bool RISCVTargetLowering::shouldInsertFencesForAtomic(
+     const Instruction *I) const {
+   if (Subtarget.hasStdExtZalasr()) {
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.h b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+index 5be0391b4b2a..80077450d5fd 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.h
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+@@ -250,6 +250,9 @@ public:
+   // Note that one specific case requires fence insertion for an
+   // AtomicCmpXchgInst but is handled via the RISCVZacasABIFix pass rather
+   // than this hook due to limitations in the interface here.
++  unsigned
++  getMaxAtomicSizeInBitsSupportedFor(const Instruction *I) const override;
++
+   bool shouldInsertFencesForAtomic(const Instruction *I) const override;
+ 
+   Instruction *emitLeadingFence(IRBuilderBase &Builder, Instruction *Inst,
+diff --git a/llvm/lib/Target/RISCV/RISCVSubtarget.h b/llvm/lib/Target/RISCV/RISCVSubtarget.h
+index 1cdb133e851a..2098f39f9913 100644
+--- a/llvm/lib/Target/RISCV/RISCVSubtarget.h
++++ b/llvm/lib/Target/RISCV/RISCVSubtarget.h
+@@ -193,6 +193,11 @@ public:
+   bool hasYInstructions() const {
+     return HasStdExtYCapMode || HasStdExtZyhybrid;
+   }
++  // True if atomic loads and stores are inline, as ordinary ones with fences.
++  bool hasAtomicLdSt() const {
++    return HasStdExtZalrsc || HasForcedAtomics ||
++           StringRef(getCPU()).starts_with("tt-bh");
++  }
+   bool hasStdExtZvl() const { return ZvlLen != 0; }
+   bool hasStdExtFOrZfinx() const { return HasStdExtF || HasStdExtZfinx; }
+   bool hasStdExtDOrZdinx() const { return HasStdExtD || HasStdExtZdinx; }
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetObjectFile.cpp b/llvm/lib/Target/RISCV/RISCVTargetObjectFile.cpp
+index 5193eafc828b..e86c6521d6ee 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetObjectFile.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetObjectFile.cpp
+@@ -124,10 +124,41 @@ bool RISCVELFTargetObjectFile::isGlobalInSmallSection(
+       GVA->getDataLayout().getTypeAllocSize(Ty));
+ }
+ 
++static StringRef getSmallSectionName(SectionKind Kind) {
++  return Kind.isReadOnly() ? ".srodata" : Kind.isBSS() ? ".sbss" : ".sdata";
++}
++
++MCSection *RISCVELFTargetObjectFile::selectSmallSectionAsGCC(
++    const GlobalObject *GO, SectionKind Kind, const TargetMachine &TM) const {
++  SmallString<128> Name(getSmallSectionName(Kind));
++  unsigned Flags = ELF::SHF_ALLOC | (Kind.isReadOnly() ? 0 : ELF::SHF_WRITE);
++  const Comdat *C = GO->getComdat();
++  if (C || TM.getDataSections()) {
++    Name.push_back('.');
++    Name.append(GO->getName());
++  }
++  return getContext().getELFSection(
++      Name, Kind.isBSS() ? ELF::SHT_NOBITS : ELF::SHT_PROGBITS,
++      C ? Flags | ELF::SHF_GROUP : Flags, /*EntrySize=*/0,
++      C ? C->getName() : "",
++      C && C->getSelectionKind() == Comdat::Any);
++}
++
+ MCSection *RISCVELFTargetObjectFile::SelectSectionForGlobal(
+     const GlobalObject *GO, SectionKind Kind, const TargetMachine &TM) const {
+   // Handle Small Section classification here.
+   if (isGlobalInSmallSection(GO, TM)) {
++    // Tenstorrent's GCC, whose linker scripts and objects these programs are
++    // linked with, has a small section for constants too, though not for those
++    // that the linker may merge. It keeps variables of a COMDAT group in the
++    // group.
++    bool IsPlainConstant = Kind.isReadOnly() && !Kind.isMergeableCString() &&
++                           !Kind.isMergeableConst();
++    bool IsVariable = Kind.isBSS() || Kind.isData();
++    if (TM.getTargetCPU().starts_with("tt-bh") && !GO->hasSection() &&
++        (IsPlainConstant || (IsVariable && GO->hasComdat())))
++      return selectSmallSectionAsGCC(GO, Kind, TM);
++
+     // Emit to an unique sdata/sbss section when -fdata-section is set.
+     // However, if a symbol has an explicit sdata/sbss section, place it in that
+     // section.
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetObjectFile.h b/llvm/lib/Target/RISCV/RISCVTargetObjectFile.h
+index 219f31e6d895..61a0b746e2a8 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetObjectFile.h
++++ b/llvm/lib/Target/RISCV/RISCVTargetObjectFile.h
+@@ -24,6 +24,11 @@ class RISCVELFTargetObjectFile : public TargetLoweringObjectFileELF {
+   MCSection *SmallBSSSection;
+   unsigned SSThreshold = 0;
+ 
++  /// The small section for \p GO with the name and the group that Tenstorrent's
++  /// GCC gives it.
++  MCSection *selectSmallSectionAsGCC(const GlobalObject *GO, SectionKind Kind,
++                                     const TargetMachine &TM) const;
++
+ public:
+   unsigned getTextSectionAlignment() const override;
+ 

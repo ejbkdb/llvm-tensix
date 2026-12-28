@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v6 --check v6 -v <home>/tt:/tbd:ro -- checks/v6/run.py --tbd /tbd",
+ "seed": null,
+ "started": "2026-12-27T21:18:59Z",
+ "seconds": 431.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 1408
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "66cbd66d9b0cf9e3f25c8fe92185ebb7911f15b2",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v6/run.py --tbd /tbd\nIts summary: V6 ref: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 30 | V6 test: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 30 | V6 PASS: 12 of 12 runs equal GCC run 1 in every frame and in the final state, 2400 frames, 431 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261227T211859Z-card-66cbd66.log",
+  "sha256": "c5da94fa131dbd250d98fc7b2b4901ac5f78a1ef5204b323d6503869e4ac13ad",
+  "bytes": 18853
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

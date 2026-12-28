@@ -1,0 +1,75 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py docs/repro/gcc-faults/minus-one-changed --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --expect docs/repro/gcc-faults/minus-one-changed/expect.py --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T09:20:44Z",
+ "seconds": 1.4,
+ "counts": {
+  "programs": 8,
+  "agree": 1
+ },
+ "failures": [
+  "minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 404f0000 (3.23438), under test 3e700000 (0.234375)",
+  "minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 404f0000 (3.23438), want 3e700000 (0.234375)",
+  "negated_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40000000 (2), under test bf800000 (-1)",
+  "negated_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40000000 (2), want bf800000 (-1)",
+  "product_minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40730000 (3.79688), under test 3f4c0000 (0.796875)",
+  "product_minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40730000 (3.79688), want 3f4c0000 (0.796875)",
+  "read_register (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC bf9e0000 (-1.23438), under test 401e0000 (2.46875)",
+  "read_register: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got bf9e0000 (-1.23438), want 401e0000 (2.46875)",
+  "select_minus_one (seed 1): 22 lanes differ, first dst_reg[32] lane 2: GCC 40000000 (2), under test bf800000 (-1)",
+  "select_minus_one: GCC: 22 lanes are not what the program means, first dst_reg[32] lane 2: got 40000000 (2), want bf800000 (-1)",
+  "store_minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40000000 (2), under test bf800000 (-1)",
+  "store_minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40000000 (2), want bf800000 (-1)",
+  "zero_minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40000000 (2), under test bf800000 (-1)",
+  "zero_minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40000000 (2), want bf800000 (-1)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 8
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-e79706929/bin/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 8
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T092044Z-card-3f42250.log",
+  "sha256": "49c179afc907369f65a4500f580c3b708bc1503d01493b74b50cfb6f5d52b2ae",
+  "bytes": 2754
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

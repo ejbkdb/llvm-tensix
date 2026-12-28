@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 23:49:35 -0700
+Subject: [PATCH] [RISCV][Tensix] Test: a constant from inside a branch does not reach a use in front of it (MSK-071)
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+index 14acd4ebda33..84f6825c9dd0 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+@@ -653,7 +653,7 @@ void ConditionLowering::compare(const Node &N, bool Negate) {
+     return;
+   }
+ 
+-  // Spec: MSK-020
++  // Spec: MSK-020, MSK-021
+   if (OperandType == Float || OperandType == SMag) {
+     X = getOperand(X);
+     Y = getOperand(Y);

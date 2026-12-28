@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name c1-math-base --kind v6 --check v6 --first 600 -v <home>/tt:/tbd:ro -- checks/hw/gated.py --cc work/out/HW/clang-tensix-9231e7c36/bin/clang++ --gcc work/out/HW/v6-gcc-7 --gate work/out/HW/c1-gate-base --target card --notes 'C1'\"'\"'s measurement 1: the math program from LLVM, the user'\"'\"'s kernels' -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs trisc1",
+ "seed": null,
+ "started": "2026-12-28T10:19:25Z",
+ "seconds": 61.6,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 176
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "9a3bdab508d39f859f1eae9425a0f0ced5e6e601",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-9231e7c36/bin/clang++ --gcc work/out/HW/v6-gcc-7 --gate work/out/HW/c1-gate-base --target card --notes C1's measurement 1: the math program from LLVM, the user's kernels -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs trisc1\nThe host before it: 126 GB of memory free, load 134.00 114.68 109.74\nIts summary: V6 speed not judged | V6 results PASS | V6 PASS for the results, speed not judged: 1 of 1 runs of the compiler under test and 1 of 1 of GCC equal GCC run 1 in every frame and in the final state, 2400 frames, 56 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 1",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T101925Z-card-9a3bdab.log",
+  "sha256": "863480688228dd02d43fa86239b7e821540179f01e9bdc0caf20264fa4967f84",
+  "bytes": 5391
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

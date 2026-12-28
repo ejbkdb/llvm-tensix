@@ -1,0 +1,63 @@
+{
+ "format": 2,
+ "check": "hw_gate",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/gated.py --cc work/out/HW/clang-trial-l1-81d19e4bb/bin/clang++ --gcc work/out/HW/v6-gcc-7 --gate work/out/HW/c1-again-reader8 --target card --notes 'C1'\"'\"'s measurement 3: the reader from LLVM, TRIAL_L1=8' -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs ncrisc",
+ "seed": null,
+ "started": "2026-12-28T10:28:42Z",
+ "seconds": 50.5,
+ "counts": {
+  "programs": 1,
+  "certain_findings": 0,
+  "possible_findings": 0,
+  "programs_of_gcc": 14,
+  "certain_findings_in_gccs": 0,
+  "possible_findings_in_gccs": 76,
+  "words_not_read": 0,
+  "words_not_read_in_gccs": 10353,
+  "pairs_written_by_the_source": 0,
+  "certain_pairs_from_the_same_lines": 0,
+  "pairs_taken_one_by_one": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "9a3bdab508d39f859f1eae9425a0f0ced5e6e601",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "81d19e4bbc13c118e6e6e79c9996a6cfd3511a22",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-trial-l1-81d19e4bb/bin/clang++",
+   "sha256": "0337ea0207333499a5ac3814e02d09539e9074728a811a9c05b3baf203d71087",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The check: checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs ncrisc. C1's measurement 3: the reader from LLVM, TRIAL_L1=8",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hw_gate-20261228T102842Z-card-9a3bdab.log",
+  "sha256": "a3127c7c0d22d6726c497302b34566c349484f900699ecb500ac010ffd6a90f7",
+  "bytes": 5222
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

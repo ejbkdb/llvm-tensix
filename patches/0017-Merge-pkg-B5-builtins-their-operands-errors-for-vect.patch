@@ -1,0 +1,971 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 18:35:54 -0700
+Subject: [PATCH] Merge pkg/B5: builtins, their operands, errors for vectors, GCC's extensions
+
+- [B5] Check modes and immediates of the Tensix builtins, add the builtins of older SFPI releases
+- [B5] Older builtins become the intrinsics of 7.94.0; vectors without a value, in memory and across calls are errors
+- [B5] Tests for clang: one for each builtin, the older forms, and what every operand may be
+---
+diff --git a/clang/include/clang/Basic/BuiltinsRISCV.td b/clang/include/clang/Basic/BuiltinsRISCV.td
+index 3381073572ca..f32859609c90 100644
+--- a/clang/include/clang/Basic/BuiltinsRISCV.td
++++ b/clang/include/clang/Basic/BuiltinsRISCV.td
+@@ -55,7 +55,8 @@ def xperm8_64 : RISCVBuiltin<"uint64_t(uint64_t, uint64_t)">;
+ //===----------------------------------------------------------------------===//
+ // Zbkb extension.
+ //===----------------------------------------------------------------------===//
+-def brev8_32 : RISCVBuiltin<"unsigned int(unsigned int)", "zbkb">;
++def brev8_32 : RISCVBuiltin<"unsigned int(unsigned int)", "zbkb|xttzbkb">;
++def pack : RISCVBuiltin<"unsigned int(unsigned short, unsigned short)", "zbkb|xttzbkb,32bit">;
+ def brev8_64 : RISCVBuiltin<"uint64_t(uint64_t)", "zbkb,64bit">;
+ def zip_32 : RISCVBuiltin<"unsigned int(unsigned int)", "zbkb,32bit">;
+ def unzip_32 : RISCVBuiltin<"unsigned int(unsigned int)", "zbkb,32bit">;
+diff --git a/clang/include/clang/Basic/BuiltinsRISCVXTTensix.td b/clang/include/clang/Basic/BuiltinsRISCVXTTensix.td
+index 098c35c4a006..5d3751ed0f88 100644
+--- a/clang/include/clang/Basic/BuiltinsRISCVXTTensix.td
++++ b/clang/include/clang/Basic/BuiltinsRISCVXTTensix.td
+@@ -420,4 +420,29 @@ def sfpxiadd_i_lv
+                     "unsigned int)">;
+ // Spec: BLT-sfpsetcc_i
+ def sfpsetcc_i : TensixBuiltin<"void(unsigned int, unsigned int)">;
++// Spec: BLT-sfpsetcc_v
++def sfpsetcc_v : TensixBuiltin<"void(__xtt_vector, unsigned int)">;
++// Four vectors, for a SFPI up to 7.76.0, where sfptransp takes no more. The
++// instruction overwrites L4 to L7 as well.
++// Spec: PAS-sfpi767_7
++def sfptransp4
++    : TensixBuiltin<"__xtt_vector4(__xtt_vector, __xtt_vector, __xtt_vector, "
++                    "__xtt_vector)">;
++// SFPI 7.76.0 has these four too.
++// Spec: BLT-sfpstochrnd_v
++def sfpstochrnd_v
++    : TensixBuiltin<"__xtt_vector(__xtt_vector, __xtt_vector, unsigned int, "
++                    "unsigned int)">;
++def sfpstochrnd_v_lv
++    : TensixBuiltin<"__xtt_vector(__xtt_vector, __xtt_vector, __xtt_vector, "
++                    "unsigned int, unsigned int)">;
++// Spec: BLT-sfpstochrnd_i
++def sfpstochrnd_i
++    : TensixBuiltin<"__xtt_vector(unsigned long int volatile*, __xtt_vector, "
++                    "unsigned int, unsigned int, unsigned int, unsigned int, "
++                    "unsigned int)">;
++def sfpstochrnd_i_lv
++    : TensixBuiltin<"__xtt_vector(unsigned long int volatile*, __xtt_vector, "
++                    "__xtt_vector, unsigned int, unsigned int, unsigned int, "
++                    "unsigned int, unsigned int)">;
+ } // Attributes = [NoThrow]
+diff --git a/clang/include/clang/Basic/DiagnosticSemaKinds.td b/clang/include/clang/Basic/DiagnosticSemaKinds.td
+index 81c92381dbe7..cf44b03807a2 100644
+--- a/clang/include/clang/Basic/DiagnosticSemaKinds.td
++++ b/clang/include/clang/Basic/DiagnosticSemaKinds.td
+@@ -13921,6 +13921,21 @@ def warn_riscv_attribute_interrupt_duplicate_type : Warning<
+ def err_riscv_attribute_interrupt_invalid_combination : Error<
+   "RISC-V 'interrupt' attribute contains invalid combination of interrupt types">;
+ def err_riscv_builtin_invalid_twiden : Error<"RISC-V XSfmm twiden must be 1, 2 or 4">;
++def err_tensix_builtin_mode : Error<
++  "mode %0 is not valid for %1, which takes %2">;
++def err_tensix_builtin_range : Error<
++  "argument %0 of %1 is %2, but must be from %3 to %4">;
++// Found in CodeGen. The category lets it go on to the next function, so that
++// one compilation reports all of them.
++let CategoryName = "Codegen ABI Check" in {
++def err_tensix_builtin_uninitialized : Error<
++  "argument %0 of %1 is a vector that has no value yet">;
++def err_tensix_vector_in_memory : Error<
++  "cannot %select{read a vector from|write a vector to}0 memory; a Tensix "
++  "vector exists only in a register">;
++def err_tensix_vector_call : Error<
++  "%0 is not inlined, so it cannot %select{take|return}1 a Tensix vector">;
++} // CategoryName
+ 
+ def err_std_source_location_impl_not_found : Error<
+   "'std::source_location::__impl' was not found; it must be defined before '__builtin_source_location' is called">;
+diff --git a/clang/lib/AST/ASTContext.cpp b/clang/lib/AST/ASTContext.cpp
+index e489cfdee13f..30b30cebc0d5 100644
+--- a/clang/lib/AST/ASTContext.cpp
++++ b/clang/lib/AST/ASTContext.cpp
+@@ -3630,6 +3630,8 @@ static void encodeTypeForFunctionPointerAuth(const ASTContext &Ctx,
+     case BuiltinType::DMR1024:
+     case BuiltinType::DMR2048:
+     case BuiltinType::MetaInfo:
++#define TENSIX_VECTOR_TYPE(Name, Id, Count) case BuiltinType::Id:
++#include "clang/Basic/RISCVTensixTypes.def"
+       OS << "?";
+       return;
+ 
+diff --git a/clang/lib/CodeGen/TargetBuiltins/RISCV.cpp b/clang/lib/CodeGen/TargetBuiltins/RISCV.cpp
+index 3f2b44731718..adcbb8ba6c00 100644
+--- a/clang/lib/CodeGen/TargetBuiltins/RISCV.cpp
++++ b/clang/lib/CodeGen/TargetBuiltins/RISCV.cpp
+@@ -1136,6 +1136,13 @@ Value *CodeGenFunction::EmitRISCVBuiltinExpr(unsigned BuiltinID,
+   llvm::SmallVector<llvm::Type *, 2> IntrinsicTypes;
+   switch (BuiltinID) {
+   default: llvm_unreachable("unexpected builtin ID");
++
++  // As in GCC: the low halves of two registers. Selection finds the PACK.
++  case RISCV::BI__builtin_riscv_pack:
++    return Builder.CreateOr(
++        Builder.CreateZExt(Ops[0], Int32Ty),
++        Builder.CreateShl(Builder.CreateZExt(Ops[1], Int32Ty), 16), "pack");
++
+   case RISCV::BI__builtin_riscv_orc_b_32:
+   case RISCV::BI__builtin_riscv_orc_b_64:
+   case RISCV::BI__builtin_riscv_clmul_32:
+diff --git a/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp b/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp
+index e3868b3f42b2..019822f73821 100644
+--- a/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp
++++ b/clang/lib/CodeGen/TargetBuiltins/RISCVTensix.cpp
+@@ -11,14 +11,26 @@
+ // The rules for names and operands are in this file, so that a new builtin
+ // needs no code here. Whether modes and immediates are valid is not checked:
+ // they can be parameters of a function that is inlined later, and the backend
+-// checks them.
++// checks them. Sema has checked those that the source gives as constants.
++//
++//
++// Older releases of Tenstorrent's library have other names for a few builtins.
++// That ends here: the intrinsics are those of 7.94.0.
++//
++// The second half checks how a function uses vectors, as far as that is certain
++// before inlining: a vector exists only in a register, does not cross a call,
++// and needs a value before a builtin reads it. The backend finds the rest.
+ //
+ //===----------------------------------------------------------------------===//
+ 
+ #include "CodeGenFunction.h"
++#include "clang/AST/DynamicRecursiveASTVisitor.h"
++#include "clang/Basic/DiagnosticSema.h"
+ #include "clang/Basic/TargetBuiltins.h"
++#include "llvm/ADT/StringSwitch.h"
+ #include "llvm/IR/IntrinsicInst.h"
+ #include "llvm/IR/Intrinsics.h"
++#include "llvm/IR/IntrinsicsRISCV.h"
+ 
+ using namespace clang;
+ using namespace CodeGen;
+@@ -29,6 +41,12 @@ using namespace llvm;
+ /// whether the instruction changes the lane mask, this is the intrinsic that
+ /// may change it. InstCombine replaces it once the mode is known.
+ static Intrinsic::ID getTensixIntrinsic(StringRef Name) {
++  // Names of older releases. Spec: BLT-sfpsetcc_v, BLT-sfpstochrnd_v
++  Name = StringSwitch<StringRef>(Name)
++             .Case("sfpsetcc_v", "sfpsetcc")
++             .Cases({"sfpstochrnd_v", "sfpstochrnd_v_lv"},
++                    "sfpstochrnd_descale_v")
++             .Default(Name);
+   for (StringRef Base :
+        {Name, Name.ends_with("_lv") ? Name.drop_back(3) : ""}) {
+     if (Base.empty())
+@@ -63,6 +81,30 @@ Value *CodeGenFunction::EmitRISCVTensixBuiltinExpr(unsigned BuiltinID,
+   case RISCV::BI__builtin_rvtt_sfpassign:
+     return Ops[0];
+ 
++  // Stands for the opcode of an instruction that is built at run time. Code
++  // may only add to it and pass the sum on to another builtin. LLVM's
++  // intrinsics have no operand for the sum, so nothing uses the value then. If
++  // the call is still there at the end, code uses the value for something else,
++  // and the attribute makes that an error at the call.
++  // Spec: BLT-synth_opcode
++  case RISCV::BI__builtin_rvtt_synth_opcode: {
++    FunctionCallee Callee = CGM.CreateRuntimeFunction(
++        llvm::FunctionType::get(Int32Ty, {Int32Ty, Int32Ty}, false), FullName);
++    if (auto *F = dyn_cast<llvm::Function>(Callee.getCallee()))
++      F->addFnAttr("dontcall-error",
++                   "only another Tensix builtin can use the value");
++    CallInst *Call = Builder.CreateCall(Callee, Ops);
++    Call->setDoesNotThrow();
++    Call->setDoesNotAccessMemory();
++    Call->addFnAttr(llvm::Attribute::WillReturn);
++    Call->setMetadata(
++        "srcloc",
++        MDNode::get(getLLVMContext(),
++                    ConstantAsMetadata::get(ConstantInt::get(
++                        Int64Ty, E->getBeginLoc().getRawEncoding()))));
++    return Call;
++  }
++
+   // The number can be a parameter here too, and extractvalue wants a constant.
+   // The choice disappears once the number is known.
+   case RISCV::BI__builtin_rvtt_sfpselect2:
+@@ -82,6 +124,68 @@ Value *CodeGenFunction::EmitRISCVTensixBuiltinExpr(unsigned BuiltinID,
+     Result = Builder.CreateInsertValue(Result, Ops[0], 0);
+     return Builder.CreateInsertValue(Result, Ops[1], 1);
+   }
++
++  // One builtin for two instructions, up to 7.76.0. The mode is a local
++  // variable in the library, so only inlining shows which one it is, and the
++  // branch goes away. Only modes 4 and 5 use the immediate.
++  // Spec: BLT-sfpstochrnd_i
++  case RISCV::BI__builtin_rvtt_sfpstochrnd_i:
++  case RISCV::BI__builtin_rvtt_sfpstochrnd_i_lv: {
++    bool HasOld = BuiltinID == RISCV::BI__builtin_rvtt_sfpstochrnd_i_lv;
++    llvm::Type *VecTy = ConvertType(E->getType());
++    Value *Pointer = Ops[0];
++    Value *Old = HasOld ? Ops[1] : PoisonValue::get(VecTy);
++    Value *Vec = Ops[1 + HasOld], *Imm = Ops[2 + HasOld];
++    Value *Mode = Ops[5 + HasOld], *Round = Ops[6 + HasOld];
++
++    auto EmitDescale = [&] {
++      return Builder.CreateCall(
++          CGM.getIntrinsic(Intrinsic::riscv_tt_sfpstochrnd_descale_i),
++          {Pointer, Old, Vec, Imm, Mode, Round});
++    };
++    auto EmitPlain = [&] {
++      return Builder.CreateCall(
++          CGM.getIntrinsic(Intrinsic::riscv_tt_sfpstochrnd),
++          {Old, Vec, Mode, Round});
++    };
++    if (auto *C = dyn_cast<ConstantInt>(Mode))
++      return (C->getZExtValue() | 1) == 5 ? EmitDescale() : EmitPlain();
++
++    BasicBlock *Descale = createBasicBlock("stochrnd.descale");
++    BasicBlock *Plain = createBasicBlock("stochrnd.plain");
++    BasicBlock *End = createBasicBlock("stochrnd.end");
++    Value *HasImm = Builder.CreateICmpEQ(
++        Builder.CreateOr(Mode, 1), Builder.getInt32(5), "stochrnd.has.imm");
++    Builder.CreateCondBr(HasImm, Descale, Plain);
++
++    EmitBlock(Descale);
++    Value *A = EmitDescale();
++    Builder.CreateBr(End);
++
++    EmitBlock(Plain);
++    Value *B = EmitPlain();
++    Builder.CreateBr(End);
++
++    EmitBlock(End);
++    PHINode *Result = Builder.CreatePHI(VecTy, 2);
++    Result->addIncoming(A, Descale);
++    Result->addIncoming(B, Plain);
++    return Result;
++  }
++
++  // Four vectors in and out, up to 7.76.0. The instruction moves L4 to L7 as
++  // well, so these four count as overwritten.
++  // Spec: PAS-sfpi767_7
++  case RISCV::BI__builtin_rvtt_sfptransp4: {
++    Ops.append(4, PoisonValue::get(Ops[0]->getType()));
++    Value *All = Builder.CreateCall(
++        CGM.getIntrinsic(Intrinsic::riscv_tt_sfptransp), Ops);
++    Value *Result = PoisonValue::get(ConvertType(E->getType()));
++    for (unsigned I = 0; I != 4; ++I)
++      Result = Builder.CreateInsertValue(
++          Result, Builder.CreateExtractValue(All, I), I);
++    return Result;
++  }
+   }
+ 
+   Intrinsic::ID ID = getTensixIntrinsic(Name);
+@@ -120,3 +224,323 @@ Value *CodeGenFunction::EmitRISCVTensixBuiltinExpr(unsigned BuiltinID,
+     return Call;
+   return Builder.CreateBitCast(Call, ConvertType(E->getType()));
+ }
++
++//===----------------------------------------------------------------------===//
++// Vectors in memory, across calls and without a value
++//===----------------------------------------------------------------------===//
++
++/// Whether \p Ty is a vector of the coprocessor or a group of them.
++static bool isTensixVector(QualType Ty) {
++  const auto *Builtin = Ty->getAs<BuiltinType>();
++  if (!Builtin)
++    return false;
++  switch (Builtin->getKind()) {
++#define TENSIX_VECTOR_TYPE(Name, Id, Count) case BuiltinType::Id:
++#include "clang/Basic/RISCVTensixTypes.def"
++    return true;
++  default:
++    return false;
++  }
++}
++
++namespace {
++/// Looks through the body of a function that is about to be compiled.
++class TensixFunctionChecker : public ConstDynamicRecursiveASTVisitor {
++  CodeGenModule &CGM;
++  const FunctionDecl *FD;
++  /// The function is compiled for itself, so what its caller passes is not
++  /// known. Any other function may disappear into its callers.
++  bool Standalone;
++
++  /// The body is visited in the order in which it runs. These are the local
++  /// vectors that may have a value at the current place.
++  SmallPtrSet<const VarDecl *, 8> HasValue;
++  /// The loops around the current place. What follows there also comes before.
++  SmallVector<const Stmt *, 4> Loops;
++  /// Uses of a local vector that has no value yet: a builtin reads it, or it is
++  /// copied to another one. A later assignment in the same loop reaches them.
++  struct EarlyUse {
++    const VarDecl *Var;
++    SmallVector<const Stmt *, 4> Loops;
++    const VarDecl *CopyTo; ///< null if a builtin reads it
++    const CallExpr *Call;
++    unsigned Arg;
++  };
++  SmallVector<EarlyUse, 4> EarlyUses;
++  /// A goto makes any order possible.
++  bool HasLabel = false;
++  /// Pointers that the function changes.
++  SmallPtrSet<const VarDecl *, 4> Changed;
++  /// Vectors that are read from (0) or written to (1) what a parameter or a
++  /// global variable refers to, or a fixed address.
++  struct Access {
++    const VarDecl *Base; ///< null for an address
++    const Expr *E;
++    unsigned Write;
++  };
++  SmallVector<Access, 4> Accesses;
++
++  static const VarDecl *getVar(const Expr *E) {
++    const auto *Ref = dyn_cast<DeclRefExpr>(E->IgnoreParens());
++    return Ref ? dyn_cast<VarDecl>(Ref->getDecl()) : nullptr;
++  }
++
++  bool isLocalVector(const VarDecl *Var) const {
++    return Var && Var->isLocalVarDecl() && Var->getDeclContext() == FD;
++  }
++
++  /// The variable that \p E reads a vector from. A member of a struct and a
++  /// fixed element of an array count as the whole variable.
++  const VarDecl *getReadVar(const Expr *E) const {
++    const auto *Load = dyn_cast<ImplicitCastExpr>(E->IgnoreParens());
++    if (!Load || Load->getCastKind() != CK_LValueToRValue ||
++        !isTensixVector(Load->getType()))
++      return nullptr;
++    const Expr *From = Load->getSubExpr()->IgnoreParens();
++    while (true) {
++      if (const auto *Member = dyn_cast<MemberExpr>(From);
++          Member && !Member->isArrow()) {
++        From = Member->getBase()->IgnoreParens();
++        continue;
++      }
++      if (const auto *Element = dyn_cast<ArraySubscriptExpr>(From);
++          Element && !Element->getIdx()->isValueDependent() &&
++          Element->getIdx()->isIntegerConstantExpr(CGM.getContext())) {
++        const auto *Decay =
++            dyn_cast<ImplicitCastExpr>(Element->getBase()->IgnoreParens());
++        if (Decay && Decay->getCastKind() == CK_ArrayToPointerDecay) {
++          From = Decay->getSubExpr()->IgnoreParens();
++          continue;
++        }
++      }
++      return getVar(From);
++    }
++  }
++
++  /// Whether \p Var has a value where it is declared.
++  static bool isInitialized(const VarDecl *Var) {
++    const auto *Construct = dyn_cast_or_null<CXXConstructExpr>(Var->getInit());
++    return Var->hasInit() &&
++           !(Construct && Construct->getConstructor()->isTrivial() &&
++             Construct->getConstructor()->isDefaultConstructor() &&
++             !Construct->requiresZeroInitialization());
++  }
++
++  void addValue(const VarDecl *Var) {
++    HasValue.insert(Var);
++    if (Loops.empty())
++      return;
++    SmallVector<const VarDecl *, 2> Copies;
++    erase_if(EarlyUses, [&](const EarlyUse &Use) {
++      // Loops nest, so two places share one if they share the outermost.
++      if (Use.Var != Var || Use.Loops.empty() ||
++          Use.Loops.front() != Loops.front())
++        return false;
++      if (Use.CopyTo)
++        Copies.push_back(Use.CopyTo);
++      return true;
++    });
++    for (const VarDecl *Copy : Copies)
++      addValue(Copy);
++  }
++
++  /// \p Var becomes a copy of \p From. A copy of a vector without a value has
++  /// none either.
++  void assign(const VarDecl *Var, const Expr *From) {
++    const VarDecl *Source = getReadVar(From);
++    if (isLocalVector(Source) && !HasValue.contains(Source))
++      EarlyUses.push_back({Source, Loops, Var, nullptr, 0});
++    else
++      addValue(Var);
++  }
++
++  /// Visit \p S as the inside of a loop.
++  template <typename Fn> bool inLoop(const Stmt *S, Fn Traverse) {
++    Loops.push_back(S);
++    bool Result = Traverse();
++    Loops.pop_back();
++    return Result;
++  }
++
++  void addAccess(const Expr *E, bool Write) {
++    const Expr *Base = E->IgnoreParens();
++    while (const auto *Member = dyn_cast<MemberExpr>(Base)) {
++      Base = Member->getBase()->IgnoreParens();
++      if (Member->isArrow())
++        break;
++    }
++    if (const auto *Deref = dyn_cast<clang::UnaryOperator>(Base)) {
++      if (Deref->getOpcode() == clang::UO_Deref)
++        Base = Deref->getSubExpr();
++    } else if (const auto *Element = dyn_cast<ArraySubscriptExpr>(Base)) {
++      Base = Element->getBase();
++    }
++    // An address that is a number.
++    Base = Base->IgnoreParenCasts();
++    if (Base->getType()->isIntegerType() && Base->isPRValue()) {
++      if (!Base->isValueDependent() &&
++          Base->isIntegerConstantExpr(CGM.getContext()))
++        Accesses.push_back({nullptr, E, Write});
++      return;
++    }
++    const VarDecl *Var = getVar(Base);
++    if (!Var)
++      return;
++    bool IsParam = isa<ParmVarDecl>(Var) && Var->getDeclContext() == FD &&
++                   (Var->getType()->isReferenceType() ||
++                    Var->getType()->isPointerType());
++    if (Var->hasGlobalStorage() || (IsParam && Standalone))
++      Accesses.push_back({Var, E, Write});
++  }
++
++public:
++  TensixFunctionChecker(CodeGenModule &CGM, const FunctionDecl *FD)
++      : CGM(CGM), FD(FD),
++        Standalone(FD->hasAttr<NoInlineAttr>() ||
++                   CGM.getContext().GetGVALinkageForFunction(FD) ==
++                       GVA_StrongExternal) {}
++
++  // Code that is never reached may hold anything, as in Tenstorrent's compiler.
++  bool TraverseIfStmt(const IfStmt *If) override {
++    bool Value;
++    if (If->getCond() && !If->isConsteval() &&
++        If->getCond()->EvaluateAsBooleanCondition(Value, CGM.getContext()))
++      return TraverseStmt(Value ? If->getThen() : If->getElse());
++    return ConstDynamicRecursiveASTVisitor::TraverseIfStmt(If);
++  }
++
++  bool TraverseImplicitCastExpr(const ImplicitCastExpr *E) override {
++    if (E->getCastKind() == CK_LValueToRValue) {
++      if (isTensixVector(E->getType()))
++        addAccess(E->getSubExpr(), /*Write=*/false);
++      if (getVar(E->getSubExpr()) || isLocalVector(getReadVar(E)))
++        return true;
++    }
++    return ConstDynamicRecursiveASTVisitor::TraverseImplicitCastExpr(E);
++  }
++
++  bool TraverseBinaryOperator(const clang::BinaryOperator *E) override {
++    if (E->getOpcode() == clang::BO_Assign && isTensixVector(E->getType())) {
++      addAccess(E->getLHS(), /*Write=*/true);
++      const VarDecl *Var = getVar(E->getLHS());
++      if (isLocalVector(Var)) {
++        bool Result = TraverseStmt(E->getRHS());
++        assign(Var, E->getRHS());
++        return Result;
++      }
++    }
++    return ConstDynamicRecursiveASTVisitor::TraverseBinaryOperator(E);
++  }
++
++  bool TraverseVarDecl(const VarDecl *Var) override {
++    bool Result = ConstDynamicRecursiveASTVisitor::TraverseVarDecl(Var);
++    if (isInitialized(Var) && isLocalVector(Var))
++      assign(Var, Var->getInit());
++    return Result;
++  }
++
++  bool TraverseForStmt(const ForStmt *S) override {
++    return inLoop(S, [&] {
++      return ConstDynamicRecursiveASTVisitor::TraverseForStmt(S);
++    });
++  }
++  bool TraverseWhileStmt(const WhileStmt *S) override {
++    return inLoop(S, [&] {
++      return ConstDynamicRecursiveASTVisitor::TraverseWhileStmt(S);
++    });
++  }
++  bool TraverseDoStmt(const DoStmt *S) override {
++    return inLoop(S, [&] {
++      return ConstDynamicRecursiveASTVisitor::TraverseDoStmt(S);
++    });
++  }
++  bool TraverseCXXForRangeStmt(const CXXForRangeStmt *S) override {
++    return inLoop(S, [&] {
++      return ConstDynamicRecursiveASTVisitor::TraverseCXXForRangeStmt(S);
++    });
++  }
++
++  // Not a plain read or a plain assignment: a reference, an address, or an
++  // operand of assembly.
++  bool VisitDeclRefExpr(const DeclRefExpr *E) override {
++    if (const auto *Var = dyn_cast<VarDecl>(E->getDecl())) {
++      addValue(Var);
++      Changed.insert(Var);
++    }
++    return true;
++  }
++
++  bool VisitLabelStmt(const LabelStmt *) override {
++    HasLabel = true;
++    return true;
++  }
++
++  bool VisitCallExpr(const CallExpr *E) override {
++    if (E->getBuiltinCallee())
++      for (auto [I, Arg] : enumerate(E->arguments()))
++        if (const VarDecl *Var = getReadVar(Arg);
++            isLocalVector(Var) && !HasValue.contains(Var))
++          EarlyUses.push_back({Var, Loops, nullptr, E, unsigned(I)});
++    return true;
++  }
++
++  void check() {
++    // Spec: PAS-check_early_3
++    if (Standalone) {
++      if (isTensixVector(FD->getReturnType()))
++        CGM.getDiags().Report(FD->getLocation(), diag::err_tensix_vector_call)
++            << FD << /*return*/ 1;
++      if (any_of(FD->parameters(), [](const ParmVarDecl *P) {
++            return isTensixVector(P->getType());
++          }))
++        CGM.getDiags().Report(FD->getLocation(), diag::err_tensix_vector_call)
++            << FD << /*take*/ 0;
++    }
++
++    TraverseStmt(FD->getBody());
++
++    // Spec: PAS-check_late_3
++    for (const Access &A : Accesses)
++      if (!A.Base || A.Base->hasGlobalStorage() ||
++          A.Base->getType()->isReferenceType() || !Changed.contains(A.Base))
++        CGM.getDiags().Report(A.E->getBeginLoc(),
++                              diag::err_tensix_vector_in_memory)
++            << A.Write << A.E->getSourceRange();
++
++    // Spec: PAS-check_early_2
++    if (!HasLabel)
++      for (const EarlyUse &Use : EarlyUses)
++        if (Use.Call)
++          CGM.getDiags().Report(Use.Call->getBeginLoc(),
++                                diag::err_tensix_builtin_uninitialized)
++              << Use.Arg + 1 << Use.Call->getDirectCallee()
++              << Use.Call->getArg(Use.Arg)->getSourceRange();
++  }
++};
++} // namespace
++
++namespace clang::CodeGen {
++void checkTensixFunction(CodeGenModule &CGM, const FunctionDecl *FD) {
++  if (FD && FD->hasBody() &&
++      CGM.getTarget().hasFeature("xtttensixbh"))
++    TensixFunctionChecker(CGM, FD).check();
++}
++
++// The error at the definition does not cover a function that is defined
++// elsewhere or may not be inlined.
++// Spec: PAS-check_early_3
++void checkTensixCall(CodeGenModule &CGM, SourceLocation Loc,
++                     const FunctionDecl *Callee) {
++  if (!Callee || Callee->getBuiltinID() ||
++      (Callee->isDefined() && !Callee->hasAttr<NoInlineAttr>()))
++    return;
++  if (isTensixVector(Callee->getReturnType()))
++    CGM.getDiags().Report(Loc, diag::err_tensix_vector_call)
++        << Callee << /*return*/ 1;
++  if (any_of(Callee->parameters(), [](const ParmVarDecl *P) {
++        return isTensixVector(P->getType());
++      }))
++    CGM.getDiags().Report(Loc, diag::err_tensix_vector_call)
++        << Callee << /*take*/ 0;
++}
++} // namespace clang::CodeGen
+diff --git a/clang/lib/CodeGen/TargetInfo.h b/clang/lib/CodeGen/TargetInfo.h
+index 178845c58468..e93edbe19926 100644
+--- a/clang/lib/CodeGen/TargetInfo.h
++++ b/clang/lib/CodeGen/TargetInfo.h
+@@ -673,6 +673,12 @@ createXCoreTargetCodeGenInfo(CodeGenModule &CGM);
+ std::unique_ptr<TargetCodeGenInfo>
+ createXtensaTargetCodeGenInfo(CodeGenModule &CGM);
+ 
++/// Report how a function uses the vectors of the Tensix coprocessor where
++/// their registers do not reach. In TargetBuiltins/RISCVTensix.cpp.
++void checkTensixFunction(CodeGenModule &CGM, const FunctionDecl *FD);
++void checkTensixCall(CodeGenModule &CGM, SourceLocation Loc,
++                     const FunctionDecl *Callee);
++
+ } // namespace CodeGen
+ } // namespace clang
+ 
+diff --git a/clang/lib/CodeGen/Targets/RISCV.cpp b/clang/lib/CodeGen/Targets/RISCV.cpp
+index a012dacfb931..3bcf8cc47e74 100644
+--- a/clang/lib/CodeGen/Targets/RISCV.cpp
++++ b/clang/lib/CodeGen/Targets/RISCV.cpp
+@@ -1126,6 +1126,18 @@ public:
+         std::make_unique<SwiftABIInfo>(CGT, /*SwiftErrorInRegister=*/false);
+   }
+ 
++  void checkFunctionABI(CodeGenModule &CGM,
++                        const FunctionDecl *Decl) const override {
++    checkTensixFunction(CGM, Decl);
++  }
++  void checkFunctionCallABI(CodeGenModule &CGM, SourceLocation CallLoc,
++                            const FunctionDecl *Caller,
++                            const FunctionDecl *Callee,
++                            const CallArgList &Args,
++                            QualType ReturnType) const override {
++    checkTensixCall(CGM, CallLoc, Callee);
++  }
++
+   void setTargetAttributes(const Decl *D, llvm::GlobalValue *GV,
+                            CodeGen::CodeGenModule &CGM) const override {
+     const auto *FD = dyn_cast_or_null<FunctionDecl>(D);
+diff --git a/clang/lib/Driver/ToolChains/Clang.cpp b/clang/lib/Driver/ToolChains/Clang.cpp
+index 53f8871036cc..5b59b83c3c99 100644
+--- a/clang/lib/Driver/ToolChains/Clang.cpp
++++ b/clang/lib/Driver/ToolChains/Clang.cpp
+@@ -6901,6 +6901,19 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
+ 
+   Args.AddAllArgs(CmdArgs, options::OPT_R_Group);
+ 
++  // Kernels and firmware for these processors are written for GCC and built
++  // with -Werror. What only clang warns about stays a warning, and so does what
++  // GCC accepts and clang does not by default. An explicit -Werror=<name> wins.
++  if (RawTriple.isRISCV() &&
++      StringRef(getCPUName(D, Args, RawTriple)).starts_with("tt-bh"))
++    for (const char *Name :
++         {"c++11-narrowing", "c99-designator", "constant-logical-operand",
++          "division-by-zero", "empty-body", "ignored-attributes",
++          "mismatched-tags", "missing-braces",
++          "missing-template-arg-list-after-template-kw",
++          "nan-infinity-disabled", "unknown-attributes", "unused-lambda-capture"})
++      CmdArgs.push_back(Args.MakeArgString(Twine("-Wno-error=") + Name));
++
+   for (const Arg *A :
+        Args.filtered(options::OPT_W_Group, options::OPT__SLASH_wd)) {
+     A->claim();
+diff --git a/clang/lib/Frontend/InitPreprocessor.cpp b/clang/lib/Frontend/InitPreprocessor.cpp
+index fbab0eacbb79..67e99ca60826 100644
+--- a/clang/lib/Frontend/InitPreprocessor.cpp
++++ b/clang/lib/Frontend/InitPreprocessor.cpp
+@@ -660,7 +660,9 @@ static void InitializeCPlusPlusFeatureTestMacros(const LangOptions &LangOpts,
+     Builder.defineMacro("__cpp_lambdas", "200907L");
+     Builder.defineMacro("__cpp_constexpr", LangOpts.CPlusPlus26   ? "202406L"
+                                            : LangOpts.CPlusPlus23 ? "202211L"
+-                                           : LangOpts.CPlusPlus20 ? "202002L"
++                                           : LangOpts.CPlusPlus20 ||
++                                                   LangOpts.TTConsteval
++                                               ? "202002L"
+                                            : LangOpts.CPlusPlus17 ? "201603L"
+                                            : LangOpts.CPlusPlus14 ? "201304L"
+                                                                   : "200704");
+@@ -721,6 +723,9 @@ static void InitializeCPlusPlusFeatureTestMacros(const LangOptions &LangOpts,
+                         LangOpts.TTStructuralNTTP
+                             ? "201911L"
+                             : "201411L"); // (not latest)
++    // Never standard, but GCC defines it whenever a class can be a parameter.
++    if (LangOpts.TTStructuralNTTP)
++      Builder.defineMacro("__cpp_nontype_template_parameter_class", "201806L");
+     Builder.defineMacro("__cpp_fold_expressions", "201603L");
+     Builder.defineMacro("__cpp_guaranteed_copy_elision", "201606L");
+     Builder.defineMacro("__cpp_nontype_template_parameter_auto", "201606L");
+diff --git a/clang/lib/Sema/SemaExprMember.cpp b/clang/lib/Sema/SemaExprMember.cpp
+index 36f3dd78edd4..c47ac73a22ee 100644
+--- a/clang/lib/Sema/SemaExprMember.cpp
++++ b/clang/lib/Sema/SemaExprMember.cpp
+@@ -683,7 +683,20 @@ static bool LookupMemberExprInRecord(Sema &SemaRef, LookupResult &R,
+   // LookupTemplateName/LookupParsedName don't expect these both to exist
+   // simultaneously.
+   QualType ObjectType = SS.isSet() ? QualType() : RTy;
+-  if (HasTemplateArgs || TemplateKWLoc.isValid())
++  // `x.template f(a)` without a template argument list has been diagnosed by the
++  // parser. Where that is not an error, f can be a member that is no template at
++  // all, as in GCC.
++  bool IsTemplate = HasTemplateArgs || TemplateKWLoc.isValid();
++  if (IsTemplate && !HasTemplateArgs) {
++    LookupResult Any(SemaRef, R.getLookupNameInfo(), R.getLookupKind());
++    Any.suppressDiagnostics();
++    SemaRef.LookupParsedName(Any, /*S=*/nullptr, &SS, ObjectType);
++    if (!Any.empty()) {
++      SemaRef.FilterAcceptableTemplateNames(Any);
++      IsTemplate = !Any.empty();
++    }
++  }
++  if (IsTemplate)
+     return SemaRef.LookupTemplateName(R,
+                                       /*S=*/nullptr, SS, ObjectType,
+                                       /*EnteringContext=*/false, TemplateKWLoc);
+diff --git a/clang/lib/Sema/SemaOverload.cpp b/clang/lib/Sema/SemaOverload.cpp
+index a5bf4557adee..074e4177651e 100644
+--- a/clang/lib/Sema/SemaOverload.cpp
++++ b/clang/lib/Sema/SemaOverload.cpp
+@@ -14209,8 +14209,9 @@ FunctionDecl *Sema::ResolveSingleFunctionTemplateSpecialization(
+   //   [...] The overloaded function name can be preceded by the &
+   //   operator.
+ 
+-  // If we didn't actually find any template-ids, we're done.
+-  if (!ovl->hasExplicitTemplateArgs())
++  // If we didn't actually find any template-ids, we're done. For deduction, the
++  // caller decides whether a name without arguments counts as one.
++  if (!ovl->hasExplicitTemplateArgs() && !ForTypeDeduction)
+     return nullptr;
+ 
+   TemplateArgumentListInfo ExplicitTemplateArgs;
+diff --git a/clang/lib/Sema/SemaRISCVTensix.cpp b/clang/lib/Sema/SemaRISCVTensix.cpp
+index 8d2247bda2cf..c89412e9fe76 100644
+--- a/clang/lib/Sema/SemaRISCVTensix.cpp
++++ b/clang/lib/Sema/SemaRISCVTensix.cpp
+@@ -6,20 +6,222 @@
+ //
+ //===----------------------------------------------------------------------===//
+ //
+-// Checks of calls of the builtins __builtin_rvtt_*, beyond the types that their
+-// table gives. What depends on constants that only inlining brings is checked
+-// in the backend.
++// Checks of calls of the builtins __builtin_rvtt_*: modes and immediates that
++// are constants in the source. Many are not: they are parameters or local
++// variables of functions that are inlined, and only the backend sees their
++// value. It makes the same checks for all of them. The ones here come earlier
++// and point at the call. Code that is never reached may hold anything, as in
++// Tenstorrent's compiler, because templates choose between builtins with an
++// ordinary `if`.
++//
++// Immediates that are cut to their width without a message, or loaded into a
++// register if they are too long, are not checked at all.
+ //
+ //===----------------------------------------------------------------------===//
+ 
++#include "clang/Basic/DiagnosticSema.h"
+ #include "clang/Basic/TargetBuiltins.h"
+ #include "clang/Sema/Sema.h"
+ #include "clang/Sema/SemaRISCV.h"
++#include "llvm/ADT/StringExtras.h"
+ 
+ using namespace clang;
+ 
++/// The set bits of \p Modes as text: "0, 2 or 4 to 7".
++static std::string describeModes(unsigned Modes) {
++  SmallVector<std::string, 8> Parts;
++  for (unsigned M = 0; M != 16; ++M) {
++    if (!(Modes >> M & 1))
++      continue;
++    unsigned Last = M + llvm::countr_one(Modes >> M) - 1;
++    // Two in a row are not a range.
++    if (Last < M + 2)
++      Last = M;
++    Parts.push_back(llvm::utostr(M) +
++                    (Last == M ? "" : " to " + llvm::utostr(Last)));
++    M = Last;
++  }
++  std::string End = Parts.pop_back_val();
++  return Parts.empty() ? End : llvm::join(Parts, ", ") + " or " + End;
++}
++
++namespace {
++/// What one argument may be if it is a constant.
++struct ArgRule {
++  const char *Builtin; ///< without __builtin_rvtt_ and without _lv
++  unsigned Arg;        ///< counted from 0, without the old value
++  enum { Mode, LowMode, Range } Kind;
++  int Lo, Hi; ///< for a mode, Hi has a bit for each that is allowed
++};
++} // namespace
++
++static constexpr ArgRule mode(const char *Builtin, unsigned Arg, int Modes) {
++  return {Builtin, Arg, ArgRule::Mode, 0, Modes};
++}
++/// Only the lowest four bits are the mode. A type or a depth is above them.
++static constexpr ArgRule lowMode(const char *Builtin, unsigned Arg, int Modes) {
++  return {Builtin, Arg, ArgRule::LowMode, 0, Modes};
++}
++static constexpr ArgRule range(const char *Builtin, unsigned Arg, int Lo,
++                               int Hi) {
++  return {Builtin, Arg, ArgRule::Range, Lo, Hi};
++}
++
++// Spec: PAS-check_early, PAS-check_late
++static constexpr ArgRule ArgRules[] = {
++    // Conditions.
++    lowMode("sfpxlogic", 0, 0xf),
++    lowMode("sfpxpred", 0, 0xb7),
++    lowMode("sfpxcond", 0, 0x1),
++    lowMode("sfpxcmp", 2, 0x3f),
++    // The lane mask.
++    mode("sfpsetcc", 1, 0x55),
++    mode("sfpsetcc_v", 1, 0x55),
++    mode("sfpsetcc_i", 1, 0x102),
++    mode("sfpencc", 0, 0x707),
++    mode("sfppushc", 0, 0xffff),
++    mode("sfppopc", 0, 0xffff),
++    // Registers by number, and members of a group.
++    range("sfpreadlreg", 0, 0, 15),
++    range("sfpwritelreg", 1, 0, 7),
++    range("sfpselect2", 1, 0, 1),
++    range("sfpselect4", 1, 0, 3),
++    range("sfpselect8", 1, 0, 7),
++    range("sfpreadconfig", 0, 0, 15),
++    mode("sfpwriteconfig_v", 1, 0x55),
++    range("sfpwriteconfig_v", 2, 0, 15),
++    mode("sfpwriteconfig_i", 4, 0x55),
++    range("sfpwriteconfig_i", 5, 0, 15),
++    // Constants, loads and stores.
++    range("sfpxloadi", 4, -32, 31),
++    range("sfpload", 1, -4096, 8191),
++    mode("sfpload", 4, 0xcfff),
++    range("sfpload", 5, 0, 7),
++    range("sfpstore", 2, -4096, 8191),
++    mode("sfpstore", 5, 0xcfff),
++    range("sfpstore", 6, 0, 7),
++    // One vector.
++    mode("sfpmov", 1, 0x2),
++    mode("sfpexexp", 1, 0xf0f),
++    mode("sfpexman", 1, 0x3),
++    mode("sfpabs", 1, 0x3),
++    mode("sfplz", 1, 0x5555),
++    mode("sfpcast", 1, 0xf),
++    mode("sfparecip", 1, 0x7),
++    mode("sfpstochrnd", 1, 0xff),
++    range("sfpstochrnd", 2, 0, 3),
++    mode("sfpshft2_subvec_shfl1", 1, 0x18),
++    // Several vectors.
++    mode("sfpshft_v", 2, 0x5),
++    mode("sfpiadd_v", 2, 0x555),
++    mode("sfpmul", 2, 0x3),
++    mode("sfpmul24", 2, 0x3),
++    mode("sfpadd", 2, 0xf),
++    mode("sfpmad", 3, 0xf),
++    mode("sfpsetexp_v", 2, 0x5),
++    mode("sfpsetman_v", 2, 0x1),
++    mode("sfpsetsgn_v", 2, 0x1),
++    mode("sfpgt", 2, 0xffff),
++    mode("sfple", 2, 0xffff),
++    mode("sfpswap", 2, 0x1ff),
++    mode("sfplut", 4, 0x11),
++    mode("sfplutfp32_3r", 4, 0x4400),
++    mode("sfplutfp32_6r", 7, 0xdd),
++    mode("sfpshft2_copy4", 3, 0x1),
++    mode("sfpshft2_subvec_copy4", 4, 0x2),
++    mode("sfpshft2_subvec_shfl1_copy4", 4, 0x4),
++    mode("sfpstochrnd_v", 2, 0x30),
++    range("sfpstochrnd_v", 3, 0, 3),
++    mode("sfpstochrnd_descale_v", 2, 0x30),
++    range("sfpstochrnd_descale_v", 3, 0, 3),
++    // A vector and an immediate.
++    mode("sfpshft_i", 5, 0x5),
++    mode("sfpiadd_i", 5, 0x111),
++    mode("sfpmuli", 5, 0x1),
++    mode("sfpaddi", 5, 0x1),
++    mode("sfpsetexp_i", 5, 0x1),
++    mode("sfpsetman_i", 5, 0x1),
++    mode("sfpsetsgn_i", 5, 0x1),
++    mode("sfpdivp2", 5, 0x3),
++    range("sfpstochrnd_i", 2, 0, 31),
++    mode("sfpstochrnd_i", 5, 0xff),
++    range("sfpstochrnd_i", 6, 0, 3),
++    range("sfpstochrnd_descale_i", 2, 0, 31),
++    mode("sfpstochrnd_descale_i", 5, 0x30),
++    range("sfpstochrnd_descale_i", 6, 0, 3),
++    // Other instructions of the coprocessor.
++    mode("ttinsn", 2, 0xf),
++    range("ttinsn", 3, 0, 65535),
++    range("ttinsn", 4, 0, 65535),
++    range("ttreplay", 1, 1, 32),
++    range("ttreplay", 4, 0, 31),
++    range("ttreplay", 5, 0, 1),
++    range("ttreplay", 6, 0, 1),
++    range("ttincrwc", 0, -32, 31),
++    range("ttincrwc", 1, -8, 7),
++    range("ttincrwc", 2, -8, 7),
++    range("ttincrwc", 3, -8, 7),
++};
++
+ bool SemaRISCV::CheckTensixBuiltinFunctionCall(unsigned BuiltinID,
+                                                CallExpr *TheCall) {
+-  // TODO: No checks yet.
++  ASTContext &Ctx = getASTContext();
++  std::string FullName = Ctx.BuiltinInfo.getName(BuiltinID);
++  StringRef Name = FullName;
++  if (!Name.consume_front("__builtin_rvtt_"))
++    return false;
++
++  FunctionDecl *Callee = TheCall->getDirectCallee();
++
++  // The value of an argument if the source gives it as a constant.
++  auto Constant = [&](unsigned Arg) -> std::optional<llvm::APSInt> {
++    const Expr *E = TheCall->getArg(Arg);
++    if (E->isValueDependent())
++      return std::nullopt;
++    return E->getIntegerConstantExpr(Ctx);
++  };
++
++  // The old value is one more operand, in front of all that are checked.
++  StringRef Base = Name;
++  unsigned Old = Base.consume_back("_lv");
++
++  // The error comes only if the program can reach the call.
++  auto Report = [&](unsigned Arg, const PartialDiagnostic &PD) {
++    SemaRef.DiagRuntimeBehavior(TheCall->getBeginLoc(), TheCall,
++                                PD << TheCall->getArg(Arg)->getSourceRange());
++  };
++  auto CheckMode = [&](unsigned Arg, unsigned Modes, unsigned Mask = ~0u) {
++    std::optional<llvm::APSInt> V = Constant(Arg);
++    if (!V)
++      return;
++    uint64_t Mode = V->extOrTrunc(32).getZExtValue() & Mask;
++    if (Mode > 15 || !(Modes >> Mode & 1))
++      Report(Arg, SemaRef.PDiag(diag::err_tensix_builtin_mode)
++                      << llvm::utostr(Mode) << Callee << describeModes(Modes));
++  };
++  auto CheckRange = [&](unsigned Arg, int Lo, int Hi) {
++    std::optional<llvm::APSInt> V = Constant(Arg);
++    if (!V)
++      return;
++    // As signed: a number close to 2^32 was written as a negative one.
++    int64_t I = V->extOrTrunc(32).getSExtValue();
++    if (I < Lo || I > Hi)
++      Report(Arg, SemaRef.PDiag(diag::err_tensix_builtin_range)
++                      << Arg + 1 << Callee << llvm::itostr(I) << Lo << Hi);
++  };
++
++  // Only with an old value can it write one half of the register.
++  // Spec: BLT-sfploadi, BLT-sfploadi_lv
++  if (Base == "sfploadi")
++    CheckMode(4 + Old, Old ? 0x517 : 0x17);
++
++  for (const ArgRule &R : ArgRules) {
++    if (Base != R.Builtin)
++      continue;
++    if (R.Kind == ArgRule::Range)
++      CheckRange(R.Arg + Old, R.Lo, R.Hi);
++    else
++      CheckMode(R.Arg + Old, R.Hi, R.Kind == ArgRule::LowMode ? 15 : ~0u);
++  }
+   return false;
+ }
+diff --git a/clang/lib/Sema/SemaTemplateDeduction.cpp b/clang/lib/Sema/SemaTemplateDeduction.cpp
+index 6c7a3d4d439e..dc573366610c 100644
+--- a/clang/lib/Sema/SemaTemplateDeduction.cpp
++++ b/clang/lib/Sema/SemaTemplateDeduction.cpp
+@@ -36,6 +36,7 @@
+ #include "clang/Basic/PartialDiagnostic.h"
+ #include "clang/Basic/SourceLocation.h"
+ #include "clang/Basic/Specifiers.h"
++#include "clang/Basic/TargetInfo.h"
+ #include "clang/Basic/TemplateKinds.h"
+ #include "clang/Sema/EnterExpressionEvaluationContext.h"
+ #include "clang/Sema/Ownership.h"
+@@ -4359,8 +4360,11 @@ ResolveOverloadForDeduction(Sema &S, TemplateParameterList *TemplateParams,
+   if (!ParamType->isFunctionType() &&
+       !ParamType->isFunctionPointerType() &&
+       !ParamType->isMemberFunctionPointerType()) {
+-    if (Ovl->hasExplicitTemplateArgs()) {
+-      // But we can still look for an explicit specialization.
++    // But we can still look for an explicit specialization. GCC also takes the
++    // name of a template alone if all of its parameters have defaults. The
++    // kernels for Tenstorrent's coprocessor depend on that.
++    if (Ovl->hasExplicitTemplateArgs() ||
++        S.Context.getTargetInfo().hasFeature("xtttensixbh")) {
+       if (FunctionDecl *ExplicitSpec =
+               S.ResolveSingleFunctionTemplateSpecialization(
+                   Ovl, /*Complain=*/false,

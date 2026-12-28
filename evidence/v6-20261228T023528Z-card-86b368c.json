@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --kind v6 --check v6 --first 180 -v <home>/tt:/tbd:ro --name v6-llvm-brisc -- checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-brisc --target card --notes 'LLVM builds brisc of recursive_tbd'\"'\"'s own kernels, GCC the rest' -- checks/v6/run.py --tbd /tbd --runs 1 --kernels 'k22*' --procs brisc",
+ "seed": null,
+ "started": "2026-12-28T02:35:28Z",
+ "seconds": 104.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 463
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "86b368c32023263de282d0b454dbd8df013cbb5a",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-brisc --target card --notes LLVM builds brisc of recursive_tbd's own kernels, GCC the rest -- checks/v6/run.py --tbd /tbd --runs 1 --kernels k22* --procs brisc\nIts summary: V6 ref: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 10 | V6 test: kernels built by clang version 24.0.0git: 2, GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 8 | V6 PASS: 4 of 4 runs equal GCC run 1 in every frame and in the final state, 2400 frames, 103 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 2",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T023528Z-card-86b368c.log",
+  "sha256": "15596e29804941b5822c96f1b27417baeeb99454fd1bf4ed056722367309c525",
+  "bytes": 7385
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

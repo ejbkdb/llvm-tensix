@@ -1,0 +1,49 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "B5",
+ "command": "python3 checks/v5/run.py --cc work/llvm/B5/build/bin/clang++ --full --ir",
+ "seed": null,
+ "started": "2026-12-28T11:15:21Z",
+ "seconds": 88.5,
+ "counts": {
+  "inkling": 4158,
+  "qwen": 6808,
+  "recursive_tbd": 5
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "accd12d4faefe312388342105caa556fbe51abfe",
+  "branch": "pkg/B5",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d814b8df6fda9e9bdf34c829b891925bcac39a04",
+  "branch": "pkg/B5",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/B5/build/bin/clang++",
+   "sha256": "f1ce4a01e5467fadefc40f22d736ff38fff45c807fca0c5ddcb98170f77303af",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; qwen: 6809 programs, 6809 selected, 6808 built, 1 exact duplicates; recursive_tbd: 5 programs built",
+ "log": {
+  "name": "v5-20261228T111521Z-none-accd12d.log",
+  "sha256": "61159babbe119dc849812604a22258211dda4176c7af6c0adb6b1811d5ffc0e4",
+  "bytes": 186
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

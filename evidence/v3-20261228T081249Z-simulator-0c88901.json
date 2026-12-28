@@ -1,0 +1,62 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py work/out/HW/b4rows-3e65401/checks/B4/rows --cc work/out/HW/b4gate-sim/clang++ --expect work/out/HW/b4rows-3e65401/checks/B4/rows/expect.py --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T08:12:49Z",
+ "seconds": 2.9,
+ "counts": {
+  "programs": 4,
+  "agree": 0
+ },
+ "failures": [
+  "constant: GCC: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000; under test: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000",
+  "old_value: GCC: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000; under test: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000",
+  "old_value_word: GCC: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000; under test: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000",
+  "store: GCC: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000; under test: [619] ERROR: UnsupportedFunctionality: tensix_sfpconfig: lane_config=0x1000"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "0c88901f096aea3175abae52c57ca277be58eabb",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d67e154c3665ff5d25d99546a47d785f7af3bf50",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {}
+  },
+  "test": {
+   "program": "work/out/HW/b4gate-sim/clang++",
+   "sha256": "557f54d669a13717f7b5de550b0d28ef658c44e6c6d273226db2b8829a921392",
+   "named_in_binaries": {},
+   "stands_before": "work/out/HW/clang-tensix-d67e154c3/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3-20261228T081249Z-simulator-0c88901.log",
+  "sha256": "5114b99fe58a07e2652709b59d1f0ab17e269f17b1974b4c87acbb6d50a2ff7d",
+  "bytes": 946
+ },
+ "missing": {
+  "compilers.reference.named_in_binaries": "the check read no compiler name from a binary",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "ids": "the check named no IDs"
+ }
+}

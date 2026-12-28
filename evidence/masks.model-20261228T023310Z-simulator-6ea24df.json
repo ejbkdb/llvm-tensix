@@ -1,0 +1,139 @@
+{
+ "format": 1,
+ "check": "masks.model",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/masks/run.py --cc work/llvm/MAIN/build/bin/clang++ --count 3000 --seed 771301",
+ "seed": 771301,
+ "started": "2026-12-28T02:33:10Z",
+ "seconds": 55.0,
+ "counts": {
+  "programs": 3000,
+  "passed": 2996,
+  "inputs per program": 4
+ },
+ "failures": [
+  "mask_l5_d6_560ca5f784ca: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l8_d6_622cdecc3f2b: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l6_d6_c3cd81a4454d: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "mask_l5_d6_1a2d3cb9e74b: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th"
+ ],
+ "ids": [
+  "BLT-sfpabs",
+  "BLT-sfpabs_lv",
+  "BLT-sfpand",
+  "BLT-sfpand_lv",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcompc",
+  "BLT-sfpiadd_v",
+  "BLT-sfpiadd_v_lv",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfplz",
+  "BLT-sfplz_lv",
+  "BLT-sfpnot",
+  "BLT-sfpnot_lv",
+  "BLT-sfpor",
+  "BLT-sfpor_lv",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpshft_i",
+  "BLT-sfpshft_i_lv",
+  "BLT-sfpshft_v",
+  "BLT-sfpshft_v_lv",
+  "BLT-sfpstore",
+  "BLT-sfpxcmp",
+  "BLT-sfpxcond",
+  "BLT-sfpxlogic",
+  "BLT-sfpxor",
+  "BLT-sfpxor_lv",
+  "BLT-sfpxpred",
+  "INS-SFPABS",
+  "INS-SFPAND",
+  "INS-SFPCOMPC",
+  "INS-SFPIADD",
+  "INS-SFPLE",
+  "INS-SFPLOAD",
+  "INS-SFPLOADI",
+  "INS-SFPLZ",
+  "INS-SFPMOV",
+  "INS-SFPNOT",
+  "INS-SFPOR",
+  "INS-SFPPOPC",
+  "INS-SFPPUSHC",
+  "INS-SFPSETCC",
+  "INS-SFPSHFT",
+  "INS-SFPSTORE",
+  "INS-SFPXOR",
+  "MRG-024",
+  "MRG-025",
+  "MSK-001",
+  "MSK-002",
+  "MSK-010",
+  "MSK-011",
+  "MSK-012",
+  "MSK-013",
+  "MSK-014",
+  "MSK-015",
+  "MSK-016",
+  "MSK-022",
+  "MSK-023",
+  "MSK-024",
+  "MSK-025",
+  "MSK-026",
+  "MSK-027",
+  "MSK-030",
+  "MSK-031",
+  "MSK-032",
+  "MSK-040",
+  "MSK-041",
+  "MSK-042",
+  "MSK-043",
+  "MSK-044",
+  "MSK-045",
+  "MSK-046",
+  "MSK-047",
+  "MSK-050",
+  "MSK-051"
+ ],
+ "repo": {
+  "commit": "6ea24dfe9bf3ea73176538b04972cbff51c8a416",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "4a33e0091611d012a6e145927bb4015f526f638a",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3138
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "8294bb97bee59fc9e5cd55fe28bc85bb9fa706cf3029ee4dfbba80a201d6fa68",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 3314
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "masks.model-20261228T023310Z-simulator-6ea24df.log",
+  "sha256": "15de83ed148e896055b972530f8899d5928bcb7abd7dc7bd9e23dd71cc60578b",
+  "bytes": 1684
+ },
+ "missing": {}
+}

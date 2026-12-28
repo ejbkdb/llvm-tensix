@@ -1,0 +1,52 @@
+{
+ "format": 2,
+ "check": "gcc_increment",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name increment-gcc --kind v3 --check gcc_increment --first 300 -- checks/hw/increment/run.py --card",
+ "seed": null,
+ "started": "2026-12-28T05:18:07Z",
+ "seconds": 20.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 10
+ },
+ "failures": [
+  "FAIL GCC -O2 rotate: right as written, so this run cannot show the fault",
+  "FAIL GCC -O2 add: right as written, so this run cannot show the fault",
+  "FAIL GCC -O2 max: right as written, so this run cannot show the fault",
+  "FAIL GCC -O3 rotate: right as written, so this run cannot show the fault",
+  "FAIL GCC -O3 add: right as written, so this run cannot show the fault",
+  "FAIL GCC -O3 max: right as written, so this run cannot show the fault",
+  "FAIL GCC -Os rotate: right as written, so this run cannot show the fault",
+  "FAIL GCC -Os add: right as written, so this run cannot show the fault",
+  "FAIL GCC -Os max: right as written, so this run cannot show the fault"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "aedbf8471c1bb0c4a0763796f09cce61bfeaf73e",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/increment/run.py --card\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "gcc_increment-20261228T051807Z-card-aedbf84.log",
+  "sha256": "753a39f2ec616198e432d3e865e8ce69f573872ca9ab4c3202cffa4d91d5e3a5",
+  "bytes": 4720
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

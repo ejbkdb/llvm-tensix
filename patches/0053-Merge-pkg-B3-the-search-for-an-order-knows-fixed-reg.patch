@@ -1,0 +1,864 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 02:38:42 -0700
+Subject: [PATCH] Merge pkg/B3: the search for an order knows fixed registers, late copies, and the split at lookups
+
+- [RISCV][Tensix] [B3] A constant that is in a register anyway is not loaded again
+- [RISCV][Tensix] [B3] The search for an order knows about fixed registers
+- [RISCV][Tensix] [B3] A copy is made as late as possible if registers are short
+- [RISCV][Tensix] [B3] The search chooses what a value is needed for, not when it is loaded
+- [RISCV][Tensix] [B3] The search decides where the operand of a lookup is
+- [RISCV][Tensix] [B3] Tests for two lookups in a row with an operand that lives on
+- [RISCV][Tensix] [B3] Two values that are looked up while the other one lives
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+index 4023b6f3a936..3a420f727710 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+@@ -23,6 +23,9 @@
+ //   old value, a phi, a cast, a select, an instruction that mixes lanes. The
+ //   load goes to the nearest place in front of it where all lanes are on.
+ //   isReadOnlyInActiveLanes and AllLanesOn decide.
++// - If a constant is in a register for the second reason, and still is behind
++//   an instruction of the first kind, that one reads it there. A load would
++//   take another register for the same value.
+ //
+ // The second run also deletes what nobody uses, because the optimiser keeps it
+ // (ADR-016).
+@@ -44,6 +47,7 @@
+ #include "llvm/ADT/DenseMap.h"
+ #include "llvm/ADT/PostOrderIterator.h"
+ #include "llvm/ADT/SmallPtrSet.h"
++#include "llvm/Analysis/CFG.h"
+ #include "llvm/CodeGen/TargetPassConfig.h"
+ #include "llvm/IR/Constants.h"
+ #include "llvm/IR/DiagnosticInfo.h"
+@@ -534,6 +538,8 @@ class AllLanesOn {
+   }
+ 
+ public:
++  const DominatorTree &getDomTree() const { return DT; }
++
+   AllLanesOn(Function &F) : DT(F) {
+     using namespace RISCVTensix;
+     LaneMasks Masks(F);
+@@ -736,14 +742,15 @@ bool Pinner::loadConstants() {
+     return Changed;
+ 
+   AllLanesOn AllLanes(F);
+-  // What was loaded directly in front of an instruction. Two joins that take the
+-  // same constant from one block share the register, for example.
+-  // Spec: ADR-007
+-  DenseMap<std::pair<Instruction *, uint32_t>, Value *> Loads;
++  struct ConstantUse {
++    Use *U;
++    uint32_t Bits;
++    /// Where the value has to be there, and where it is loaded.
++    Instruction *Point, *Place;
++    bool InActiveLanes;
++  };
++  SmallVector<ConstantUse, 32> ConstantUses;
+   for (Use *U : Uses) {
+-    // The other edge of a block that leads to a join twice.
+-    if (!isa<Constant>(*U))
+-      continue;
+     auto *User = cast<Instruction>(U->getUser());
+     std::optional<uint32_t> Bits = getSplatBits(*U);
+     if (!Bits) {
+@@ -754,21 +761,63 @@ bool Pinner::loadConstants() {
+       continue;
+     }
+     auto *Phi = dyn_cast<PHINode>(User);
+-    Instruction *Place =
++    Instruction *Point =
+         Phi ? Phi->getIncomingBlock(*U)->getTerminator() : User;
+     // A constant register has its value in every lane at any time.
+-    if (!isReadOnlyInActiveLanes(*U) && !getConstantRegister(*Bits))
+-      Place = AllLanes.getPlaceBefore(Place);
+-    Value *&Load = Loads[{Place, *Bits}];
+-    B.SetInsertPoint(Place);
++    bool InActiveLanes =
++        isReadOnlyInActiveLanes(*U) || getConstantRegister(*Bits);
++    ConstantUses.push_back(
++        {U, *Bits, Point,
++         InActiveLanes ? Point : AllLanes.getPlaceBefore(Point),
++         InActiveLanes});
++  }
++
++  // Whether the register that Other is loaded into has the value at C and is
++  // needed behind it.
++  auto IsInRegister = [&](const ConstantUse &Other, const ConstantUse &C) {
++    if (Other.InActiveLanes || Other.Bits != C.Bits ||
++        !AllLanes.getDomTree().dominates(Other.Place, C.Point))
++      return false;
++    BasicBlock *BB = C.Point->getParent();
++    if (Other.Point->getParent() == BB && C.Point->comesBefore(Other.Point))
++      return true;
++    // Another run of the load gives it a new register.
++    SmallPtrSet<BasicBlock *, 1> Loading = {Other.Place->getParent()};
++    return !Loading.contains(Other.Point->getParent()) &&
++           any_of(successors(BB), [&](BasicBlock *Succ) {
++             return !Loading.contains(Succ) &&
++                    isPotentiallyReachable(Succ, Other.Point->getParent(),
++                                           &Loading, &AllLanes.getDomTree());
++           });
++  };
++  for (ConstantUse &C : ConstantUses)
++    if (C.InActiveLanes && !getConstantRegister(C.Bits))
++      if (auto *Other = find_if(
++              ConstantUses,
++              [&](const ConstantUse &O) { return IsInRegister(O, C); });
++          Other != ConstantUses.end())
++        C.Place = Other->Place;
++
++  // What was loaded directly in front of an instruction. Two joins that take the
++  // same constant from one block share the register, for example.
++  // Spec: ADR-007
++  DenseMap<std::pair<Instruction *, uint32_t>, Value *> Loads;
++  for (const ConstantUse &C : ConstantUses) {
++    // The other edge of a block that leads to a join twice.
++    if (!isa<Constant>(*C.U))
++      continue;
++    auto *User = cast<Instruction>(C.U->getUser());
++    Value *&Load = Loads[{C.Place, C.Bits}];
++    B.SetInsertPoint(C.Place);
+     B.SetCurrentDebugLocation(User->getDebugLoc());
+     if (!Load)
+-      Load = loadBits(*Bits);
+-    Value *New = B.CreateBitCast(Load, (*U)->getType());
+-    if (Phi) // All edges from one block must bring the same value.
+-      Phi->setIncomingValueForBlock(Phi->getIncomingBlock(*U), New);
++      Load = loadBits(C.Bits);
++    Value *New = B.CreateBitCast(Load, (*C.U)->getType());
++    if (auto *Phi = dyn_cast<PHINode>(User))
++      // All edges from one block must bring the same value.
++      Phi->setIncomingValueForBlock(Phi->getIncomingBlock(*C.U), New);
+     else
+-      U->set(New);
++      C.U->set(New);
+   }
+   return true;
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+index 73f2faab4874..2bed865282d0 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+@@ -19,10 +19,14 @@
+ //   turns out bad, so it fails for programs that fit. What is found here goes
+ //   to it as hints. It checks each of them itself, so a hint cannot make wrong
+ //   code.
++// - If a block has no order, a copy is made as late as possible, because until
++//   the two values differ one register is enough for both.
+ // - An operand in a fixed register has a move in front of its instruction. If
+ //   the value can be in that register all its life, the move is removed. If it
+ //   cannot and a block has no order, it gives up its own register for the
+ //   instruction and comes back behind it.
++// - If every block has an order and there is still no assignment, the values
++//   that live at a lookup get registers of their own there.
+ //
+ // Relies on live intervals after the coalescer.
+ //
+@@ -51,6 +55,7 @@
+ #include "llvm/CodeGen/LiveIntervals.h"
+ #include "llvm/CodeGen/MachineRegisterInfo.h"
+ #include "llvm/CodeGen/MachineScheduler.h"
++#include <functional>
+ 
+ using namespace llvm;
+ 
+@@ -429,17 +434,29 @@ namespace {
+ /// behind the block has the same register at both ends, its home. While it has
+ /// no value in between, another vector can be a guest there, but it has to be
+ /// gone when the home gets its new value. All other registers are alike, so for
+-/// them a number is enough.
++/// them a number is enough as long as no operand needs a fixed register. While
++/// such an operand lives, nothing else can be there, and a vector keeps its
++/// register all its life. So the search also follows which registers are still
++/// possible for each one, and all that live together have to find a place.
+ ///
+ /// The move of an operand to its fixed register is not needed if the value is
+-/// there already. A value from in front of the block can be there only if that
++/// there already. It cannot be if another operand is in that register while the
++/// value lives. A value from in front of the block can be there only if that
+ /// suits the other blocks, so the search first looks for an order with room for
+ /// the move.
+ ///
++/// An instruction that only takes a register, a load for example, is never
++/// better placed early than directly in front of the first one that needs it.
++/// So the search does not choose when it comes. It chooses the one that needs
++/// it. The same is true for the move to a fixed register, and for an
++/// instruction that only reads such a value. They come early only if their
++/// operand has to leave its register, see leavesRegister().
++///
+ /// What can still happen depends on which instructions are done and on the
+ /// guests, not on the order that led there. So a state from which there is no
+ /// way to the end is remembered and not tried again.
+ class OrderSearch {
++  static constexpr unsigned None = ~0u;
+   /// What one instruction does with a vector.
+   struct Access {
+     unsigned Node;
+@@ -451,8 +468,10 @@ class OrderSearch {
+     /// In the order of the program. The dependences keep a write in its place
+     /// among them.
+     SmallVector<Access, 4> Accesses;
++    /// The register, if it can only be one, and the part that was moved there.
++    MCRegister Fixed;
++    unsigned Source = None;
+   };
+-  static constexpr unsigned None = ~0u;
+   struct State {
+     BitVector Done;
+     /// How many instructions have to come before each one and are not done.
+@@ -460,21 +479,34 @@ class OrderSearch {
+     /// The part that is a guest in the home of each part.
+     SmallVector<unsigned, 0> Guest;
+     SmallVector<unsigned, 0> Order;
++    /// The moves to a fixed register whose operand cannot be there already.
++    BitVector IsNeeded;
++    /// Which of L0 to L7 each part can still have, and those that live through
++    /// the block.
++    SmallVector<uint8_t, 0> Allowed;
++    uint8_t ThroughAllowed = 0xff;
+     /// How many registers are nobody's home and hold nothing.
+     unsigned NumFree = 0;
+   };
+ 
+-  /// A block that needs more steps keeps its order. Of 36,492 random programs
+-  /// 28 have one, and with 30 times as many steps no further program builds.
++  /// A block that needs more steps keeps its order. Of random programs 1 of
++  /// 4,000 has such a block.
+   static constexpr unsigned MaxSteps = 10000;
+ 
+   const std::vector<SUnit> &Nodes;
+   std::vector<Part> Parts;
+   /// The parts that each instruction reads or writes.
+   std::vector<SmallVector<unsigned, 4>> PartsOf;
+-  /// If an instruction moves an operand to its fixed register, the part that it
+-  /// moves.
+-  std::vector<unsigned> MovedPart;
++  /// A move of an operand to its fixed register.
++  struct Move {
++    unsigned Node, From, To;
++    /// Whether the operand can be in that register itself while it lives on.
++    /// RegisterAssignment only takes SFPMOV_ALL away then, not a copy.
++    bool CanShare;
++  };
++  SmallVector<Move, 8> Moves;
++  /// The instructions that come directly in front of the first that needs them.
++  BitVector IsLate;
+   /// How many vectors live through the block and are not used in it.
+   unsigned NumThrough = 0;
+ 
+@@ -493,9 +525,15 @@ class OrderSearch {
+   bool isVacant(const State &S, unsigned P) const {
+     return hasHome(P) && S.Guest[P] == None && !isLive(S, P);
+   }
++  void findLate();
++  bool excludeFixed(State &To) const;
++  bool addMissing(const State &S, unsigned N, BitVector &Missing) const;
++  bool leavesRegister(const State &S, unsigned N) const;
+   void addNext(const State &S, unsigned N, SmallVectorImpl<State> &Next) const;
+   bool isNoLoss(const State &From, const State &To) const;
+   bool search(State S, bool KeepOrder);
++  bool searchFrom(State S, const State &Start, unsigned N, BitVector Missing,
++                  bool &IsDecided);
+ 
+ public:
+   /// The numbers of the instructions, if find() returns true.
+@@ -519,11 +557,16 @@ static bool isMoveToFixed(const MachineInstr &MI,
+   return Dst.isVirtual() && MRI.getRegClass(Dst)->getNumRegs() == 1;
+ }
+ 
++/// Whether \p D keeps two instructions of the block in order.
++static bool isInBlock(const SDep &D) {
++  return !D.getSUnit()->isBoundaryNode() && !D.isWeak();
++}
++
+ OrderSearch::OrderSearch(const std::vector<SUnit> &Nodes,
+                          const MachineRegisterInfo &MRI,
+                          const LiveIntervals &LIS, SlotIndex Start,
+                          SlotIndex End)
+-    : Nodes(Nodes), PartsOf(Nodes.size()), MovedPart(Nodes.size(), None) {
++    : Nodes(Nodes), PartsOf(Nodes.size()) {
+   const TargetRegisterInfo &TRI = *MRI.getTargetRegisterInfo();
+   // The number of a vector's first part.
+   DenseMap<Register, unsigned> Index;
+@@ -553,8 +596,15 @@ OrderSearch::OrderSearch(const std::vector<SUnit> &Nodes,
+         // A write of one member does not read that member.
+         List.back().Reads |= MO.isUse() && !MO.isUndef();
+         List.back().Writes |= MO.isDef();
+-        if (MO.isUse() && isMoveToFixed(*Node.getInstr(), MRI))
+-          MovedPart[Node.NodeNum] = P;
++        if (Size == 1 && RC->getNumRegs() == 1)
++          Parts[P].Fixed = *RC->begin();
++        // The result is the first operand.
++        if (MO.isUse() && isMoveToFixed(*Node.getInstr(), MRI)) {
++          unsigned To = PartsOf[Node.NodeNum].front();
++          Moves.push_back({Node.NodeNum, P, To,
++                           Node.getInstr()->getOpcode() == RISCV::SFPMOV_ALL});
++          Parts[To].Source = P;
++        }
+       }
+     }
+ 
+@@ -579,6 +629,40 @@ OrderSearch::OrderSearch(const std::vector<SUnit> &Nodes,
+                 });
+     NumThrough += Through.size();
+   }
++  findLate();
++}
++
++/// Finds the instructions that never make room: they read at most one value,
++/// which is made by such an instruction too, and have a result.
++void OrderSearch::findLate() {
++  IsLate.resize(Nodes.size());
++  for (unsigned N = 0; N != Nodes.size(); ++N) {
++    unsigned NumReads = 0;
++    bool HasResult = false, IsMade = true, IsHomeFilled = false;
++    for (unsigned P : PartsOf[N]) {
++      const Part &Own = Parts[P];
++      auto *At = find_if(Own.Accesses,
++                         [&](const Access &A) { return A.Node == N; });
++      if (At->Reads) {
++        ++NumReads;
++        IsMade &= !Own.LiveIn && all_of(make_range(Own.Accesses.begin(), At),
++                                        [&](const Access &A) {
++                                          return IsLate.test(A.Node);
++                                        });
++      }
++      if (At->Writes) {
++        // One that nobody reads needs a register only for a moment.
++        HasResult |= std::next(At) != Own.Accesses.end() || Own.LiveOut;
++        IsHomeFilled |= !At->Reads && Own.LiveOut;
++      }
++    }
++    // A value that goes to its home from another register makes room there.
++    if (HasResult && IsMade && NumReads <= 1 && !(NumReads && IsHomeFilled))
++      IsLate.set(N);
++  }
++  for (const Move &M : Moves)
++    if (Parts[M.To].Accesses.size() > 1)
++      IsLate.set(M.Node);
+ }
+ 
+ /// Whether \p P has a value that is still needed.
+@@ -594,9 +678,107 @@ bool OrderSearch::isLive(const State &S, unsigned P) const {
+   return HasValue && Parts[P].LiveOut;
+ }
+ 
+-/// Whether \p D keeps two instructions of the block in order.
+-static bool isInBlock(const SDep &D) {
+-  return !D.getSUnit()->isBoundaryNode() && !D.isWeak();
++/// Adds to \p Missing what has to come before \p N and is not done. Returns
++/// false if that is more than instructions that come late.
++bool OrderSearch::addMissing(const State &S, unsigned N,
++                             BitVector &Missing) const {
++  return all_of(Nodes[N].Preds, [&](const SDep &D) {
++    if (!isInBlock(D))
++      return true;
++    unsigned Before = D.getSUnit()->NodeNum;
++    if (S.Done.test(Before) || Missing.test(Before))
++      return true;
++    Missing.set(Before);
++    return IsLate.test(Before) && addMissing(S, Before, Missing);
++  });
++}
++
++/// Whether \p N can come next, reads a value for the last time and that value
++/// has to leave its register: it is moved to another one, or other values keep
++/// it out of some registers that the result can have.
++bool OrderSearch::leavesRegister(const State &S, unsigned N) const {
++  if (S.NumOpen[N])
++    return false;
++  State To = S;
++  To.Done.set(N);
++  auto *M = find_if(Moves, [&](const Move &M) { return M.Node == N; });
++  if (M != Moves.end())
++    return S.IsNeeded.test(N) && !isLive(To, M->From);
++  return any_of(PartsOf[N], [&](unsigned P) {
++    return S.Allowed[P] != 0xff && isLive(S, P) && !isLive(To, P);
++  });
++}
++
++/// Gives each of \p Masks one of its registers. Returns false if there are not
++/// enough.
++static bool canPlace(ArrayRef<uint8_t> Masks) {
++  int Owner[NumVectorRegs];
++  std::fill(std::begin(Owner), std::end(Owner), -1);
++  std::function<bool(unsigned, uint8_t &)> Place = [&](unsigned N,
++                                                       uint8_t &Seen) {
++    for (unsigned R = 0; R != NumVectorRegs; ++R) {
++      if (!(Masks[N] >> R & 1) || Seen >> R & 1)
++        continue;
++      Seen |= 1 << R;
++      if (Owner[R] < 0 || Place(Owner[R], Seen)) {
++        Owner[R] = N;
++        return true;
++      }
++    }
++    return false;
++  };
++  return all_of(seq<unsigned>(0, Masks.size()), [&](unsigned N) {
++    uint8_t Seen = 0;
++    return Place(N, Seen);
++  });
++}
++
++/// What is in a fixed register in \p To keeps the other live values out of it,
++/// but not the one that it is a copy of. Returns false if they do not all find
++/// a place then.
++bool OrderSearch::excludeFixed(State &To) const {
++  if (Moves.empty())
++    return true;
++  SmallVector<unsigned, 8> Fixed, Others;
++  for (unsigned P = 0; P != Parts.size(); ++P)
++    if (isLive(To, P))
++      (Parts[P].Fixed ? Fixed : Others).push_back(P);
++  SmallVector<uint8_t, 16> Masks;
++  for (unsigned F : Fixed) {
++    uint8_t Unit = 1 << (Parts[F].Fixed - RISCV::L0);
++    To.ThroughAllowed &= ~Unit;
++    bool IsShared = false;
++    for (unsigned P : Others)
++      if (Parts[F].Source == P && To.Allowed[P] & Unit)
++        IsShared = true;
++      else
++        To.Allowed[P] &= ~Unit;
++    if (!IsShared)
++      Masks.push_back(Unit);
++  }
++  // A value with one register left keeps the others out of it as well.
++  for (bool Again = true; Again;) {
++    Again = false;
++    for (unsigned P : Others) {
++      uint8_t Unit = To.Allowed[P];
++      if (popcount(Unit) != 1)
++        continue;
++      To.ThroughAllowed &= ~Unit;
++      for (unsigned O : Others)
++        if (O != P && To.Allowed[O] & Unit) {
++          To.Allowed[O] &= ~Unit;
++          Again = true;
++        }
++    }
++  }
++  for (const Move &M : Moves)
++    if (!To.Done.test(M.Node) &&
++        !(To.Allowed[M.From] >> (Parts[M.To].Fixed - RISCV::L0) & 1))
++      To.IsNeeded.set(M.Node);
++  for (unsigned P : Others)
++    Masks.push_back(To.Allowed[P]);
++  Masks.append(NumThrough, To.ThroughAllowed);
++  return canPlace(Masks);
+ }
+ 
+ /// Adds the states that can follow from \p S with instruction \p N, one for
+@@ -610,11 +792,32 @@ void OrderSearch::addNext(const State &S, unsigned N,
+     if (isInBlock(D))
+       --To.NumOpen[D.getSUnit()->NodeNum];
+ 
++  for (const Move &M : Moves)
++    if (M.Node == N)
++      for (unsigned P = 0; P != Parts.size(); ++P)
++        if (P != M.To && Parts[P].Fixed == Parts[M.To].Fixed && isLive(To, P) &&
++            (Parts[P].Source != M.From || S.IsNeeded.test(N)))
++          return;
++
++  // Then the move needs another register than the one that its operand leaves.
++  const Move *Needed = nullptr;
++  for (const Move &M : Moves)
++    if (M.Node == N && S.IsNeeded.test(N) && !isLive(To, M.From))
++      Needed = &M;
++  // The operand leaves a home, its own or where it is a guest, or a register
++  // that is nobody's home.
++  unsigned LeftHome = Needed && hasHome(Needed->From) ? Needed->From : None;
++  bool LeavesOther = Needed && LeftHome == None;
++
+   // An operand that is read for the last time makes room for the result.
+   for (unsigned P : PartsOf[N]) {
+     if (!isLive(S, P) || isLive(To, P) || hasHome(P))
+       continue;
+     auto Home = llvm::find(To.Guest, P);
++    if (Needed && P == Needed->From && Home != To.Guest.end()) {
++      LeftHome = Home - To.Guest.begin();
++      LeavesOther = false;
++    }
+     if (Home != To.Guest.end())
+       *Home = None;
+     else
+@@ -633,11 +836,22 @@ void OrderSearch::addNext(const State &S, unsigned N,
+       return;
+   }
+ 
+-  // Then the move needs another register than the one that its operand leaves.
+-  unsigned Moved = HomesAreFixed ? None : MovedPart[N];
+-  bool LeavesOther = Moved != None && !hasHome(Moved) &&
+-                     Parts[Moved].LiveIn && !isLive(To, Moved);
+   SmallVector<State, 4> Results = {To};
++  // An operand that lives on behind its move is in the fixed register itself or
++  // in another one. That decides where the values after it can be, also when it
++  // is not live any more.
++  for (const Move &M : Moves) {
++    uint8_t Unit = 1 << (Parts[M.To].Fixed - RISCV::L0);
++    if (M.Node != N || !isLive(To, M.From) || !(To.Allowed[M.From] & Unit))
++      continue;
++    if (M.CanShare) {
++      Results.push_back(To);
++      Results.back().Allowed[M.From] = Unit;
++    }
++    Results.front().Allowed[M.From] &= ~Unit;
++  }
++  erase_if(Results, [&](State &R) { return !excludeFixed(R); });
++
+   for (unsigned P : New) {
+     // A result that nobody reads needs a register too, but only now.
+     bool Stays = isLive(To, P);
+@@ -650,7 +864,7 @@ void OrderSearch::addNext(const State &S, unsigned N,
+       for (unsigned H = 0; H != Parts.size(); ++H) {
+         // Another result of this instruction can go there.
+         bool IsResult = is_contained(PartsOf[N], H) && !isLive(S, H);
+-        if (!isVacant(R, H) || IsResult || H == Moved)
++        if (!isVacant(R, H) || IsResult || H == LeftHome)
+           continue;
+         Placed.push_back(R);
+         if (Stays)
+@@ -663,37 +877,68 @@ void OrderSearch::addNext(const State &S, unsigned N,
+ }
+ 
+ /// Whether whatever can be done from \p From can also be done from \p To: every
+-/// register that is free there is free here, and no new guest is in the way.
++/// register that is free there is free here, no new guest is in the way, no
++/// move is needed that was not, and no fixed register was taken that another
++/// move still has to go to.
+ bool OrderSearch::isNoLoss(const State &From, const State &To) const {
+-  return To.NumFree >= From.NumFree &&
++  BitVector New = To.IsNeeded;
++  New.reset(From.IsNeeded);
++  for (const Move &M : Moves)
++    if (isLive(To, M.To) && !From.Done.test(M.Node) &&
++        any_of(Moves, [&](const Move &Other) {
++          return !To.Done.test(Other.Node) && Other.From != M.From &&
++                 Parts[Other.To].Fixed == Parts[M.To].Fixed;
++        }))
++      return false;
++  // One register left is a fixed register too.
++  auto IsPinned = [](uint8_t Mask) { return popcount(Mask) <= 1; };
++  return To.NumFree >= From.NumFree && New.none() &&
+          all_of(seq<unsigned>(0, Parts.size()), [&](unsigned P) {
+-           return (To.Guest[P] == None || To.Guest[P] == From.Guest[P]) &&
++           return (!isLive(To, P) || !IsPinned(To.Allowed[P]) ||
++                   IsPinned(From.Allowed[P])) &&
++                  (To.Guest[P] == None || To.Guest[P] == From.Guest[P]) &&
+                   (!isVacant(From, P) || isVacant(To, P));
+          });
+ }
+ 
+ /// Finds an order for what is not done yet in \p S.
+ bool OrderSearch::search(State S, bool KeepOrder) {
+-  SmallVector<State, 8> Next;
++  // What can come next, with the states behind it, or none if something that
++  // comes late is missing.
++  SmallVector<std::pair<unsigned, SmallVector<State, 4>>, 4> Next;
+   for (bool Again = true; Again;) {
+     Again = false;
+     Next.clear();
++    BitVector Others = IsLate;
++    Others |= S.Done;
++    bool OnlyLate = Others.all();
+     for (unsigned N = 0; N != Nodes.size(); ++N) {
+-      if (S.Done.test(N) || S.NumOpen[N])
++      if (S.Done.test(N))
+         continue;
+-      size_t First = Next.size();
+-      addNext(S, N, Next);
++      BitVector Missing(Nodes.size());
++      if (KeepOrder || OnlyLate) {
++        if (S.NumOpen[N])
++          continue;
++      } else if ((IsLate.test(N) && !leavesRegister(S, N)) ||
++                 !addMissing(S, N, Missing)) {
++        continue;
++      }
++      SmallVector<State, 4> States;
++      if (Missing.none())
++        addNext(S, N, States);
+       // If any order fits from here, one that begins with an instruction that
+       // takes no register away does.
+-      auto Best = std::find_if(Next.begin() + First, Next.end(),
+-                               [&](const State &T) { return isNoLoss(S, T); });
+-      if (Best != Next.end()) {
++      auto *Best =
++          find_if(States, [&](const State &T) { return isNoLoss(S, T); });
++      if (Best != States.end()) {
+         State Taken = std::move(*Best);
+         S = std::move(Taken);
+-        Next.truncate(First);
+         Again = true;
++        break;
+       }
+-      if (KeepOrder)
++      if (Missing.any() || !States.empty())
++        Next.emplace_back(N, std::move(States));
++      if (KeepOrder || OnlyLate)
+         break;
+     }
+   }
+@@ -703,22 +948,66 @@ bool OrderSearch::search(State S, bool KeepOrder) {
+   }
+ 
+   BitVector Key = S.Done;
+-  Key.resize(Nodes.size() + Parts.size() * Parts.size());
++  unsigned KeySize = Nodes.size() * 2 + Parts.size() * Parts.size();
++  Key.resize(KeySize + Parts.size() * NumVectorRegs);
+   for (unsigned H = 0; H != Parts.size(); ++H)
+     if (S.Guest[H] != None)
+-      Key.set(Nodes.size() + H * Parts.size() + S.Guest[H]);
++      Key.set(Nodes.size() * 2 + H * Parts.size() + S.Guest[H]);
++  for (unsigned N : S.IsNeeded.set_bits())
++    if (!S.Done.test(N))
++      Key.set(Nodes.size() + N);
++  // Of what is still needed.
++  for (unsigned P = 0; P != Parts.size(); ++P)
++    if (!Parts[P].Fixed && isLive(S, P))
++      for (unsigned R = 0; R != NumVectorRegs; ++R)
++        if (S.Allowed[P] >> R & 1)
++          Key.set(KeySize + P * NumVectorRegs + R);
+   if (DeadEnds.contains(Key) || ++Steps > MaxSteps)
+     return false;
+-  for (State &T : Next) {
+-    if (search(std::move(T), KeepOrder))
+-      return true;
++  for (auto &[N, States] : Next) {
++    bool IsDecided = false;
++    if (States.empty()) {
++      BitVector Missing(Nodes.size());
++      addMissing(S, N, Missing);
++      if (searchFrom(S, S, N, std::move(Missing), IsDecided))
++        return true;
++    }
++    for (State &T : States)
++      if (search(std::move(T), KeepOrder))
++        return true;
+     if (Steps > MaxSteps)
+       return false;
++    if (IsDecided)
++      break;
+   }
+   DeadEnds.insert(std::move(Key));
+   return false;
+ }
+ 
++/// Does what is \p Missing in front of \p N, then \p N, and goes on from there.
++/// \p IsDecided is set if that takes nothing away compared with \p Start. Then
++/// nothing else has to be tried there.
++bool OrderSearch::searchFrom(State S, const State &Start, unsigned N,
++                             BitVector Missing, bool &IsDecided) {
++  if (++Steps > MaxSteps)
++    return false;
++  int First = Missing.find_first();
++  SmallVector<State, 4> Next;
++  addNext(S, First < 0 ? N : First, Next);
++  if (First >= 0)
++    Missing.reset(First);
++  for (State &T : Next) {
++    if (First < 0)
++      IsDecided |= isNoLoss(Start, T);
++    if (First < 0 ? search(std::move(T), /*KeepOrder=*/false)
++                  : searchFrom(std::move(T), Start, N, Missing, IsDecided))
++      return true;
++    if (IsDecided || Steps > MaxSteps)
++      return false;
++  }
++  return false;
++}
++
+ bool OrderSearch::find(bool Fixed) {
+   HomesAreFixed = Fixed;
+   // If the homes of the results leave too little, they may be able to share a
+@@ -733,6 +1022,11 @@ bool OrderSearch::find(bool Fixed) {
+     State Start;
+     Start.Done.resize(Nodes.size());
+     Start.Guest.assign(Parts.size(), None);
++    Start.Allowed.assign(Parts.size(), 0xff);
++    Start.IsNeeded.resize(Nodes.size());
++    for (const Move &M : Moves)
++      if (Parts[M.From].LiveIn && !HomesAreFixed)
++        Start.IsNeeded.set(M.Node);
+     Start.NumFree = NumVectorRegs - Taken;
+     for (const SUnit &Node : Nodes)
+       Start.NumOpen.push_back(count_if(Node.Preds, isInBlock));
+@@ -755,7 +1049,9 @@ class TensixScheduler : public ScheduleDAGMILive {
+   /// Whether every vector gets a register with the order of the program.
+   std::optional<bool> FitsAsIs;
+ 
++  bool delayCopies();
+   bool returnFixedOperands();
++  bool splitAtFixedOperands();
+   void scheduleVectors();
+ 
+ public:
+@@ -766,6 +1062,58 @@ public:
+ };
+ } // namespace
+ 
++/// A copy is there because the program changes one of the two values and needs
++/// the other one too. Until then they are the same, but take two registers. So
++/// what reads the copy before that reads its source, and the copy stands in
++/// front of the first change, or at the end if there is none. In a loop LLVM
++/// copies the value of the last round at the top, for example.
++/// Returns whether there is such a copy.
++bool TensixScheduler::delayCopies() {
++  bool Changed = false;
++  // Each one moves once: two at the end would pass each other for ever.
++  SmallVector<MachineInstr *, 8> Copies;
++  for (MachineInstr &MI : make_range(RegionBegin, RegionEnd))
++    if (MI.isFullCopy())
++      Copies.push_back(&MI);
++  for (MachineInstr *Copy : Copies) {
++    MachineInstr &MI = *Copy;
++    Register Dst = MI.getOperand(0).getReg(), Src = MI.getOperand(1).getReg();
++    auto IsPlain = [&](Register Reg) {
++      return Reg.isVirtual() && MRI.getRegClass(Reg) == &RISCV::SFPRRegClass;
++    };
++    if (!IsPlain(Dst) || !IsPlain(Src) ||
++        !LIS->getInterval(Src).liveAt(
++            LIS->getInstructionIndex(MI).getDeadSlot()))
++      continue;
++    auto Writes = [&](const MachineInstr &I) {
++      return any_of(I.all_defs(), [&](const MachineOperand &MO) {
++        return MO.getReg() == Dst || MO.getReg() == Src;
++      });
++    };
++    MachineBasicBlock::iterator Next = std::next(MI.getIterator());
++    MachineBasicBlock::iterator Change = std::find_if(Next, RegionEnd, Writes);
++    // Without a reader behind the change LLVM would have joined the two.
++    SlotIndex ChangeIndex = Change == BB->end()
++                                ? LIS->getMBBEndIdx(BB).getPrevSlot()
++                                : LIS->getInstructionIndex(*Change);
++    if (Change == Next || !LIS->getInterval(Dst).liveAt(ChangeIndex))
++      continue;
++
++    for (MachineInstr &I : make_range(Next, Change))
++      for (MachineOperand &MO : I.operands())
++        if (MO.isReg() && MO.getReg() == Dst)
++          MO.setReg(Src);
++    for (Register Reg : {Dst, Src}) {
++      MRI.clearKillFlags(Reg);
++      LIS->removeInterval(Reg);
++      LIS->createAndComputeVirtRegInterval(Reg);
++    }
++    moveInstruction(&MI, Change);
++    Changed = true;
++  }
++  return Changed;
++}
++
+ /// The operand of a lookup is in L3 there. If the value lives on it takes two
+ /// registers, its own one and L3, unless its own one is L3 in all blocks. Here
+ /// it gives up its own register at the move to L3 and gets the value back
+@@ -842,7 +1190,8 @@ void TensixScheduler::scheduleVectors() {
+     Order = std::move(Search.Order);
+     return true;
+   };
+-  bool IsFound = Find(false) || (returnFixedOperands() && Find(false)) ||
++  bool IsFound = Find(false) || (delayCopies() && Find(false)) ||
++                 (returnFixedOperands() && Find(false)) ||
+                  Find(/*HomesAreFixed=*/true);
+   if (IsFound && is_sorted(Order))
+     return;
+@@ -877,10 +1226,91 @@ void TensixScheduler::schedule() {
+     ScheduleDAGMILive::schedule();
+ }
+ 
++/// The operands of a lookup are in L0 to L6 there, and only L7 is left. Two
++/// values that are each looked up while the other one lives can have an order
++/// in every block and still no assignment: each would have to be in L3 at its
++/// own lookup and in L7 at the other one. Here every value that lives at an
++/// instruction with operands in fixed registers gets a vector of its own from
++/// in front of the constants to behind the instruction. So it can have another
++/// register there than in the rest of the function.
++/// Returns whether there is such a value.
++bool TensixScheduler::splitAtFixedOperands() {
++  bool Changed = false;
++  auto IsFixed = [&](const MachineOperand &MO) {
++    return MO.isReg() && MO.isUse() && MO.getReg().isVirtual() &&
++           MRI.getRegClass(MO.getReg())->getNumRegs() == 1 &&
++           RISCVTensix::isVectorRegClass(MRI.getRegClass(MO.getReg()));
++  };
++  for (MachineBasicBlock &MBB : MF)
++    for (MachineInstr &Use : make_early_inc_range(MBB)) {
++      if (Use.isDebugInstr() || Use.isCopy() ||
++          !any_of(Use.explicit_operands(), IsFixed))
++        continue;
++      MachineBasicBlock::iterator Start = Use.getIterator();
++      MachineBasicBlock::iterator End = std::next(Start);
++      for (MachineBasicBlock::iterator I = Start; I != MBB.begin();) {
++        --I;
++        if (I->isDebugInstr())
++          continue;
++        if (I->getOpcode() != RISCV::SFPLOADI_CG && !isMoveToFixed(*I, MRI))
++          break;
++        Start = I;
++      }
++
++      SlotIndex From = LIS->getInstructionIndex(*Start).getBaseIndex();
++      SlotIndex At = LIS->getInstructionIndex(Use).getRegSlot();
++      SlotIndex Behind = At.getDeadSlot();
++      SmallVector<Register, 8> Live;
++      for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
++        Register Reg = Register::index2VirtReg(I);
++        if (MRI.getRegClassOrNull(Reg) != &RISCV::SFPRRegClass ||
++            !LIS->hasInterval(Reg))
++          continue;
++        const LiveInterval &LI = LIS->getInterval(Reg);
++        // One that a load in between writes over is another constant.
++        if (LI.liveAt(From) && none_of(LI.valnos, [&](const VNInfo *V) {
++              return !V->isUnused() && From < V->def && V->def < At;
++            }))
++          Live.push_back(Reg);
++      }
++
++      for (Register Reg : Live) {
++        bool LivesOn = LIS->getInterval(Reg).liveAt(Behind);
++        Register Own = MRI.createVirtualRegister(&RISCV::SFPRRegClass);
++        for (MachineInstr &MI : make_range(Start, End))
++          for (MachineOperand &MO : MI.operands())
++            if (MO.isReg() && MO.getReg() == Reg)
++              MO.setReg(Own);
++        const MCInstrDesc &Copy = TII->get(TargetOpcode::COPY);
++        LIS->InsertMachineInstrInMaps(
++            *BuildMI(MBB, Start, Use.getDebugLoc(), Copy, Own).addReg(Reg));
++        if (LivesOn)
++          LIS->InsertMachineInstrInMaps(
++              *BuildMI(MBB, End, Use.getDebugLoc(), Copy, Reg).addReg(Own));
++        MRI.clearKillFlags(Reg);
++        MRI.clearKillFlags(Own);
++        LIS->removeInterval(Reg);
++        LIS->createAndComputeVirtRegInterval(Reg);
++        LIS->createAndComputeVirtRegInterval(Own);
++        SmallVector<LiveInterval *, 2> Parts;
++        LIS->splitSeparateComponents(LIS->getInterval(Reg), Parts);
++        Changed = true;
++      }
++    }
++  return Changed;
++}
++
+ void TensixScheduler::finalizeSchedule() {
+-  RegisterAssignment Assignment(MF, *LIS);
+-  if (Assignment.find())
+-    Assignment.apply();
++  // Once more only, so that the work has an end.
++  for (bool IsSplit : {false, true}) {
++    if (IsSplit && !splitAtFixedOperands())
++      return;
++    RegisterAssignment Assignment(MF, *LIS);
++    if (Assignment.find()) {
++      Assignment.apply();
++      return;
++    }
++  }
+ }
+ 
+ ScheduleDAGInstrs *RISCVTensix::createMachineScheduler(MachineSchedContext *C) {

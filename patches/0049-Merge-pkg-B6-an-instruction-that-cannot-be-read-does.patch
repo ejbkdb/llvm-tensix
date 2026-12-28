@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 01:31:31 -0700
+Subject: [PATCH] Merge pkg/B6: an instruction that cannot be read does not end a wait
+
+- [B6] A word that cannot be read does not end a late result the hardware does not expect
+- [B6] A word that cannot be read counts as no instruction, and a pair around it is no certain one
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 8691f480a92b..d038acac0578 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -96,9 +96,12 @@
+ //     register, end with a late writer of every register, and it does not count
+ //     as a wait. If a selected SFPLOAD or SFPSTORE follows with no STALLWAIT in
+ //     between there is a warning, but not for assembly and unknown addresses.
+-//     Two things are missed without one, because most programs would get it: a
+-//     semaphore that is released there while vector code still runs (HAZ-059),
+-//     and an SFPLOADMACRO there whose schedule still runs (HAZ-025).
++//     Four things are missed without one. The first three, because most
++//     programs with such a second half would get it: a semaphore that is
++//     released there while vector code still runs (HAZ-059), an SFPLOADMACRO
++//     there whose schedule still runs (HAZ-025), and a new random seed there
++//     (HAZ-030). The last only for assembly: a SETC16 at its end that selects a
++//     configuration state (HAZ-088).
+ //
+ // RISC-V instructions between two pushes never count as a wait, because the
+ // queue in front of the coprocessor closes such gaps.
+@@ -298,6 +301,9 @@ struct Event {
+   bool Opaque = false;
+   // Opaque, but one instruction at most: a store to an unknown address.
+   bool MaybeOne = false;
++  // One word of which not even the opcode is known. It can be a MOP, or only
++  // set up the next one, so the units may see nothing of it.
++  bool MaybeNone = false;
+   // Part of the code itself, not pushed by a store.
+   bool InCode = true;
+   uint8_t Op = OpUnknown;
+@@ -572,8 +578,15 @@ class EventSet {
+ public:
+   // InsideFlag: see State::F. HeldFlag: an SFPSTORE that the hardware held
+   // back for a late result or a busy unit. PassedFlag: instructions of other
+-  // units came after it.
+-  enum { InsideFlag = 1, HeldFlag = 2, PassedFlag = 4, NumFlags = 8 };
++  // units came after it. DoubtFlag: so did something that is not known, and
++  // that can be the wait it needs.
++  enum {
++    InsideFlag = 1,
++    HeldFlag = 2,
++    PassedFlag = 4,
++    DoubtFlag = 8,
++    NumFlags = 16
++  };
+   static unsigned make(unsigned E, unsigned Flags = 0) {
+     return E * NumFlags + Flags;
+   }
+@@ -612,6 +625,12 @@ public:
+         New.insert(I | PassedFlag);
+     *this = std::move(New);
+   }
++  void passUnknown() {
++    EventSet New;
++    for (unsigned I : Items)
++      New.insert(I | DoubtFlag);
++    *this = std::move(New);
++  }
+ };
+ 
+ // The slots of the replay buffer.
+@@ -1308,6 +1327,7 @@ unsigned Hazards::makeEvent(Event E) {
+     UnknownSlot[Events.size() + 1] = Events.size();
+     Events.push_back(Slot);
+   }
++  E.MaybeNone = E.isAnyCode() && !E.Opaque;
+   E.computeRegisters();
+   Events.push_back(E);
+   return Events.size() - 1;
+@@ -1879,14 +1899,17 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+   const Event &X = Events[E];
+   unsigned Inside = P.Remote || !P.Before ? EventSet::InsideFlag : 0;
+   uint16_t Block = getBlockBits(X.Op);
+-  if (!X.Opaque)
++  bool MaybeNone = X.Opaque || X.MaybeNone;
++  if (!MaybeNone)
+     for (Fact &F : S.F)
+       if (F.Pending && (F.Armed & Block || F.Armed == BlockAll))
+         F = Fact();
+-  if (!X.Opaque)
++  if (!MaybeNone)
+     S.Work.pass(Block);
+ 
+   resolve(S, E, P);
++  if (X.isAnyCode())
++    S.Last.passUnknown();
+   auto Begin = [&](FactKind K) {
+     Fact &F = S.F[K + (Inside ? NumFacts : 0)];
+     F = Fact();
+@@ -1895,7 +1918,7 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+   };
+   if (X.isUnreadable())
+     Begin(Unreadable);
+-  if (X.Opaque) {
++  if (MaybeNone) {
+     // It may be nothing at all, so everything before it stays.
+     S.Last.insert(EventSet::make(E, Inside));
+     return;
+@@ -1909,12 +1932,17 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+                 return P.isAnyCode() || P.isAnyVector() || P.takesTwoCycles() ||
+                        (P.Expected & X.Sees);
+               });
+-  if (X.fillsGap() || X.isAnyCode()) {
++  // What a slot of the replay buffer holds is one instruction, but if it is not
++  // known it can be one of another unit. Then the late writer in front of it is
++  // still the one that the next reader meets. A selected late writer has its
++  // wait by now, or a message.
++  // Spec: HAZ-017, FND-051
++  if (X.fillsGap())
+     S.Last.clear();
+-    S.Late.clear();
+-  } else {
++  else
+     S.Last.pass();
+-  }
++  if (X.fillsGap() || X.isAnyCode())
++    S.Late.clear();
+   if (X.Late || X.isAnyCode() || X.takesTwoCycles())
+     S.Last.insert(EventSet::make(E, Inside));
+   if (X.Late && !X.Hand)
+@@ -2074,19 +2102,24 @@ void Hazards::visit(State &S, unsigned E) {
+       insertPair(Next, {R, Done + 1});
+     // Recorded neighbours. If they are not issued now, no replay in this
+     // function has to show them.
+-    if (Certain && Start && Exec && !*Exec)
++    if (Certain && Start && Exec && !*Exec) {
++      unsigned Flags = 0;
+       for (unsigned I = Done; I--;) {
+-        bool Passes = true;
++        bool Passes = true, Known = true;
+         for (unsigned Item :
+              S.Buffer->Slots[(*Start + I) % ReplayBuffer::Size]) {
+           const Event &First = Events[EventSet::event(Item)];
+-          Passes &= !First.fillsGap() && !First.isAnyCode();
++          Passes &= !First.fillsGap();
++          Known &= !First.isAnyCode();
+           if (!(First.Hand && X.Hand) && needsWait(First, 0, X))
+-            reportLate(First, 0, X);
++            reportLate(First, Flags, X);
+         }
+         if (!Passes)
+           break;
++        if (!Known)
++          Flags = EventSet::DoubtFlag;
+       }
++    }
+   }
+ 
+   State Skipped;
+@@ -2316,8 +2349,11 @@ void Hazards::reportLate(const Event &First, unsigned Flags, const Event &X) {
+   StringRef Doubt;
+   if (Flags & EventSet::HeldFlag)
+     Doubt = "the two use the same rows of Dst";
+-  else if (!First.isExact() || !X.isExact())
++  else if (!First.isExact() || !X.isExact() || !isPowerOf2_32(First.Late))
++    // An indirect target is one of several registers.
+     Doubt = "the second reads what the first writes";
++  else if (Flags & EventSet::DoubtFlag)
++    Doubt = "what is between them belongs to another unit";
+   report(X,
+          Twine(Flags & EventSet::HeldFlag ? "an" : "a vector") +
+              " instruction between it and '" + getName(First) + "'",

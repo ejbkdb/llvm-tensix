@@ -1,0 +1,62 @@
+{
+ "format": 2,
+ "check": "hw_gate",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/gated.py --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --gcc work/out/HW/v6-gcc-7 --gate work/out/HW/g1-e79706929-math --target card --notes 'Rehearsal of G1 with e79706929. The math program alone from LLVM, no options; tt-metal'\"'\"'s firmware is from GCC (ADR-011). The host before it: 125 GB of memory free, load 100.26 143.99 132.62' -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs trisc1",
+ "seed": null,
+ "started": "2026-12-28T09:34:42Z",
+ "seconds": 47.7,
+ "counts": {
+  "programs": 1,
+  "certain_findings": 0,
+  "possible_findings": 0,
+  "programs_of_gcc": 14,
+  "certain_findings_in_gccs": 0,
+  "possible_findings_in_gccs": 76,
+  "words_not_read": 0,
+  "words_not_read_in_gccs": 10353,
+  "pairs_written_by_the_source": 0,
+  "pairs_taken_one_by_one": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-e79706929/bin/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The check: checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs trisc1. Rehearsal of G1 with e79706929. The math program alone from LLVM, no options; tt-metal's firmware is from GCC (ADR-011). The host before it: 125 GB of memory free, load 100.26 143.99 132.62",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hw_gate-20261228T093442Z-card-3f42250.log",
+  "sha256": "9ab60dc4f58a84559025d931789c2a9383da7dc849cb5c037039044775876ca6",
+  "bytes": 5068
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "format": 1,
+ "check": "v4a.rule",
+ "result": "pass",
+ "target": "none",
+ "package": "H0",
+ "command": "python3 tools/trace/evidence.py run --target none --ids FND-037 --check v4a.rule -- checks/v4/test_judge.py --replay work/out/H0/card-gcc-1",
+ "seed": null,
+ "started": "2026-12-28T00:32:58Z",
+ "seconds": 1.8,
+ "counts": {
+  "commands": 1
+ },
+ "failures": [],
+ "ids": [
+  "FND-037"
+ ],
+ "repo": {
+  "commit": "5faf114fe2e0f22244924f95ddc0eb9ba861ded2",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/H0",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v4a.rule-20261228T003258Z-none-5faf114.log",
+  "sha256": "cf4ee455b3cec22c30a75c19a5c048dad01312024a003b714cf08de6d7f4b904",
+  "bytes": 1771
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

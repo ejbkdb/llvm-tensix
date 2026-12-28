@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 20:09:44 -0700
+Subject: [PATCH] Merge pkg/B3-lookup: a fixed register may only hold a variable that nothing writes before the instruction
+
+- [B3] [RISCV] A fixed register may only hold a variable that nothing writes before the instruction
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+index 699e44601651..36379535baaa 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixScheduler.cpp
+@@ -150,6 +150,8 @@ class RegisterAssignment {
+   void addNeighbours();
+   void addPartners();
+   bool assign(unsigned N, SmallVectorImpl<unsigned> &Work);
++  bool isUnwritten(const LiveInterval &LI, const MachineInstr &From,
++                   const MachineInstr &To) const;
+   void addFixedMove(MachineInstr &MI, const DenseMap<Register, unsigned> &Index);
+ 
+ public:
+@@ -233,13 +235,30 @@ void RegisterAssignment::addNeighbours() {
+   }
+ }
+ 
++/// Whether nothing writes \p LI, or a member of it, behind \p From and in front
++/// of \p To in the same block. That no value lives at \p To is no answer: one can
++/// be written behind \p From and die before \p To. All members count, also if
++/// only one is read, because a write of one can say that the others have no
++/// value from there on.
++bool RegisterAssignment::isUnwritten(const LiveInterval &LI,
++                                     const MachineInstr &From,
++                                     const MachineInstr &To) const {
++  SlotIndex Start = LIS.getInstructionIndex(From).getRegSlot();
++  // A result that To writes before it has read everything counts too.
++  SlotIndex End = LIS.getInstructionIndex(To).getRegSlot();
++  return none_of(LI.valnos, [&](const VNInfo *V) {
++    return !V->isUnused() && Start < V->def && V->def < End;
++  });
++}
++
+ void RegisterAssignment::addFixedMove(
+     MachineInstr &MI, const DenseMap<Register, unsigned> &Index) {
+   Register Dst = MI.getOperand(0).getReg();
+   const MachineOperand &Src = MI.getOperand(1);
+   auto D = Index.find(Dst), S = Index.find(Src.getReg());
+   if (D == Index.end() || S == Index.end() ||
+-      MRI.getRegClass(Dst)->getNumRegs() != 1 || !MRI.hasOneNonDBGUse(Dst))
++      MRI.getRegClass(Dst)->getNumRegs() != 1 || !MRI.hasOneDef(Dst) ||
++      !MRI.hasOneNonDBGUse(Dst))
+     return;
+   Node &Move = Nodes[D->second], &Source = Nodes[S->second];
+   // Something else, inline assembly for example, has the register now.
+@@ -249,9 +268,7 @@ void RegisterAssignment::addFixedMove(
+   const MachineInstr &Use = *MRI.use_instr_nodbg_begin(Dst);
+   if (Use.getParent() != MI.getParent())
+     return;
+-  const VNInfo *Read = Source.LI->getVNInfoBefore(LIS.getInstructionIndex(MI));
+-  const VNInfo *Used = Source.LI->getVNInfoBefore(LIS.getInstructionIndex(Use));
+-  if (!Read || (Used && Used != Read))
++  if (!isUnwritten(*Source.LI, MI, Use))
+     return;
+   Move.Move = {&MI, S->second, Src.getSubReg()};
+   Source.Partners.push_back(

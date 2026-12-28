@@ -1,0 +1,64 @@
+{
+ "format": 1,
+ "check": "v4b",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v4/metal.py --card --only where --procs trisc0 --cc work/out/HW/gate-where-2/clang++",
+ "seed": null,
+ "started": "2026-12-28T02:18:53Z",
+ "seconds": 10.8,
+ "counts": {
+  "programs": 1,
+  "equal": 0
+ },
+ "failures": [
+  "where: 227 of 12315 bytes differ"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "88761204c50cb6197683e8897547e58c23e1678b",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "85e6ca596",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 5
+   }
+  },
+  "test": {
+   "program": "work/out/HW/gate-where-2/clang++",
+   "sha256": "7fbfb39349ba5b9bcc215a3bdff3689f28a4bb7f72153b721ac113b3cd42bd21",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 4,
+    "clang version 24.0.0git": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4b-20261228T021853Z-card-8876120.log",
+  "sha256": "fb3a8784328d482193b5eebc670778c088a838c27087a920bcef4cbcb5157bef",
+  "bytes": 329
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

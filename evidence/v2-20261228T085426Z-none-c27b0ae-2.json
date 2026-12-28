@@ -1,0 +1,84 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v2/run.py --cc work/llvm/MAIN/build/bin/clang++ --mode llvm --part accept",
+ "seed": 1,
+ "started": "2026-12-28T08:54:26Z",
+ "seconds": 1.1,
+ "counts": {
+  "tests judged by effect": 116,
+  "accepted or rejected as they say": 114,
+  "accepted by decision": 1
+ },
+ "failures": [
+  "accept: tensix/read-write-uninit: rejected, but with errors on lines [13, 15, 19], not [13, 15, 19, 21, 23]: /ref/gcc-tests/g++.target/riscv/tt/tensix/read-write-uninit.C:15:3: error: cannot write a vector to memory; a Tensix vector exists only in a register [BLT-sfpload BLT-sfpreadlreg BLT-sfpstore PAS-check_early PAS-check_late]"
+ ],
+ "ids": [
+  "BLT-sfpcompc",
+  "BLT-sfpconcat2",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpselect2",
+  "BLT-sfpstore",
+  "BLT-sfpxcmp",
+  "BLT-sfpxcond",
+  "BLT-sfpxloadi",
+  "BLT-sfpxpred",
+  "BLT-ttinsn",
+  "MSK-060",
+  "PAS-check_early",
+  "PAS-check_late",
+  "PAS-immload_shorten",
+  "PAS-immvar_expand",
+  "PAS-vif"
+ ],
+ "repo": {
+  "commit": "c27b0ae49f5b582ede9922ec42d30b0c1d880ccb",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "587a783c0d27cb2492a0c0aee5a6d71ebc7c552d",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 106
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "1581e540978f0304c8017379337e29945360fad116d1fead96965f4b4738a592",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 106
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "failed_ids": [
+  "BLT-sfpload",
+  "BLT-sfpreadlreg",
+  "BLT-sfpstore",
+  "PAS-check_early",
+  "PAS-check_late"
+ ],
+ "notes": "mode llvm, parts accept, tests *",
+ "log": {
+  "name": "v2-20261228T085426Z-none-c27b0ae-2.log",
+  "sha256": "ed12e7219f20dfc514658581f0a222c2d45d2a9cef935ab7fd68f6e87e92e9dc",
+  "bytes": 640
+ },
+ "missing": {}
+}

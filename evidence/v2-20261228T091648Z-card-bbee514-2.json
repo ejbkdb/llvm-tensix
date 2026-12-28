@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v2-notrun-2 --kind v2 --check v2 -v work/ref/gcc-src/gcc/testsuite:/ref/gcc-tests:ro -- bash -c 'checks/hw/gate.sh work/out/HW/v2-gate-notrun-2 work/out/HW/clang-tensix-587a783c0/bin/clang++ objects && exec checks/v2/run.py --cc work/out/HW/v2-gate-notrun-2/clang++ --mode llvm --part lanes --card --seed 2 --not-run only'",
+ "seed": null,
+ "started": "2026-12-28T09:16:48Z",
+ "seconds": 8.0,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 6
+ },
+ "failures": [
+  "exit code 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "bbee51473de601a2b94e392bd0a4561055893b73",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v2-gate-notrun-2 work/out/HW/clang-tensix-587a783c0/bin/clang++ objects && exec checks/v2/run.py --cc work/out/HW/v2-gate-notrun-2/clang++ --mode llvm --part lanes --card --seed 2 --not-run only\nThe host before it: 124 GB of memory free, load 53.14 88.43 115.98\nIts summary: V2: 116 tests for Blackhole, 7 of them for any processor. Not for Blackhole: 72 Quasar, 38 Wormhole | V2: accept: 115 of 116 tests as they say: 106 to accept, 10 to reject. 1 accepted by decision: attr-1\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T091648Z-card-bbee514-2.log",
+  "sha256": "8ccb352c547f1cba60add9e1cd0ae391f5f04e5091a119fd98800657a8a90fec",
+  "bytes": 778
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

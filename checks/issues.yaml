@@ -1,0 +1,97 @@
+# Every known issue of the compiler that a test shows. An issue excuses nothing: its test fails until the issue is gone.
+# tools/test.py sorts each failure of a run into one of these. A failure that fits none is NEW and is printed first. An issue whose test ran whole and did not show it is printed as gone.
+#
+#   test     the test, or a pattern such as random.*
+#   shows    a pattern on the text of the failure
+#   kind     wrong, refused, not_built, or simulator (the simulator lacks a form that the card has)
+#   state    open, repaired in <where, not merged>, or decided (on purpose, with the reason in `cause`)
+#   order    known failures are looked up from the top, so a narrow pattern stands above a wide one
+
+- id: ISS-004
+  title: A vector value that lives across a call is refused, also if the called function uses no vector register
+  test: random.raw_call
+  shows: 'more vector values are needed.*Built without its calls'
+  kind: refused
+  cause: spec/interfaces.md, section 3, takes L0 to L7 as lost at every call. GCC builds such programs. Found by the assessment of 2026-12-28
+  owner: B3
+  state: open
+- id: ISS-003
+  title: Programs that GCC builds are refused with "more vector values are needed"
+  test: random.*
+  shows: 'test refuses: (error: )?.*more vector values are needed|^random\.(masks|pushed): refused$'
+  kind: refused
+  cause: The scheduler and the pinning pass do not find an order that fits in 8 registers, or hold a register longer than the rules ask (ADR-007)
+  owner: B3
+  state: open
+- id: ISS-005
+  title: groupnorm_chunked_receiver is too large for the unpack processor, 1 test
+  test: kernels.library
+  shows: 'groupnorm_chunked_receiver.*does not build.*TRISC0_CODE'
+  kind: not_built
+  cause: LLVM unrolls loops that have coprocessor instructions but no vectors (reports/C1.md)
+  owner: C1
+  state: repaired in LLVM pkg/C1 185a56c99, not merged. Its effect on speed is measured on the card first
+- id: ISS-006
+  title: A product and an sfpadd_lv called by hand become one instruction, so the last bit differs
+  test: sfpi.tests
+  shows: 'combine-46215'
+  kind: wrong
+  cause: LLVM merges where GCC does not (MRG-105)
+  owner: C1
+  state: open
+- id: ISS-007
+  title: Functions with the attribute rvtt_l1_ptr have another C++ name than with GCC
+  test: sfpi.tests
+  shows: 'mangle'
+  kind: not_built
+  cause: GCC writes the attribute into the name and clang does not. Code of one compiler cannot call such a function of the other. No kernel does (spec/interfaces.md, section 12)
+  owner: integrator
+  state: open, a decision is needed
+- id: ISS-008
+  title: The simulator lacks the forms of SFPSETMAN, SFPGT and SFPLE that LLVM uses
+  test: sfpi.tests
+  shows: 'setman-bh|gtle-bh'
+  kind: simulator
+  cause: On the card they give GCC's lanes with LLVM e79706929 (evidence/v2-20261228T093531Z-card-ea5fb19.json)
+  owner: HW
+  state: open until the card has run them with the current compiler
+- id: ISS-009
+  title: An instruction word that contradicts its own address
+  test: sfpi.tests
+  shows: 'synth-1'
+  kind: wrong
+  cause: LLVM goes by the address, GCC by the word (spec/interfaces.md, section 9)
+  owner: integrator
+  state: decided
+- id: ISS-010
+  title: recursive_tbd is slower than with GCC
+  test: card.recursive_tbd
+  shows: 'speed|slower|cycles'
+  kind: slow
+  cause: No replay and more instructions of the RISC-V core in the math program (reports/C1.md)
+  owner: C2
+  state: open
+- id: ISS-011
+  title: Two tests of LLVM fail in this build
+  test: llvm.all
+  shows: 'analysis-warnings|debug-label-opt'
+  kind: wrong
+  cause: FND-040. Both fail in the same way without the port
+  owner: integrator
+  state: decided
+- id: ISS-016
+  title: Four of Inkling's first five answers differ from GCC's
+  test: card.inkling
+  shows: 'answer|differ'
+  kind: wrong
+  cause: Not known. LLVM 2327fc593, 2026-12-28. The text stays fluent and parts from GCC's after 90 to 764 characters. GCC repeats itself. The kernel is found by swapping GCC's and LLVM's programs in halves
+  owner: HW
+  state: open
+- id: ISS-017
+  title: Two programs of the fast Qwen are too big for the engine
+  test: kernels.build
+  shows: 'ttlab/brisc_qwen38_prefill(_vc)?: ends at'
+  kind: not_built
+  cause: LLVM's code for them is about 6 % bigger than GCC's. brisc_qwen38_prefill_vc ends 6,286 bytes behind its memory, brisc_qwen38_prefill 526. The engine refused the first on the card on 2026-12-28. GCC's have 3,784 and 4,168 bytes left
+  owner: C1
+  state: open

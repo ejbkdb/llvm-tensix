@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-e79706929-all --kind v6 --check v6 --first 600 --log work/hw/logs/20261228T092352Z-g1-e79706929-all.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -v <home>/tt:/tbd:ro -- checks/hw/gated.py --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --gcc work/out/HW/v6-gcc-7 --gate work/out/HW/g1-e79706929-all --target card --notes 'Rehearsal of G1 with e79706929. Every kernel from LLVM, no options; tt-metal'\"'\"'s firmware is from GCC (ADR-011). The host before it: 128 GB of memory free, load 88.95 88.14 105.61' -- checks/v6/run.py --tbd /tbd --runs 3",
+ "seed": null,
+ "started": "2026-12-28T09:23:52Z",
+ "seconds": 648.0,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 1481
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --gcc work/out/HW/v6-gcc-7 --gate work/out/HW/g1-e79706929-all --target card --notes Rehearsal of G1 with e79706929. Every kernel from LLVM, no options; tt-metal's firmware is from GCC (ADR-011). The host before it: 128 GB of memory free, load 88.95 88.14 105.61 -- checks/v6/run.py --tbd /tbd --runs 3\nThe host before it: 128 GB of memory free, load 88.95 88.14 105.61\nIts summary: V6 speed PASS | V6 results PASS | V6 PASS: 6 of 6 runs of the compiler under test and 6 of 6 of GCC equal GCC run 1 in every frame and in the final state, 2400 frames, 645 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 84",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T092352Z-card-3f42250.log",
+  "sha256": "7a804620659dbe64887e191f6e64a7d0ed53c4c23f7d889dbcc8c5e560c5d206",
+  "bytes": 25956
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

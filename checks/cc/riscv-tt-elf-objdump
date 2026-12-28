@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Stands in for Tenstorrent's riscv-tt-elf-objdump when the compiler under test is clang. checks/cc/setup installs it.
+#
+# Why: SFPI's objdump learns from the ELF file which extensions it uses, and firmware built for the plain core does not name Tensix.
+# It then takes a Tensix word (.ttinsn) for the start of a longer instruction. It prints wrong instructions after it, and stops
+# with an internal error if a symbol follows too soon. GCC's programs can hit this too; it depends on where the code lies.
+#
+# `-d` goes to llvm-objdump, which is told that the core has Tensix. Everything else goes to SFPI's.
+# tt-lab searches the output for banned instructions in a pipe, where the exit code is lost and no output means nothing banned.
+# So a failure, an empty result or a word that nobody can read is said on stderr, which stops that build, and in the output.
+set -uo pipefail
+TC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+. "$TC/cc.conf"           # REF, TEST
+[ $# = 2 ] && [ "$1" = -d ] || exec "$(dirname "$REF")/riscv-tt-elf-objdump" "$@"
+bad() { echo "riscv-tt-elf-objdump (tt-llvm wrapper): $2: $1" | tee /dev/stderr; exit 1; }
+text=$("$(dirname "$TEST")/llvm-objdump" -d --mcpu=tt-bh-tensix "$2") || bad "llvm-objdump failed" "$2"
+grep -qE '^ *[0-9a-f]+: ' <<< "$text" || bad "no instructions" "$2"
+if unknown=$(grep -m1 '<unknown>' <<< "$text"); then bad "cannot read $unknown" "$2"; fi
+printf '%s\n' "$text"

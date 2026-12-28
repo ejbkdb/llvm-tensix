@@ -1,0 +1,59 @@
+{
+ "format": 1,
+ "check": "v4a",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/v4a_job.py work/out/HW/v4a/gcc-1 --card --full --files test_sfpu_binop_scalar.py,test_fast_tilize_full.py,test_eltwise_bcast_col_custom.py,test_fused.py,test_compressed_custom_mm.py,test_eltwise_unary_datacopy_tensor_shape.py,test_generalized_moe_gate.py,test_tilize_transition_reconfig.py,test_sfpu_logit_softcap.py,test_sum_reduce_scalar.py,test_sfpu_softmax_k.py,test_sfpu_reduce_multidim.py,test_sfpu_add_rsqrt.py,test_rope.py,test_sfpu_clamped_silu.py,test_pack_tiny_tile_block.py,test_sfpu_zero_pad.py,test_sfpu_gated_reduce.py,test_sfpu_sampling.py,test_unpack_reduce_col_tilizeA_strided.py,test_eltwise_unary_typecast.py,test_matmul_pack_untilize.py,test_sfpu_ternary.py,test_reduce_block_max.py,test_topk.py,test_ulp_budget_diff.py,test_sfpu_sdpa_exp_unclamped.py,test_sfpu_sdpa.py,test_topk_xl_split.py,test_tilize_calculate_untilize_L1.py,test_unpack_A_sdpa.py,test_sdpa_custom_mm.py,test_unpack_tilize.py,test_hadamard.py,test_mul_reduce_scalar_chunked.py,test_sfpu_comp_unary_threshold.py,test_unpack_tilize_uninit_descriptor.py,test_custom_mm_reuse_dest_srcb.py,test_experimental_reconfig_escape.py,test_top32_rm.py,test_sfpu_sparse_k_filter.py,test_csa_index_remap.py,test_set_dst_write_addr_offset.py,test_deepseek_moe_gate.py,test_dense_pack_untilize.py,test_transpose_dest.py,test_custom_mm_uninit_restore.py,test_pack_dest_bank.py,test_sfpu_sdpa_fw.py,test_topk_pack_supplied_indices.py",
+ "seed": null,
+ "started": "2026-12-28T00:08:39Z",
+ "seconds": 242.3,
+ "counts": {
+  "tests": 3608,
+  "passed": 3096,
+  "skipped": 512
+ },
+ "failures": [
+  "test_top32_rm.py::test_top32_rm_32bit_partial_chunk[formats:Float32->Float32-row_elements:160]: skipped, GCC passed: AssertionError: 32-bit branch, 160-element row (one 32-element chunk) / device: [17032.0, 17031.0, 17026.0, 17025.0, 17012.0, 17010.0, 17005.0, 16035.0, 15012.0, 14035.0, 13012.0, 12035.0, 11012.0, 10035.0, 9012.0, 8035.0, 7012.0, 6035.0, 5012.0, 4035.0, 3012.0, 2036.0, 2035.0, 2034.0, 2029.0, 2027."
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "6a3168502944d0afef35968460a2ef8341064911",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {}
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 4788
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "the reference results are those recorded in checks/v4/expected",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261228T000839Z-card-6a31685.log",
+  "sha256": "2f759ff85b84d5f4d3db37561d9f7f2283d433b300937953f6aecc85650c55a1",
+  "bytes": 644487
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "compilers.reference.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

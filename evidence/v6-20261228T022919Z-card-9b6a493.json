@@ -1,0 +1,46 @@
+{
+ "format": 1,
+ "check": "v6",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --kind v6 --check v6 --first 180 -v <home>/tt:/tbd:ro --name v6-llvm-brisc -- checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/gate-v6-gcc --gate work/out/HW/gate-v6-brisc --target card --notes 'LLVM builds brisc, GCC the rest' -- checks/v6/run.py --tbd /tbd --runs 1 --procs brisc",
+ "seed": null,
+ "started": "2026-12-28T02:29:19Z",
+ "seconds": 71.9,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 234
+ },
+ "failures": [
+  "FAIL test resident 1: ended with 1: TT_CLUSTER_NAME not set | /tmp/v6-009s7bzy/test/runtime/sfpi/compiler/bin/riscv-tt-elf-g++ -O2 -std=c++17 -ftt-nttp -ftt-constinit -ftt-consteval -ftt-no-dyninit -flto=1 -flto-partition=one -ffast-math -fno-finite-math-only -fsigned-zeros -fno-associative-math -fno-exceptions -fno-rtti -fno-use-cxa-atexit -g -MMD -Wall -Werror -Wno-error=deprecated-declarations -Wno-error=multistatement-macros -Wno-error=parentheses -Wno-error=unused-but-set-variable -Wno-unus",
+  "FAIL test stream 1: ended with 1: TT_CLUSTER_NAME not set | /tmp/v6-009s7bzy/test/runtime/sfpi/compiler/bin/riscv-tt-elf-g++ -O2 -std=c++17 -ftt-nttp -ftt-constinit -ftt-consteval -ftt-no-dyninit -flto=1 -flto-partition=one -ffast-math -fno-finite-math-only -fsigned-zeros -fno-associative-math -fno-exceptions -fno-rtti -fno-use-cxa-atexit -g -MMD -Wall -Werror -Wno-error=deprecated-declarations -Wno-error=multistatement-macros -Wno-error=parentheses -Wno-error=unused-but-set-variable -Wno-unused",
+  "FAIL the check ended with 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "9b6a4932a0042e401ee36cf1946901c791d3d178",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/gate-v6-gcc --gate work/out/HW/gate-v6-brisc --target card --notes LLVM builds brisc, GCC the rest -- checks/v6/run.py --tbd /tbd --runs 1 --procs brisc\nIts summary: V6 stream ref: fps [153.6], median 153.6, spread 0.0; device Mcyc per frame [8.781] | V6 ref: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 10 | V6 FAIL: 2 of 2 runs equal GCC run 1 in every frame and in the final state, 2400 frames, 70 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T022919Z-card-9b6a493.log",
+  "sha256": "9dc91436d48a6e1fb615c473eae95fd6e2bbdae3ada37c5ae0c14583b88d128a",
+  "bytes": 13243
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

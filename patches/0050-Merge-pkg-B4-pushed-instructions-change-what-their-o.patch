@@ -1,0 +1,526 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 01:41:54 -0700
+Subject: [PATCH] Merge pkg/B4: pushed instructions change what their opcode changes; ROW_MASK holds lanes off
+
+- [B4] A pushed instruction changes what its opcode changes, and SFPENCC does not undo ROW_MASK
+- [B4] Pin: SFPENCC does not turn on lanes that ROW_MASK holds off
+- [B4] mask/rows.ll: two paths, of which either can be the one that writes the configuration
+- [B4] Pin: a constant that is needed in all lanes behind a call is loaded behind it
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+index 5bfcf30634b3..28fcccf60038 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+@@ -114,6 +114,9 @@ class TTInst<bits<8> opcode, dag outs, dag ins, string opcodestr, string argstr>
+   bit TTUsesLanes = !ne(!size(!filter(r, Uses, !eq(r, LANEMASK))), 0);
+   bit TTChangesLanes = !ne(!size(!filter(r, Defs, !or(!eq(r, LANEMASK),
+                                                       !eq(r, MASKSTACK)))), 0);
++  bit TTTouchesStack = !ne(!size(!filter(r, !listconcat(Uses, Defs),
++                                         !eq(r, MASKSTACK))), 0);
++  bit TTChangesLaneConfig = !ne(!size(!filter(r, Defs, !eq(r, SFPCFG))), 0);
+   // The instructions for the configuration of the coprocessor.
+   bit TTConfig = !and(!ge(opcode, 0xb0), !le(opcode, 0xb8));
+ }
+@@ -170,18 +173,23 @@ def RISCVTensixInstrTable : GenericTable {
+   let PrimaryKeyName = "getTensixInstrInfo";
+ }
+ 
+-// The instruction that the program writes as a number, by the top byte of the
+-// word, and what it does to the lane mask with its stack. That is computed from
+-// Uses and Defs, so MOP, REPLAY and SFPLOADMACRO, which start other
+-// instructions, change everything.
++// What each instruction does to the lane mask, its stack and the configuration
++// of the lanes. For one that the program writes as a number it is found by the
++// top byte of the word, for an intrinsic by the instruction. All of it is
++// computed from Uses and Defs, so MOP, REPLAY and SFPLOADMACRO, which start
++// other instructions, change everything.
+ def RISCVTensixOpcodeTable : GenericTable {
+   let FilterClass = "TTInst";
+   let CppTypeName = "TensixOpcodeInfo";
+   let Fields = ["TTOpcode", "TTInstr", "TTUsesLanes", "TTChangesLanes",
+-                "TTConfig"];
++                "TTTouchesStack", "TTChangesLaneConfig", "TTConfig"];
+   let PrimaryKey = ["TTOpcode"];
+   let PrimaryKeyName = "getTensixOpcodeInfo";
+ }
++def getTensixOpcodeInfoOf : SearchIndex {
++  let Table = RISCVTensixOpcodeTable;
++  let Key = ["TTInstr"];
++}
+ 
+ // The assembler's instruction for each instruction of the compiler. The two
+ // tables around this one know only the former.
+diff --git a/llvm/lib/Target/RISCV/RISCVTensix.h b/llvm/lib/Target/RISCV/RISCVTensix.h
+index 549c5cec6ee3..89fb33cb4696 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensix.h
++++ b/llvm/lib/Target/RISCV/RISCVTensix.h
+@@ -106,13 +106,18 @@ struct TensixAccess {
+   uint16_t Modes;
+ };
+ 
+-/// An instruction that the program writes as a number, by the top byte of its
+-/// word, and what it does to the lane mask with its stack.
++/// What an instruction does to the lane mask. It is the same for an intrinsic
++/// and for the word of the instruction in the program.
+ struct TensixOpcodeInfo {
+   uint8_t TTOpcode;
+   unsigned Instr;
+   bool UsesLanes;
++  /// Writes the lane mask or its stack.
+   bool ChangesLanes;
++  /// Reads or writes the stack.
++  bool TouchesStack;
++  /// Writes the configuration of the lanes, which can hold lanes off too.
++  bool ChangesLaneConfig;
+   /// Reads or writes the configuration of the coprocessor.
+   bool IsConfig;
+ };
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index 4f51c1c75027..cf20ec77abcd 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -15,7 +15,7 @@
+ // by steps of the lane mask and has checked the rules of the mask. Leaves out:
+ // old values that are defined but that nobody reads later. They are kept.
+ //
+-// Spec: PAS-live, MSK-040 to MSK-048
++// Spec: PAS-live, MSK-040 to MSK-048, INS-SFPENCC, INS-SFPCONFIG
+ //
+ // Why the result is right
+ // =======================
+@@ -119,12 +119,35 @@
+ // 6. Instructions that the program gives to the coprocessor by hand. They come
+ //    as sfpi's ttinsn, as inline assembly, or as a store to the instruction
+ //    buffer, and can change the lanes like any other. RISCVTensixOpcodeTable
+-//    says which opcodes do. After one that does, or if the opcode is not known,
+-//    the mask has a new name that is a part of nothing known, so by 4 every old
+-//    value from before it stays. The depth of the stack is taken to be the
+-//    same: the compiler cannot follow a stack that it does not control.
+-//    A store whose address is not known may be one of them. Taking it for one
+-//    is always right. It can only keep an old value that nobody needs.
++//    says what each opcode does, for these and for the intrinsics. After one
++//    that changes the lanes, the current mask has a new name that is a part of
++//    nothing known, so by 4 every old value from before it stays.
++//      - Do the names of the entries in the stack stay valid? Yes, if the
++//        instruction touches neither the stack nor the configuration of the
++//        lanes: SFPSETCC, for example, writes only the flags of the lanes. The
++//        next SFPPOPC brings back the flags that its SFPPUSHC saved, whatever
++//        happened to them in between. So behind the v_endif the mask is the
++//        one from before the v_if, by name and in fact.
++//      - All others give new names to the whole stack: SFPPUSHC, SFPPOPC,
++//        SFPCONFIG, those that start other instructions, and a word whose
++//        opcode is not known. SFPCOMPC only reads the stack. It is treated like
++//        them, which is always right.
++//      - A store whose address is not known may give an instruction or not. If
++//        its word can change the lanes, everything gets a new name. That is
++//        always right. It can only keep an old value that nobody needs.
++//    The depth of the stack is taken to be the same: the compiler cannot follow
++//    a stack that it does not control.
++//
++// 7. All lanes on. A lane is off if ROW_MASK, a field of the configuration of
++//    the lanes, holds it off, or if flags are used and its flag is not set.
++//    SFPENCC 3, 10 sets all flags and does not touch ROW_MASK. So it does not
++//    turn on all lanes, but all that ROW_MASK leaves. That set has a name too,
++//    Full. It is the mask of all lanes at the start of the function: a function
++//    finds all lanes on (MSK-002), so ROW_MASK is 0 then. Whatever may write
++//    the configuration gives a new name to it, to the current mask and to the
++//    stack, because a name stands for the lanes that are really on. All this is
++//    the same for the intrinsic and for its word 0x8a00300a. SFPENCC with other
++//    operands can turn lanes off, and is an instruction as in 6.
+ //
+ //===----------------------------------------------------------------------===//
+ 
+@@ -178,24 +201,71 @@ static uint64_t getConstantArg(const IntrinsicInst &II, unsigned Arg) {
+   return C ? C->getZExtValue() : ~0ull;
+ }
+ 
+-/// What the instruction with the word \p Word does, or null if its opcode, the
+-/// top byte, is not known. It has to be known on every path.
+-static const TensixOpcodeInfo *getWordInfo(const Value *Word,
+-                                           const DataLayout &DL) {
+-  if (!Word->getType()->isIntegerTy(32))
+-    return nullptr;
+-  KnownBits Top = computeKnownBits(Word, DL).extractBits(8, 24);
++/// What is known on every path about the word \p Word of an instruction.
++static KnownBits getWordBits(const Value *Word, const DataLayout &DL) {
++  return Word->getType()->isIntegerTy(32) ? computeKnownBits(Word, DL)
++                                          : KnownBits(32);
++}
++
++/// What the instruction with this word does, or null if its opcode, the top
++/// byte, is not known.
++static const TensixOpcodeInfo *getWordInfo(const KnownBits &Word) {
++  KnownBits Top = Word.extractBits(8, 24);
+   return Top.isConstant()
+              ? getTensixOpcodeInfo(Top.getConstant().getZExtValue())
+              : nullptr;
+ }
+ 
+-/// The effect of an instruction that the program writes as a number, however it
+-/// does that. \p Info is null if the instruction is not known.
+-static MaskEffect getWordEffect(const TensixOpcodeInfo *Info) {
+-  if (!Info || Info->ChangesLanes)
+-    return MaskEffect::Clobbers;
+-  return Info->UsesLanes ? MaskEffect::Uses : MaskEffect::None;
++namespace {
++/// What an instruction does to the mask, and which other names of masks do not
++/// hold behind it if it is one of MaskEffect::Clobbers. Point 6 above.
++struct LaneChange {
++  MaskEffect Effect;
++  bool Stack = false;
++  bool Config = false;
++};
++} // namespace
++
++/// An instruction that changes the lanes in a way that nobody follows. \p Info
++/// is null if it is not known.
++static LaneChange getClobber(const TensixOpcodeInfo *Info) {
++  return {MaskEffect::Clobbers, !Info || Info->TouchesStack,
++          !Info || Info->ChangesLaneConfig};
++}
++
++/// Whether SFPENCC with these operands sets the flags of all lanes. Point 7
++/// above.
++/// Spec: BLT-sfpencc, INS-SFPENCC
++static bool setsAllFlags(uint64_t Imm, uint64_t Mode) {
++  return Imm == 3 && Mode == 10;
++}
++
++/// What an instruction does that the program writes as a number, however it
++/// does that.
++static LaneChange getWordChange(const KnownBits &Word) {
++  const TensixOpcodeInfo *Info = getWordInfo(Word);
++  if (!Info)
++    return getClobber(nullptr);
++  if (!Info->ChangesLanes)
++    return {Info->UsesLanes ? MaskEffect::Uses : MaskEffect::None};
++  // The fields between the mode and the immediate must be 0, as in the
++  // instruction that the compiler writes.
++  if (Info->Instr == SFPENCC && Word.isConstant()) {
++    uint64_t W = Word.getConstant().getZExtValue();
++    if (!(W & 0xff0) && setsAllFlags(W >> 12 & 0xfff, W & 0xf))
++      return {MaskEffect::Enables};
++  }
++  return getClobber(Info);
++}
++
++/// What two instructions do together that follow each other.
++static LaneChange getBoth(LaneChange A, LaneChange B) {
++  if (A.Effect == MaskEffect::None)
++    return B;
++  if (B.Effect == MaskEffect::None ||
++      (A.Effect == MaskEffect::Uses && B.Effect == MaskEffect::Uses))
++    return A;
++  return {MaskEffect::Clobbers, A.Stack || B.Stack, A.Config || B.Config};
+ }
+ 
+ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+@@ -254,9 +324,8 @@ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+                                       : MaskEffect::Clobbers;
+   case Intrinsic::riscv_tt_sfppopc:
+     return getConstantArg(II, 0) == 0 ? MaskEffect::Pops : MaskEffect::Clobbers;
+-  // Spec: BLT-sfpencc
+   case Intrinsic::riscv_tt_sfpencc:
+-    return getConstantArg(II, 0) == 10 && getConstantArg(II, 1) == 3
++    return setsAllFlags(getConstantArg(II, 1), getConstantArg(II, 0))
+                ? MaskEffect::Enables
+                : MaskEffect::Clobbers;
+ 
+@@ -267,8 +336,6 @@ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+     uint64_t Reg = getConstantArg(II, II.arg_size() - 1);
+     return Reg >= 11 && Reg <= 14 ? MaskEffect::Uses : MaskEffect::Clobbers;
+   }
+-  case Intrinsic::riscv_tt_ttinsn:
+-    return getWordEffect(getWordInfo(II.getArgOperand(1), II.getDataLayout()));
+   case Intrinsic::riscv_tt_ttreplay:
+     return MaskEffect::Clobbers;
+   default:
+@@ -276,10 +343,24 @@ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+   }
+ }
+ 
++static LaneChange getIntrinsicChange(const IntrinsicInst &II) {
++  if (II.getIntrinsicID() == Intrinsic::riscv_tt_ttinsn)
++    return getWordChange(getWordBits(II.getArgOperand(1), II.getDataLayout()));
++  MaskEffect Effect = getIntrinsicEffect(II);
++  if (Effect != MaskEffect::Clobbers)
++    return {Effect};
++  const TensixIntrinsicInfo *Info = getTensixIntrinsicInfo(II.getIntrinsicID());
++  if (!Info)
++    return getClobber(nullptr);
++  const TensixBaseInstr *Base = getTensixBaseInstr(Info->Instr);
++  return getClobber(getTensixOpcodeInfoOf(Base ? Base->Base : Info->Instr));
++}
++
+ /// What inline assembly does that consists only of `.ttinsn` with a constant.
+ /// Everything else is not understood.
+-static MaskEffect getAsmEffect(const CallBase &CB, const InlineAsm &Asm) {
+-  MaskEffect Effect = MaskEffect::None;
++static LaneChange getAsmChange(const CallBase &CB, const InlineAsm &Asm) {
++  const LaneChange Unknown = getClobber(nullptr);
++  LaneChange Change = {MaskEffect::None};
+   SmallVector<StringRef, 4> Lines;
+   SplitString(Asm.getAsmString(), Lines, "\n;");
+   for (StringRef Line : Lines) {
+@@ -287,31 +368,28 @@ static MaskEffect getAsmEffect(const CallBase &CB, const InlineAsm &Asm) {
+     if (Line.empty())
+       continue;
+     if (!Line.consume_front(".ttinsn") || Line.ltrim() == Line)
+-      return MaskEffect::Clobbers;
++      return Unknown;
+     Line = Line.ltrim();
+     uint32_t Word;
+     unsigned Operand;
+     if (Line.consume_front("$")) {
+       // $0 or ${0:c}. An output would come first in the numbers.
+       if (Line.consume_front("{") && !Line.consume_back(":c}"))
+-        return MaskEffect::Clobbers;
++        return Unknown;
+       if (Line.getAsInteger(10, Operand) || !CB.getType()->isVoidTy() ||
+           Operand >= CB.arg_size())
+-        return MaskEffect::Clobbers;
++        return Unknown;
+       auto *C = dyn_cast<ConstantInt>(CB.getArgOperand(Operand));
+       if (!C)
+-        return MaskEffect::Clobbers;
++        return Unknown;
+       Word = C->getValue().zextOrTrunc(32).getZExtValue();
+     } else if (Line.getAsInteger(0, Word)) {
+-      return MaskEffect::Clobbers;
++      return Unknown;
+     }
+-    MaskEffect One = getWordEffect(getTensixOpcodeInfo(Word >> 24));
+-    if (One == MaskEffect::Clobbers)
+-      return One;
+-    if (One == MaskEffect::Uses)
+-      Effect = One;
++    Change = getBoth(
++        Change, getWordChange(KnownBits::makeConstant(APInt(32, Word))));
+   }
+-  return Effect;
++  return Change;
+ }
+ 
+ /// The part of the chip that \p Store writes to.
+@@ -350,7 +428,7 @@ bool RISCVTensix::pushesWithoutState(const StoreInst &Store,
+   if (!mayPush(Store))
+     return false;
+   const TensixOpcodeInfo *Info =
+-      getWordInfo(Store.getValueOperand(), Store.getDataLayout());
++      getWordInfo(getWordBits(Store.getValueOperand(), Store.getDataLayout()));
+   if (!Info || Info->IsConfig)
+     return false;
+   const MCInstrDesc &Desc = MII.get(Info->Instr);
+@@ -360,28 +438,40 @@ bool RISCVTensix::pushesWithoutState(const StoreInst &Store,
+   });
+ }
+ 
+-MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
+-  if (auto *Store = dyn_cast<StoreInst>(&I)) {
+-    if (!mayPush(*Store))
+-      return MaskEffect::None;
+-    return getWordEffect(
+-        getWordInfo(Store->getValueOperand(), Store->getDataLayout()));
+-  }
++static LaneChange getStoreChange(const StoreInst &Store) {
++  if (!mayPush(Store))
++    return {MaskEffect::None};
++  LaneChange Change = getWordChange(
++      getWordBits(Store.getValueOperand(), Store.getDataLayout()));
++  if (Change.Effect == MaskEffect::None || Change.Effect == MaskEffect::Uses ||
++      getAddressKind(Store) == AddressKind::Buffer)
++    return Change;
++  // Nobody knows whether this one reaches the coprocessor.
++  return getClobber(nullptr);
++}
++
++static LaneChange getLaneChange(const Instruction &I) {
++  if (auto *Store = dyn_cast<StoreInst>(&I))
++    return getStoreChange(*Store);
+   auto *CB = dyn_cast<CallBase>(&I);
+   if (!CB)
+-    return MaskEffect::None;
++    return {MaskEffect::None};
+   if (isTensixIntrinsic(I))
+-    return getIntrinsicEffect(cast<IntrinsicInst>(I));
++    return getIntrinsicChange(cast<IntrinsicInst>(I));
+   if (isa<IntrinsicInst>(I))
+-    return MaskEffect::None;
++    return {MaskEffect::None};
+   // Nothing follows a call that does not return.
+   if (CB->doesNotReturn() ||
+       CB->getMemoryEffects().getModRef(IRMemLocation::TargetMem0) ==
+           ModRefInfo::NoModRef)
+-    return MaskEffect::None;
++    return {MaskEffect::None};
+   if (auto *Asm = dyn_cast<InlineAsm>(CB->getCalledOperand()))
+-    return getAsmEffect(*CB, *Asm);
+-  return MaskEffect::Calls;
++    return getAsmChange(*CB, *Asm);
++  return {MaskEffect::Calls};
++}
++
++MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
++  return getLaneChange(I).Effect;
+ }
+ 
+ //===----------------------------------------------------------------------===//
+@@ -390,7 +480,7 @@ MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
+ 
+ // What a name stands for at the place that defines it. Entries of the stack
+ // come after these.
+-enum : unsigned { SlotCurrent, SlotBottom, SlotStack };
++enum : unsigned { SlotCurrent, SlotBottom, SlotFull, SlotStack };
+ 
+ LaneMasks::Mask *LaneMasks::getMask(const void *Place, unsigned Slot) {
+   Mask *&M = ByPlace[{Place, Slot}];
+@@ -445,7 +535,7 @@ LaneMasks::LaneMasks(const Function &F) {
+       Flow Now;
+       if (BB->isEntryBlock())
+         // Spec: MSK-002
+-        Now.Current = Now.Bottom = &All;
++        Now.Current = Now.Bottom = Now.Full = &All;
+       else
+         Now = merge(*BB, Outs);
+       Ins[BB] = Now;
+@@ -476,6 +566,7 @@ LaneMasks::LaneMasks(const Function &F) {
+         };
+         Compare(Out.Current, In.Current, SlotCurrent);
+         Compare(Out.Bottom, In.Bottom, SlotBottom);
++        Compare(Out.Full, In.Full, SlotFull);
+         for (unsigned I = 0, E = In.Stack.size(); I != E; ++I)
+           Compare(Out.Stack[I].Saved, In.Stack[I].Saved, SlotStack + I);
+       }
+@@ -508,6 +599,8 @@ LaneMasks::merge(const BasicBlock &BB,
+         In.Current = join(BB, SlotCurrent);
+       if (Out.Bottom != In.Bottom)
+         In.Bottom = join(BB, SlotBottom);
++      if (Out.Full != In.Full)
++        In.Full = join(BB, SlotFull);
+       for (unsigned I = 0, E = In.Stack.size(); I != E; ++I)
+         if (Out.Stack[I].Saved != In.Stack[I].Saved)
+           In.Stack[I].Saved = join(BB, SlotStack + I);
+@@ -525,6 +618,8 @@ LaneMasks::merge(const BasicBlock &BB,
+     In.Current = join(BB, SlotCurrent);
+   if (Joins.contains({&BB, SlotBottom}))
+     In.Bottom = join(BB, SlotBottom);
++  if (Joins.contains({&BB, SlotFull}))
++    In.Full = join(BB, SlotFull);
+   for (unsigned I = 0, E = In.Stack.size(); I != E; ++I)
+     if (Joins.contains({&BB, SlotStack + I}))
+       In.Stack[I].Saved = join(BB, SlotStack + I);
+@@ -543,7 +638,8 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+     return;
+   }
+ 
+-  MaskEffect Effect = getMaskEffect(I);
++  LaneChange Change = getLaneChange(I);
++  MaskEffect Effect = Change.Effect;
+   if (Effect == MaskEffect::None)
+     return;
+   if (Now.Mismatch) {
+@@ -555,7 +651,8 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+     if (auto *Store = dyn_cast<StoreInst>(&I);
+         Store &&
+         (getAddressKind(*Store) != AddressKind::Buffer ||
+-         !getWordInfo(Store->getValueOperand(), Store->getDataLayout()))) {
++         !getWordInfo(getWordBits(Store->getValueOperand(),
++                                  Store->getDataLayout())))) {
+       States[&I] = State();
+       return;
+     }
+@@ -567,7 +664,7 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+ 
+   bool IsEmpty = Now.Stack.empty();
+   const Mask *Top = IsEmpty ? Now.Bottom : Now.Stack.back().Saved;
+-  States[&I] = {Now.Current, Top, unsigned(Now.Stack.size())};
++  States[&I] = {Now.Current, Top, unsigned(Now.Stack.size()), Now.Full};
+ 
+   auto Define = [&](const Mask *Parent) {
+     Mask *M = getMask(&I, SlotCurrent);
+@@ -610,7 +707,7 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+     Now.Stack.pop_back();
+     return;
+   case MaskEffect::Enables:
+-    Now.Current = &All;
++    Now.Current = Now.Full;
+     return;
+   case MaskEffect::Clobbers:
+     if (IsEmpty && isTensixIntrinsic(I)) {
+@@ -620,6 +717,10 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+         fail(&I, "changes the top of the mask stack outside of a v_if");
+     }
+     Now.Current = unknown(I, SlotCurrent);
++    if (Change.Config)
++      Now.Full = unknown(I, SlotFull);
++    if (!Change.Stack && !Change.Config)
++      return;
+     Now.Bottom = unknown(I, SlotBottom);
+     for (unsigned N = 0, E = Now.Stack.size(); N != E; ++N)
+       Now.Stack[N].Saved = unknown(I, SlotStack + N);
+@@ -636,8 +737,9 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+       return;
+     }
+     // The callee finds all lanes on and leaves them on (MSK-002). No vector
+-    // value lives across the call.
+-    Now.Current = Now.Bottom = &All;
++    // value lives across the call. It need not undo what this function has done
++    // to the configuration.
++    Now.Current = Now.Bottom = Now.Full;
+     return;
+   }
+   }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.h b/llvm/lib/Target/RISCV/RISCVTensixLanes.h
+index 8c81a54567d9..abfd86b9bda4 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.h
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.h
+@@ -50,9 +50,10 @@ enum class MaskEffect {
+   Complements,
+   Pushes,
+   Pops,
+-  /// Turns all lanes on.
++  /// Turns on all lanes that the configuration of the lanes does not hold off.
+   Enables,
+-  /// Anything, but the depth of the stack stays.
++  /// Anything, but the depth of the stack stays. LaneMasks knows for some that
++  /// the entries of the stack stay too.
+   Clobbers,
+   /// A call that may run vector code.
+   Calls,
+@@ -91,6 +92,10 @@ public:
+     /// What SFPCOMPC works against. With an empty stack this is not an entry.
+     const Mask *Top = nullptr;
+     unsigned Depth = 0;
++    /// What SFPENCC 3, 10 turns on: the lanes that the configuration does not
++    /// hold off. The mask of all lanes, unless the function may have changed
++    /// the configuration.
++    const Mask *Full = nullptr;
+ 
+     bool operator==(const State &O) const {
+       return Current == O.Current && Top == O.Top && Depth == O.Depth;
+@@ -139,6 +144,8 @@ private:
+     const Mask *Current = nullptr;
+     /// What the top counts as if the stack is empty.
+     const Mask *Bottom = nullptr;
++    /// See State.
++    const Mask *Full = nullptr;
+     SmallVector<Level, MaxDepth> Stack;
+     /// Paths with different depths meet here. The push of the level that only
+     /// some of them have.
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+index 44fe712685ef..4023b6f3a936 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+@@ -555,8 +555,10 @@ public:
+         case MaskEffect::Pops:
+           S.After = Now.Depth && IsAll(Now.Top);
+           break;
++        // The callee leaves on what it has found (MSK-002).
++        case MaskEffect::Calls:
+         case MaskEffect::Enables:
+-          S.After = true;
++          S.After = IsAll(Now.Full);
+           break;
+         // Whatever else changes the mask can have turned lanes off.
+         default:

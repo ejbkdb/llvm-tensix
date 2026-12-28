@@ -1,0 +1,79 @@
+{
+ "format": 1,
+ "check": "v5",
+ "result": "fail",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --full",
+ "seed": null,
+ "started": "2026-12-28T01:42:32Z",
+ "seconds": 105.0,
+ "counts": {
+  "inkling": 4140,
+  "qwen": 6808,
+  "recursive_tbd": 4,
+  "ttlab": 12
+ },
+ "failures": [
+  "ttlab: make.py: Built '/tmp/v5-se342cym/ttlab/_out/brisc_qwen38_prefill.bin'. / Built '/tmp/v5-se342cym/ttlab/_out/brisc_qwen38_batch_mtp.elf'. / Built '/tmp/v5-se342cym/ttlab/_out/brisc_qwen38_batch_mtp.bin'.",
+  "inkling/glue_step/10630800339900883909/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/11990946656736803039/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/12482541455829871109/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/13174378622330873413/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/13772611815232127468/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/13927352156854800089/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/14706239106368771492/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/16092185802163141914/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/17684813292353199818/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in fun",
+  "inkling/glue_step/2928093018079616687/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/4942042434395612872/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/5584743600920639282/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/5728524165179474107/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/8568524465270759723/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/8852626111722686498/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/910582939530566385/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in funct",
+  "inkling/glue_step/9527995865736308952/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "inkling/glue_step/9654235786040075329/trisc1: link: ld.lld: error: <unknown>:0:0: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_lib.h:944:12: in function _Z11kernel_mainv void (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-inkling/include/sfpi_classes.h:100:9: in func",
+  "recursive_tbd/k22_c/16/trisc1: link: ld.lld: error: /opt/venv/lib/python3.10/site-packages/ttnn/tt_metal/tt-llk/tt_llk_blackhole/common/inc/cmath_common.h:282:9: in function _start i32 (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory ld.lld: error: tc-recursive_tbd/include/sfpi_classes.h:224:14: in function _start i32 (): more vector values are needed at the same time than there are registers (8), and they cannot be stored in me",
+  "ttlab/brisc_qwen38_batch_mtp: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_vc: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_decode_vc: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_batch_mtp_vc: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_prefill_vc: did not build or failed its own checks"
+ ],
+ "ids": [
+  "REQ-008",
+  "REQ-014"
+ ],
+ "repo": {
+  "commit": "31d9d30b5fcf4d872f338d658b2a719be1714127",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "1bc2c722bbfb37fd2d91e695790aefa433045efd",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "7a40bbd2d3c47347e56af01f0403d2a4868dfb2cf214797aa250edaba0125f6f",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 10964
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; qwen: 6809 programs, 6809 selected, 6808 built, 1 exact duplicates; recursive_tbd: 5 programs built; size: 31581752 bytes, GCC 28866604 (1.094); compilers: 10952 by clang version 24.0.0git; ttlab: 12 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T014232Z-none-31d9d30.log",
+  "sha256": "c9ca0b2f47bfdbc7319aa06416a404e0c4df7e4438d539f5fdb0e5734afc5df7",
+  "bytes": 9951
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

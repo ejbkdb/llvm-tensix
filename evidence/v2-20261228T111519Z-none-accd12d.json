@@ -1,0 +1,56 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "pass",
+ "target": "none",
+ "package": "B5",
+ "command": "python3 checks/v2/run.py --cc work/llvm/B5/build/bin/clang++ --mode llvm --ir",
+ "seed": 1,
+ "started": "2026-12-28T11:15:19Z",
+ "seconds": 0.6,
+ "counts": {
+  "tests judged by effect": 108,
+  "errors not come yet after LLVM IR": 8,
+  "accepted or rejected as they say": 107,
+  "accepted by decision": 1
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "accd12d4faefe312388342105caa556fbe51abfe",
+  "branch": "pkg/B5",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d814b8df6fda9e9bdf34c829b891925bcac39a04",
+  "branch": "pkg/B5",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 106
+   }
+  },
+  "test": {
+   "program": "work/llvm/B5/build/bin/clang++",
+   "sha256": "f1ce4a01e5467fadefc40f22d736ff38fff45c807fca0c5ddcb98170f77303af",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "mode llvm, parts accept, tests *",
+ "log": {
+  "name": "v2-20261228T111519Z-none-accd12d.log",
+  "sha256": "ce91e378ce0d755b70bd95ad8e0e654490acd80c72600a6b70f1ce9793ae1f37",
+  "bytes": 520
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "ids": "the check named no IDs"
+ }
+}

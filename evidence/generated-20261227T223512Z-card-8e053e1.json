@@ -1,0 +1,81 @@
+{
+ "format": 1,
+ "check": "generated",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/generated.py --profile card --count 1000 --seed 42",
+ "seed": 42,
+ "started": "2026-12-27T22:35:12Z",
+ "seconds": 60.1,
+ "counts": {
+  "same": 924,
+  "both wrong": 31,
+  "refused": 45
+ },
+ "failures": [
+  "card_l4_d6_b57e789d6e4d: both wrong both give dst_reg[35] lane 2: 00000001, not 00000002",
+  "card_l3_d6_63b3f687c3de: both wrong both give dst_reg[40] lane 0: 1f800000, not 28000000",
+  "card_l3_d6_bbb8d84d1a98: both wrong both give dst_reg[58] lane 1: 96850000, not 16850000",
+  "card_l6_d6_a8834b5001b1: both wrong both give dst_reg[58] lane 2: ff800000, not 7f800000",
+  "card_l5_d6_3e12a87bf879: both wrong both give dst_reg[52] lane 15: d5db000a, not 55db0008",
+  "card_l5_d6_c955f02ffd20: both wrong both give dst_reg[60] lane 1: 40400000, not c0400000",
+  "card_l2_d6_8a59d47a391b: both wrong both give dst_reg[56] lane 0: 40800000, not 40000000",
+  "card_l1_d6_9892037ae64c: both wrong both give dst_reg[32] lane 0: 44d7538d, not 44d775a0",
+  "card_l5_d6_6a7cb24ab3f4: both wrong both give dst_reg[57] lane 0: 40000000, not 40692e59",
+  "card_l5_d6_f1483566ee90: both wrong both give dst_reg[4] lane 0: 47800000, not 48800000",
+  "card_l2_d6_a4bcb7966320: both wrong both give dst_reg[37] lane 0: 7f800000, not 7fc00000",
+  "card_l3_d6_d8599b2ce865: both wrong both give dst_reg[56] lane 0: 3f7f0000, not 7fff0000",
+  "card_l4_d6_98a355902dc0: both wrong both give dst_reg[56] lane 19: 4093efed, not c093efed",
+  "card_l1_d6_b68b8f036d91: both wrong both give dst_reg[0] lane 0: dec00745, not 5ec00745",
+  "card_l7_d6_5d989b9eb1e4: both wrong both give dst_reg[9] lane 1: 7ffffff9, not 7fc00000",
+  "card_l2_d6_e8a717131f1e: both wrong both give dst_reg[47] lane 0: fffffffd, not 7ffffffd",
+  "card_l2_d6_268f5a9fb19d: both wrong both give dst_reg[43] lane 1: 500500fc, not 50050000",
+  "card_l3_d6_56dd3dbc18c9: both wrong both give dst_reg[56] lane 26: 41000000, not 41040000",
+  "card_l6_d6_76e4c1f0741d: both wrong both give dst_reg[36] lane 0: 4248a041, not 42260000",
+  "card_l2_d6_1e9a0fc7e77c: both wrong both give dst_reg[42] lane 0: 40000000, not 40400000",
+  "card_l1_d6_4cbf76844a82: both wrong both give dst_reg[33] lane 0: 408c17e0, not 41460c70",
+  "card_l5_d6_a08f97f146fb: both wrong both give dst_reg[6] lane 0: c0400000, not 40400000",
+  "card_l3_d6_6508464eb4db: both wrong both give dst_reg[52] lane 1: ff800801, not 7f800000",
+  "card_l1_d6_ca199f849a14: both wrong both give dst_reg[44] lane 0: 0b00e4c4, not 0b000000",
+  "card_l4_d6_7e81bb940695: both wrong both give dst_reg[59] lane 0: c0046968, not c5c5a7c4",
+  "card_l5_d6_25ca6b29ed65: both wrong both give dst_reg[58] lane 2: 00000000, not 0000007f",
+  "card_l6_d6_ac26ffe7db6d: both wrong both give dst_reg[44] lane 0: ff800000, not 80000000",
+  "card_l2_d6_3584e1814d06: both wrong both give dst_reg[56] lane 0: 7fc00000, not 7f800000",
+  "card_l3_d6_53827f6cb378: both wrong both give dst_reg[14] lane 0: d670e000, not 5670e000",
+  "card_l2_d6_e37cadbe9338: both wrong both give dst_reg[51] lane 2: df820200, not df7c0400",
+  "card_l5_d6_50094e2e91e5: both wrong both give dst_reg[57] lane 0: 0013b47e, not 000b1644"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "8e053e18862d2891de6a39ca865375427ba6edf6",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 955
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "generated-20261227T223512Z-card-8e053e1.log",
+  "sha256": "d8d6c47e4aa471431c2da20c70c1b93d091ec79381334b53a1c69b3971aa7b61",
+  "bytes": 6834
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

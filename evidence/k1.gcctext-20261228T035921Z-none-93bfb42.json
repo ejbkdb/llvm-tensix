@@ -1,0 +1,47 @@
+{
+ "format": 2,
+ "check": "k1.gcctext",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/K1/gcctext.py --test",
+ "seed": null,
+ "started": "2026-12-28T03:59:21Z",
+ "seconds": 2.6,
+ "counts": {
+  "files_ours": 976,
+  "files_gcc": 234,
+  "runs_gcc": 157094,
+  "planted": 448,
+  "found": 448
+ },
+ "failures": [],
+ "ids": [
+  "ADR-002",
+  "REQ-019"
+ ],
+ "repo": {
+  "commit": "93bfb427399ea0f0b6ab4fe1a73e1587cffb2d98",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "b3577582862b43844c1b63b728d7f55401c6c157",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": null,
+ "log": {
+  "name": "k1.gcctext-20261228T035921Z-none-93bfb42.log",
+  "sha256": "85d57ff74bdae1461330fccea40159dec785ee185d412834bf6081fd2067d73e",
+  "bytes": 111
+ },
+ "missing": {
+  "image": "a container cannot read its own image ID and TTLLVM_IMAGE_ID is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

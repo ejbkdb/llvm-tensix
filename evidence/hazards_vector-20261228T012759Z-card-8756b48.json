@@ -1,0 +1,77 @@
+{
+ "format": 1,
+ "check": "hazards_vector",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/vector.py --card --rows HAZ-066",
+ "seed": 1,
+ "started": "2026-12-28T01:27:59Z",
+ "seconds": 2.7,
+ "counts": {
+  "pairs": 9,
+  "pairs_not_run": 0,
+  "cases": 72,
+  "cases_with_the_wait": 18,
+  "cases_without_it_that_went_wrong": 0
+ },
+ "failures": [
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: pushed, nothing between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: pushed, 1 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: pushed, 3 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: pushed, STALLWAIT between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: replayed, nothing between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: replayed, 1 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: replayed, 3 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows the second does not write: replayed, STALLWAIT between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: pushed, nothing between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: pushed, 1 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: pushed, 3 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: pushed, STALLWAIT between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: replayed, nothing between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: replayed, 1 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: replayed, 3 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to Dst, UNPACR to SrcA, rows it writes: replayed, STALLWAIT between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: pushed, nothing between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: pushed, 1 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: pushed, 3 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: pushed, STALLWAIT between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: replayed, nothing between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: replayed, 1 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: replayed, 3 NOP between: no lane can show a difference",
+  "HAZ-066: UNPACR of 128 words to SrcA, UNPACR to Dst: replayed, STALLWAIT between: no lane can show a difference"
+ ],
+ "ids": [
+  "HAZ-066"
+ ],
+ "repo": {
+  "commit": "8756b48f718ffb25fef17fcdbb368aa0ce223301",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 18
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_vector-20261228T012759Z-card-8756b48.log",
+  "sha256": "ecec2781c7dea301d4e4808324630e06b1692ded6bdada09b005af3cbe81b043",
+  "bytes": 11659
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:35:38 -0700
+Subject: [PATCH] [RISCV] Keep the move of an old value at its lane mask on Tensix
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
+index 62a2faaebbc5..b41ff298cdc0 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
+@@ -117,6 +117,7 @@ bool RISCVDAGToDAGISel::selectTensixByTable(SDNode *Node,
+   };
+   bool HasResult = Node->getNumValues() == 2;
+   unsigned Opcode = Info.Instr;
++  SDValue Chain = Node->getOperand(0);
+ 
+   // The immediate.
+   SDValue Imm, Field;
+@@ -170,13 +171,17 @@ bool RISCVDAGToDAGISel::selectTensixByTable(SDNode *Node,
+   if (Info.Src != TensixIntrinsicInfo::NoOperand) {
+     SDValue Src = selectTensixVector(Arg(Info.Src));
+     // The instruction keeps what the source has in the lanes that are off. Put
+-    // the old value there first.
++    // the old value there first. The move runs under the same lane mask, so it
++    // needs a chain too: without one, equal moves on both sides of a change of
++    // the mask would become a single one.
+     // Spec: MSK-046
+-    if (!NoResult && Old && !Old.isUndef() && Old != Src)
+-      Src = SDValue(CurDAG->getMachineNode(RISCV::SFPMOV_CG, DL,
+-                                           Src.getValueType(), Old, Src,
+-                                           Constant(0)),
+-                    0);
++    if (!NoResult && Old && !Old.isUndef() && Old != Src) {
++      SDNode *Move = CurDAG->getMachineNode(
++          RISCV::SFPMOV_CG, DL, CurDAG->getVTList(Src.getValueType(), MVT::Other),
++          {Old, Src, Constant(0), Chain});
++      Src = SDValue(Move, 0);
++      Chain = SDValue(Move, 1);
++    }
+     Ops.push_back(Src);
+   } else if (Old) {
+     Ops.push_back(selectTensixVector(Old));
+@@ -226,7 +231,7 @@ bool RISCVDAGToDAGISel::selectTensixByTable(SDNode *Node,
+   if (NoResult)
+     Ops.insert(Ops.end() - 1, Constant(0));
+ 
+-  Ops.push_back(Node->getOperand(0));
++  Ops.push_back(Chain);
+ 
+   SmallVector<EVT, 3> VTs;
+   if (HasResult && !NoResult)

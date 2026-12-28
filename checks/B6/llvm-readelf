@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# tools/link/helpers.sh looks for it next to the compiler, and no-waits is in this folder.
+exec "$LLVM_BUILD/bin/llvm-readelf" "$@"

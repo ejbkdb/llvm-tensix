@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 21:17:34 -0700
+Subject: [PATCH] Merge pkg/B4: the lanes analysis sees instructions that are pushed by a store
+
+- [B4] [RISCV] A store that gives the coprocessor an instruction can change the lanes on Tensix
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index b800a23b0bc8..b1131058ed7a 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -116,6 +116,15 @@
+ //    the assignment. Then %old gets one the other way, and all bits stay in
+ //    place.
+ //
++// 6. Instructions that the program gives to the coprocessor by hand. They come
++//    as sfpi's ttinsn, as inline assembly, or as a store to the instruction
++//    buffer, and can change the lanes like any other. After one of them the mask
++//    has a new name that is a part of nothing known, so by 4 every old value
++//    from before it stays. The depth of the stack is taken to be the same: the
++//    compiler cannot follow a stack that it does not control.
++//    A store whose address is not known may be one of them. Taking it for one is
++//    always right. It can only keep an old value that nobody needs.
++//
+ //===----------------------------------------------------------------------===//
+ 
+ #include "RISCVTensixLanes.h"
+@@ -236,7 +245,33 @@ static MaskEffect getIntrinsicEffect(const IntrinsicInst &II) {
+   }
+ }
+ 
++/// True if \p Store may give the coprocessor an instruction. The macros TT_ of
++/// Tenstorrent's library push theirs into the instruction buffer like that. A
++/// store to an address that is not known counts if it is volatile. The pass that
++/// inserts waits has the same rule for machine instructions, in readInstr().
++/// Spec: ADR-015
++static bool mayPush(const StoreInst &Store) {
++  const DataLayout &DL = Store.getDataLayout();
++  // The buffer takes whole words.
++  if (DL.getTypeStoreSize(Store.getValueOperand()->getType()) < 4)
++    return false;
++  SmallPtrSet<const Value *, 8> Seen;
++  switch (classifyAddress(Store.getPointerOperand(), DL, Seen).first) {
++  case AddressKind::Buffer:
++    return true;
++  case AddressKind::Unknown:
++    return Store.isVolatile();
++  case AddressKind::Elsewhere:
++  case AddressKind::Config:
++  case AddressKind::Sync:
++    return false;
++  }
++  llvm_unreachable("covered switch");
++}
++
+ MaskEffect RISCVTensix::getMaskEffect(const Instruction &I) {
++  if (auto *Store = dyn_cast<StoreInst>(&I))
++    return mayPush(*Store) ? MaskEffect::Clobbers : MaskEffect::None;
+   auto *CB = dyn_cast<CallBase>(&I);
+   if (!CB)
+     return MaskEffect::None;
+@@ -418,6 +453,12 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+   if (Effect == MaskEffect::None)
+     return;
+   if (Now.Mismatch) {
++    // A store does not depend on the lanes. Whether it changes them does not
++    // matter as long as nothing that does comes after it.
++    if (isa<StoreInst>(I)) {
++      States[&I] = State();
++      return;
++    }
+     // Spec: MSK-060, MSK-067
+     fail(Now.Mismatch, "control flow leaves or enters this v_if");
+     States[&I] = State();

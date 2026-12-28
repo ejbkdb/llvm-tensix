@@ -1,0 +1,347 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 18:56:50 -0700
+Subject: [PATCH] Merge pkg/B2: inlining limits for programs without the coprocessor, small data, null instruction pointer
+
+- [B2] [Inline] Let a target limit the inlining threshold, and do so on Blackhole
+- [B2] [RISCV] Keep LLVM's inlining threshold for Tensix programs
+- [B2] [Driver] Small data sections and fat objects on Tenstorrent Blackhole
+- [B2] [RISCV] Refuse a run-time immediate without an instruction pointer on Tensix
+---
+diff --git a/clang/lib/Driver/ToolChains/BareMetal.cpp b/clang/lib/Driver/ToolChains/BareMetal.cpp
+index a187924da8c1..49c16afbbf7c 100644
+--- a/clang/lib/Driver/ToolChains/BareMetal.cpp
++++ b/clang/lib/Driver/ToolChains/BareMetal.cpp
+@@ -405,6 +405,10 @@ void BareMetal::addClangTargetOptions(const ArgList &DriverArgs,
+                                       ArgStringList &CC1Args, BoundArch BA,
+                                       Action::OffloadKind) const {
+   CC1Args.push_back("-nostdsysteminc");
++  // As the vendor's GCC: variables of up to 8 bytes go to .sdata, .sbss and
++  // .srodata, which tt-metal's linker scripts put near gp.
++  if (IsBlackhole && !DriverArgs.hasArg(options::OPT_G))
++    CC1Args.append({"-msmall-data-limit", "8"});
+ }
+ 
+ void BareMetal::addLibStdCxxIncludePaths(
+@@ -666,6 +670,15 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
+ 
+   if (auto LTO = TC.getLTOMode(Args); LTO != LTOK_None) {
+     addLTOOptions(TC, Args, CmdArgs, Output, Inputs, LTO == LTOK_Thin);
++    // Objects may hold both machine code and data for link-time optimisation, as
++    // the helper objects of tt-metal do. Use the latter: kernels are linked
++    // without --gc-sections, so all the machine code of an object would stay.
++    bool LinkerIsLLD = false;
++    TC.GetLinkerPath(&LinkerIsLLD);
++    if (LinkerIsLLD && isTenstorrentBlackhole(Triple, Args) &&
++        !Args.hasArg(options::OPT_ffat_lto_objects,
++                     options::OPT_fno_fat_lto_objects))
++      CmdArgs.push_back("--fat-lto-objects");
+     // The compile step has done the same, but the optimizer runs again here.
+     if (Triple.isRISCV() &&
+         !Args.hasFlag(options::OPT_ftree_loop_distribute_patterns,
+diff --git a/llvm/include/llvm/Analysis/TargetTransformInfo.h b/llvm/include/llvm/Analysis/TargetTransformInfo.h
+index 409470f8a4a9..622fd5c2c976 100644
+--- a/llvm/include/llvm/Analysis/TargetTransformInfo.h
++++ b/llvm/include/llvm/Analysis/TargetTransformInfo.h
+@@ -464,6 +464,11 @@ public:
+   /// \returns A value to be added to the inlining threshold.
+   LLVM_ABI unsigned adjustInliningThreshold(const CallBase *CB) const;
+ 
++  /// \returns The threshold to use for inlining \p CB in place of \p Threshold,
++  /// which has the result of adjustInliningThreshold in it. For targets that
++  /// want a smaller one, which must not be negative.
++  LLVM_ABI int limitInliningThreshold(const CallBase *CB, int Threshold) const;
++
+   /// \returns The cost of having an Alloca in the caller if not inlined, to be
+   /// added to the threshold
+   LLVM_ABI unsigned getCallerAllocaCost(const CallBase *CB,
+diff --git a/llvm/include/llvm/Analysis/TargetTransformInfoImpl.h b/llvm/include/llvm/Analysis/TargetTransformInfoImpl.h
+index 6bacb7575424..01c30de676a6 100644
+--- a/llvm/include/llvm/Analysis/TargetTransformInfoImpl.h
++++ b/llvm/include/llvm/Analysis/TargetTransformInfoImpl.h
+@@ -103,6 +103,9 @@ public:
+   virtual unsigned adjustInliningThreshold(const CallBase *CB) const {
+     return 0;
+   }
++  virtual int limitInliningThreshold(const CallBase *CB, int Threshold) const {
++    return Threshold;
++  }
+   virtual unsigned getCallerAllocaCost(const CallBase *CB,
+                                        const AllocaInst *AI) const {
+     return 0;
+diff --git a/llvm/lib/Analysis/InlineCost.cpp b/llvm/lib/Analysis/InlineCost.cpp
+index 8abec2f8a01f..1d96166cfac4 100644
+--- a/llvm/lib/Analysis/InlineCost.cpp
++++ b/llvm/lib/Analysis/InlineCost.cpp
+@@ -1327,6 +1327,7 @@ private:
+     int SingleBBBonusPercent = 50;
+     int VectorBonusPercent = TTI.getInlinerVectorBonusPercent();
+     Threshold += TTI.adjustInliningThreshold(&CandidateCall);
++    Threshold = TTI.limitInliningThreshold(&CandidateCall, Threshold);
+     Threshold *= TTI.getInliningThresholdMultiplier();
+     SingleBBBonus = Threshold * SingleBBBonusPercent / 100;
+     VectorBonus = Threshold * VectorBonusPercent / 100;
+@@ -2070,6 +2071,7 @@ void InlineCostCallAnalyzer::updateThreshold(CallBase &Call, Function &Callee) {
+   }
+ 
+   Threshold += TTI.adjustInliningThreshold(&Call);
++  Threshold = TTI.limitInliningThreshold(&Call, Threshold);
+ 
+   // Finally, take the target-specific inlining threshold multiplier into
+   // account.
+diff --git a/llvm/lib/Analysis/TargetTransformInfo.cpp b/llvm/lib/Analysis/TargetTransformInfo.cpp
+index feefbd3262db..1da506bb520b 100644
+--- a/llvm/lib/Analysis/TargetTransformInfo.cpp
++++ b/llvm/lib/Analysis/TargetTransformInfo.cpp
+@@ -230,6 +230,11 @@ TargetTransformInfo::adjustInliningThreshold(const CallBase *CB) const {
+   return TTIImpl->adjustInliningThreshold(CB);
+ }
+ 
++int TargetTransformInfo::limitInliningThreshold(const CallBase *CB,
++                                                int Threshold) const {
++  return TTIImpl->limitInliningThreshold(CB, Threshold);
++}
++
+ unsigned TargetTransformInfo::getCallerAllocaCost(const CallBase *CB,
+                                                   const AllocaInst *AI) const {
+   return TTIImpl->getCallerAllocaCost(CB, AI);
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 446ae81dc33c..02388dfe7fe6 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -11,12 +11,15 @@
+ #include "RISCVTensix.h"
+ #include "RISCVVectorUtils.h"
+ #include "llvm/ADT/STLExtras.h"
++#include "llvm/ADT/SmallPtrSet.h"
+ #include "llvm/Analysis/TargetTransformInfo.h"
++#include "llvm/Analysis/ValueTracking.h"
+ #include "llvm/CodeGen/BasicTTIImpl.h"
+ #include "llvm/CodeGen/CostTable.h"
+ #include "llvm/CodeGen/TargetLowering.h"
+ #include "llvm/CodeGen/ValueTypes.h"
+ #include "llvm/IR/InlineAsm.h"
++#include "llvm/IR/InstIterator.h"
+ #include "llvm/IR/Instructions.h"
+ #include "llvm/IR/IntrinsicsRISCV.h"
+ #include "llvm/IR/PatternMatch.h"
+@@ -30,10 +33,19 @@ using namespace llvm::PatternMatch;
+ 
+ #define DEBUG_TYPE "riscvtti"
+ 
++// Limits for Tenstorrent Blackhole, whose programs live in small memories. They
++// were chosen by code size alone, so that all firmware of tt-lab fits its memory
++// with some room. Speed was not measured.
+ static cl::opt<unsigned> TTUnrollThreshold(
+     "riscv-tt-unroll-threshold", cl::Hidden, cl::init(60),
+-    cl::desc("Size up to which a loop is unrolled on Tenstorrent Blackhole, "
+-             "unless its body needs a constant that only unrolling gives"));
++    cl::desc("Size up to which a loop is unrolled on Tenstorrent Blackhole"));
++static cl::opt<int> TTInlineThreshold(
++    "riscv-tt-inline-threshold", cl::Hidden, cl::init(15),
++    cl::desc("Upper limit of the inlining threshold on Tenstorrent Blackhole "
++             "without the coprocessor"));
++static cl::opt<int> TTInlineHintThreshold(
++    "riscv-tt-inlinehint-threshold", cl::Hidden, cl::init(20),
++    cl::desc("The same for functions that are marked inline"));
+ 
+ InstructionCost
+ RISCVTTIImpl::getRISCVInstructionCost(ArrayRef<unsigned> OpCodes, MVT VT,
+@@ -3319,36 +3331,115 @@ InstructionCost RISCVTTIImpl::getPointersChainCost(
+   return Cost;
+ }
+ 
++/// True if \p Call is a Tensix intrinsic.
++static bool isTensixIntrinsic(const CallBase &Call) {
++  const Function *Callee = Call.getCalledFunction();
++  return Callee && Callee->getName().starts_with("llvm.riscv.tt.");
++}
++
++/// True if \p Call is inline assembly with an operand that must be a constant
++/// and for which \p IsOpen says that something else has to happen first.
++static bool hasOpenImmediate(const CallBase &Call,
++                             function_ref<bool(const Value *)> IsOpen) {
++  const auto *Asm = dyn_cast<InlineAsm>(Call.getCalledOperand());
++  if (!Asm)
++    return false;
++  unsigned ArgNo = 0;
++  for (const InlineAsm::ConstraintInfo &C : Asm->ParseConstraints()) {
++    if (!C.hasArg())
++      continue;
++    const Value *Arg = Call.getArgOperand(ArgNo++);
++    if ((is_contained(C.Codes, "n") || is_contained(C.Codes, "i")) &&
++        IsOpen(Arg))
++      return true;
++  }
++  return false;
++}
++
+ /// True if the program may compile only when \p L is unrolled: an operand that
+-/// must be a constant depends on the loop. For inline assembly the constraint
+-/// says so. For a Tensix intrinsic it is not visible here which operands become
+-/// fields of the instruction, so every one of them counts.
+-static bool needsUnrolledConstant(const Loop *L) {
+-  for (const BasicBlock *BB : L->blocks()) {
+-    for (const Instruction &I : *BB) {
+-      const auto *Call = dyn_cast<CallBase>(&I);
+-      if (!Call)
+-        continue;
+-      if (const Function *Callee = Call->getCalledFunction();
+-          Callee && Callee->getName().starts_with("llvm.riscv.tt."))
+-        return true;
+-      const auto *Asm = dyn_cast<InlineAsm>(Call->getCalledOperand());
+-      if (!Asm)
+-        continue;
+-      unsigned ArgNo = 0;
+-      for (const InlineAsm::ConstraintInfo &C : Asm->ParseConstraints()) {
+-        if (!C.hasArg())
+-          continue;
+-        const Value *Arg = Call->getArgOperand(ArgNo++);
+-        if (!L->isLoopInvariant(Arg) &&
+-            (is_contained(C.Codes, "n") || is_contained(C.Codes, "i")))
++/// must be a constant depends on the loop. For a Tensix intrinsic it is not
++/// visible here which operands become fields of the instruction, so each one
++/// counts.
++static bool needsUnrolling(const Loop *L) {
++  for (const BasicBlock *BB : L->blocks())
++    for (const Instruction &I : *BB)
++      if (const auto *Call = dyn_cast<CallBase>(&I))
++        if (isTensixIntrinsic(*Call) ||
++            hasOpenImmediate(
++                *Call, [&](const Value *V) { return !L->isLoopInvariant(V); }))
+           return true;
+-      }
+-    }
++  return false;
++}
++
++/// True if \p V is computed from a value for which \p Pred holds. Which value a
++/// PHI has is decided by branches, so there every branch of the function counts.
++static bool isComputedFrom(const Value *V,
++                           function_ref<bool(const Value *)> Pred) {
++  SmallVector<const Value *, 16> Work{V};
++  SmallPtrSet<const Value *, 16> Seen;
++  while (!Work.empty()) {
++    const Value *Cur = Work.pop_back_val();
++    if (Pred(Cur))
++      return true;
++    const auto *I = dyn_cast<Instruction>(Cur);
++    if (!I || !Seen.insert(I).second)
++      continue;
++    append_range(Work, I->operand_values());
++    if (isa<PHINode>(I))
++      for (const BasicBlock &BB : *I->getFunction())
++        Work.push_back(BB.getTerminator());
+   }
+   return false;
+ }
+ 
++/// True if the program may compile only when \p CB is inlined, because an
++/// operand of inline assembly must be a constant. Either the assembly is in the
++/// callee and the constant comes from an argument, or it is in the caller and the
++/// constant is what the callee returns or writes to a local object.
++static bool needsInlining(const CallBase *CB) {
++  const Function *Callee = CB->getCalledFunction();
++  if (!Callee)
++    return false;
++  auto HasOperandFrom = [](const Function &F,
++                           function_ref<bool(const Value *)> Pred) {
++    return any_of(instructions(F), [&](const Instruction &I) {
++      const auto *Call = dyn_cast<CallBase>(&I);
++      return Call && hasOpenImmediate(*Call, [&](const Value *V) {
++               return isComputedFrom(V, Pred);
++             });
++    });
++  };
++  if (HasOperandFrom(*Callee, [](const Value *V) { return isa<Argument>(V); }))
++    return true;
++  SmallPtrSet<const Value *, 8> Results{CB};
++  for (const Value *Arg : CB->args())
++    if (Arg->getType()->isPointerTy())
++      if (const Value *Object = getUnderlyingObject(Arg);
++          isa<AllocaInst>(Object))
++        Results.insert(Object);
++  return HasOperandFrom(*CB->getCaller(), [&](const Value *V) {
++    return Results.contains(V);
++  });
++}
++
++int RISCVTTIImpl::limitInliningThreshold(const CallBase *CB,
++                                         int Threshold) const {
++  // Programs with the coprocessor keep LLVM's threshold. Their instructions need
++  // constants that reach them through several functions and through memory. A
++  // call inside a condition on lanes is an error, and vectors cannot be passed.
++  // No question about one call can tell that such a program compiles without
++  // inlining it.
++  if (!ST->getCPU().starts_with("tt-bh") || ST->hasVendorXTTTensixBH())
++    return Threshold;
++  const Function *Callee = CB->getCalledFunction();
++  int Limit = Callee && Callee->hasFnAttribute(Attribute::InlineHint)
++                  ? TTInlineHintThreshold
++                  : TTInlineThreshold;
++  if (Threshold <= Limit || needsInlining(CB))
++    return Threshold;
++  return Limit;
++}
++
+ void RISCVTTIImpl::getUnrollingPreferences(
+     Loop *L, ScalarEvolution &SE, TTI::UnrollingPreferences &UP,
+     OptimizationRemarkEmitter *ORE) const {
+@@ -3359,7 +3450,7 @@ void RISCVTTIImpl::getUnrollingPreferences(
+     BasicTTIImplBase::getUnrollingPreferences(L, SE, UP, ORE);
+     // Programs for Blackhole live in small memories. With LLVM's limits, the
+     // data movement kernels of tt-metal are 8% larger.
+-    if (ST->getCPU().starts_with("tt-bh") && !needsUnrolledConstant(L))
++    if (ST->getCPU().starts_with("tt-bh") && !needsUnrolling(L))
+       UP.Threshold = std::min<unsigned>(UP.Threshold, TTUnrollThreshold);
+     return;
+   }
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+index 8fac311c38c3..dfac592281a7 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.h
+@@ -173,6 +173,7 @@ public:
+                        const TTI::PointersChainInfo &Info, Type *AccessTy,
+                        const TTI::TargetCostKind CostKind) const override;
+ 
++  int limitInliningThreshold(const CallBase *CB, int Threshold) const override;
+   void getUnrollingPreferences(Loop *L, ScalarEvolution &SE,
+                                TTI::UnrollingPreferences &UP,
+                                OptimizationRemarkEmitter *ORE) const override;
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
+index b41ff298cdc0..c118a9e6358e 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelDAGToDAG.cpp
+@@ -27,6 +27,14 @@
+ using namespace llvm;
+ using RISCVTensix::TensixIntrinsicInfo;
+ 
++/// An instruction with an immediate that is known only at run time is stored to
++/// the instruction pointer. A null pointer says that there is none, and the
++/// store would go to address 0.
++/// Spec: PAS-immload_shorten
++static constexpr StringLiteral NoInstructionPointer =
++    "immediate is not known at compile time, and the instruction pointer is "
++    "null";
++
+ void RISCVDAGToDAGISel::reportTensixError(SDNode *Node, const Twine &Msg) {
+   const Function &F = CurDAG->getMachineFunction().getFunction();
+   F.getContext().diagnose(
+@@ -188,6 +196,8 @@ bool RISCVDAGToDAGISel::selectTensixByTable(SDNode *Node,
+   }
+ 
+   if (Field) {
++    if (isNullConstant(Arg(Info.Ptr)))
++      reportTensixError(Node, NoInstructionPointer);
+     Ops.push_back(Arg(Info.Ptr));
+     Ops.push_back(Field);
+   }
+@@ -386,6 +396,8 @@ bool RISCVDAGToDAGISel::selectTensixIntrinsic(SDNode *Node) {
+           {CurDAG->getTargetConstant(Word, DL, XLenVT), Chain});
+       return true;
+     }
++    if (isNullConstant(Arg(0)))
++      reportTensixError(Node, NoInstructionPointer);
+     CurDAG->SelectNodeTo(Node, RISCV::PseudoTTINSN_RT, MVT::Other,
+                          {Arg(0), Arg(1), Chain});
+     return true;

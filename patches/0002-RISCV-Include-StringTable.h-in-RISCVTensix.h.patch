@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:16:24 -0700
+Subject: [PATCH] [RISCV] Include StringTable.h in RISCVTensix.h
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensix.h b/llvm/lib/Target/RISCV/RISCVTensix.h
+index 0d212950c7cf..c061b53e71f8 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensix.h
++++ b/llvm/lib/Target/RISCV/RISCVTensix.h
+@@ -17,6 +17,7 @@
+ #include "MCTargetDesc/RISCVMCTargetDesc.h"
+ #include "llvm/ADT/ArrayRef.h"
+ #include "llvm/ADT/StringRef.h"
++#include "llvm/ADT/StringTable.h"
+ #include "llvm/CodeGen/MachineBasicBlock.h"
+ #include "llvm/CodeGen/TargetRegisterInfo.h"
+ #include "llvm/IR/Intrinsics.h"

@@ -1,0 +1,69 @@
+{
+ "format": 1,
+ "check": "drawn_run",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/own_waits/drawn.py run work/out/HW/drawn/mask --cc work/out/HW/clang-b6a/bin/clang++ --card",
+ "seed": 202,
+ "started": "2026-12-28T01:22:39Z",
+ "seconds": 59.7,
+ "counts": {
+  "programs": 1564,
+  "refused_by_llvm": 0,
+  "refused_by_gcc_only": 15,
+  "ran": 1564,
+  "programs_with_wrong_lanes": 0,
+  "defined_words": 3196836,
+  "undefined_lanes_differ_from_the_simulator": 3
+ },
+ "failures": [
+  "mask_l6_d6_10d991f7bc5a: an undefined lane differs from the simulator",
+  "mask_l8_d6_13f95d22bdfa: an undefined lane differs from the simulator",
+  "mask_l8_d6_4fe5124977bf: an undefined lane differs from the simulator"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "749106cd789d3f14a73f3fe4c252b8e2d407e66e",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "72df6accc76d966d1baafd0bd9915b7fd223cd88",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1549
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-b6a/bin/clang++",
+   "sha256": "562fe22c5032c9d0a9f6623ff5e24c46a62c501043db9e280b84e31f042a51f7",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1564
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "drawn_run-20261228T012239Z-card-749106c.log",
+  "sha256": "b6bccc335963f6ecd137df79a726d0807af24074c2f1701c9e7c87b961978b48",
+  "bytes": 468
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

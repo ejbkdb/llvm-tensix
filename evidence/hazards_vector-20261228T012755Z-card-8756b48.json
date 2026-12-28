@@ -1,0 +1,70 @@
+{
+ "format": 1,
+ "check": "hazards_vector",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/vector.py --card --rows HAZ-063,HAZ-064",
+ "seed": 1,
+ "started": "2026-12-28T01:27:55Z",
+ "seconds": 2.4,
+ "counts": {
+  "pairs": 2,
+  "pairs_not_run": 0,
+  "cases": 16,
+  "cases_with_the_wait": 4,
+  "cases_without_it_that_went_wrong": 0
+ },
+ "failures": [
+  "HAZ-063: UNPACR to SrcB, SETDVALID: pushed, nothing between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: pushed, 1 NOP between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: pushed, 3 NOP between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: pushed, STALLWAIT between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: replayed, nothing between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: replayed, 1 NOP between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: replayed, 3 NOP between: no lane can show a difference",
+  "HAZ-063: UNPACR to SrcB, SETDVALID: replayed, STALLWAIT between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: pushed, nothing between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: pushed, 1 NOP between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: pushed, 3 NOP between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: pushed, STALLWAIT between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: replayed, nothing between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: replayed, 1 NOP between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: replayed, 3 NOP between: no lane can show a difference",
+  "HAZ-064: UNPACR to SrcB, ZEROSRC of the same bank: replayed, STALLWAIT between: no lane can show a difference"
+ ],
+ "ids": [
+  "HAZ-063",
+  "HAZ-064"
+ ],
+ "repo": {
+  "commit": "8756b48f718ffb25fef17fcdbb368aa0ce223301",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_vector-20261228T012755Z-card-8756b48.log",
+  "sha256": "8a1ffc33af26e71d27443df11dbd390fb255beca4ef086564e9c8c5b220b5d52",
+  "bytes": 3575
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

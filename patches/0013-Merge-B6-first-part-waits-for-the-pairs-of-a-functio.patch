@@ -1,0 +1,1906 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:59:07 -0700
+Subject: [PATCH] Merge B6, first part: waits for the pairs of a function
+
+- [B6] Insert waits for the hazards of Tensix
+- [B6] Track where a wait can go for semaphores and SFPCONFIG
+- [B6] Close what the hazard pass missed and add its tests
+- [B6] One LLVM test for each row, and no wait for what has certainly finished
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 5cb70591e6ed..de45dda040f4 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -6,21 +6,93 @@
+ //
+ //===----------------------------------------------------------------------===//
+ //
+-// Inserts SFPNOP where the hardware does not wait for a result on its own. No
+-// pass after it may move or remove a Tensix instruction, except for the one
+-// that records replays, which copies whole runs.
++// Inserts a wait where the Tensix coprocessor would use a value before it is
++// there and does not hold the second instruction back by itself. No pass after
++// this one may move or remove a Tensix instruction, except for the one that
++// records replays, which copies whole runs.
+ //
+-// Spec: PAS-rtl_schedule
++// What needs a wait. The rows are those of spec/hazards.md. "Chosen" is an
++// instruction that the compiler selected, "hand-written" one that the program
++// names: ttinsn, ttreplay, inline assembly, and a store to the instruction
++// buffer. If both are hand-written, the wait is the programmer's and nothing is
++// inserted (ADR-015). The compiler can select vector instructions and INCRWC
++// only, which leaves these rows:
++//
++//   HAZ-001 to -017  a result that lands a cycle late, and the next instruction
++//   HAZ-020 to -023  SFPCONFIG, and the next vector instruction
++//   HAZ-022, -025, -027 to -029  instructions that SFPLOADMACRO has scheduled
++//   HAZ-030          a new seed, and a use of the random number generator
++//   HAZ-041, -042, -045, -047, -048   Dst, shared with other units
++//   HAZ-059          a semaphore that says that vector code has finished
++//   HAZ-080 to -082, -086, -088, -100  configuration, and an access to Dst
++//
++// In all other rows both instructions are hand-written: the matrix unit, the
++// packer, the unpackers, the scalar unit and SFPLOADMACRO have no intrinsic. An
++// instruction of theirs that somebody makes selectable stops this pass with an
++// internal error, because its rows are not here.
++//
++// Why no path is missed. The pass follows the instructions in the order in which
++// the coprocessor receives them. State is what a program point must know of the
++// past: which instructions may be the last one issued, what is still under way
++// and how far back, and what the replay buffer may hold. It is a finite
++// lattice, join() keeps whatever holds on any incoming path, and the usual
++// fixed point over the control flow graph covers branches, joins, fall-through
++// and back edges. The control flow graph shows every way from one instruction
++// to the next inside a function. The other ways are:
++//
++//   - Entry, call and return. Before control leaves, every late result gets its
++//     wait, whoever wrote it. So a function starts, and goes on after a call,
++//     with none open. Code of other compilers does not keep to that. Hazards
++//     without a late result are followed inside one function only. A library
++//     call that the compiler makes itself holds no Tensix instruction and is
++//     passed through.
++//   - Replays. Recorded instructions are put down by slot, and each REPLAY is
++//     followed instruction by instruction. If it plays slots that this function
++//     did not fill, it counts as a hand-written stretch of any code.
++//   - Code that the pass cannot read: assembly, a MOP, a word made at run time, a
++//     volatile store to an unknown address. It may start with a reader of every
++//     register, end with a late writer of every register, and it does not count
++//     as a wait. No other hazard is assumed there.
++//
++// RISC-V instructions between two pushes never count as a wait, because the
++// queue in front of the coprocessor closes such gaps.
++//
++// Spec: ADR-015
+ //
+ //===----------------------------------------------------------------------===//
+ 
++#include "MCTargetDesc/RISCVBaseInfo.h"
+ #include "RISCV.h"
++#include "RISCVInstrInfo.h"
+ #include "RISCVSubtarget.h"
++#include "RISCVTensix.h"
++#include "llvm/ADT/DenseMap.h"
++#include "llvm/ADT/MapVector.h"
++#include "llvm/ADT/PostOrderIterator.h"
++#include "llvm/ADT/SetVector.h"
++#include "llvm/ADT/SmallPtrSet.h"
++#include "llvm/ADT/SmallVector.h"
++#include "llvm/ADT/StringExtras.h"
++#include "llvm/ADT/StringSwitch.h"
++#include "llvm/CodeGen/LivePhysRegs.h"
+ #include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
+ #include "llvm/CodeGen/MachineFunctionPass.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
+ #include "llvm/CodeGen/MachinePassManager.h"
++#include "llvm/IR/Constants.h"
++#include "llvm/IR/DiagnosticInfo.h"
++#include "llvm/IR/InlineAsm.h"
++#include "llvm/IR/Instructions.h"
++#include "llvm/IR/Operator.h"
+ #include "llvm/InitializePasses.h"
++#include "llvm/MC/MCCodeEmitter.h"
++#include "llvm/MC/MCInstBuilder.h"
++#include "llvm/MC/TargetRegistry.h"
+ #include "llvm/Support/CommandLine.h"
++#include "llvm/Support/KnownBits.h"
++#include "llvm/Target/TargetMachine.h"
++#include <bitset>
++#include <tuple>
+ 
+ using namespace llvm;
+ 
+@@ -34,12 +106,1779 @@ static cl::opt<bool> InsertWaits("riscv-tt-insert-waits", cl::Hidden,
+                                  cl::desc("Insert the waits that the Tensix "
+                                           "coprocessor needs"));
+ 
++//===----------------------------------------------------------------------===//
++// One Tensix instruction
++//===----------------------------------------------------------------------===//
++
++namespace {
++
++// Opcodes, bits 31 to 24 of the word. Hand-written instructions are known by
++// their word only, so chosen ones are turned into words too, and each rule
++// exists once.
++enum Opcode : uint8_t {
++  OpUnknown = 0x00, // Never the opcode of an instruction.
++  OpMOP = 0x01,
++  OpNOP = 0x02,
++  OpREPLAY = 0x04,
++  OpINCRWC = 0x38,
++  OpPACR = 0x41,
++  OpUNPACR = 0x42,
++  OpREG2FLOP = 0x48,
++  OpSTALLWAIT = 0xa2,
++  OpSEMINIT = 0xa3,
++  OpSEMPOST = 0xa4,
++  OpSEMGET = 0xa5,
++  OpSEMWAIT = 0xa6,
++  OpSTREAMWAIT = 0xa7,
++  OpWRCFG = 0xb0,
++  OpSETC16 = 0xb2,
++  OpSTREAMWRCFG = 0xb7,
++  OpCFGSHIFTMASK = 0xb8,
++  OpSFPLOAD = 0x70,
++  OpSFPLOADI = 0x71,
++  OpSFPSTORE = 0x72,
++  OpSFPLUT = 0x73,
++  OpSFPMOV = 0x7c,
++  OpSFPSTOCHRND = 0x8e,
++  OpSFPNOP = 0x8f,
++  OpSFPCAST = 0x90,
++  OpSFPCONFIG = 0x91,
++  OpSFPLOADMACRO = 0x93,
++  OpSFPSHFT2 = 0x94,
++  OpSFPLUTFP32 = 0x95,
++  OpSFPARECIP = 0x99,
++};
++
++const struct {
++  uint8_t Op;
++  unsigned Instr;
++} VectorInstrs[] = {
++    {0x70, RISCV::SFPLOAD},    {0x71, RISCV::SFPLOADI},
++    {0x72, RISCV::SFPSTORE},   {0x73, RISCV::SFPLUT},
++    {0x74, RISCV::SFPMULI},    {0x75, RISCV::SFPADDI},
++    {0x76, RISCV::SFPDIVP2},   {0x77, RISCV::SFPEXEXP},
++    {0x78, RISCV::SFPEXMAN},   {0x79, RISCV::SFPIADD},
++    {0x7a, RISCV::SFPSHFT},    {0x7b, RISCV::SFPSETCC},
++    {0x7c, RISCV::SFPMOV},     {0x7d, RISCV::SFPABS},
++    {0x7e, RISCV::SFPAND},     {0x7f, RISCV::SFPOR},
++    {0x80, RISCV::SFPNOT},     {0x81, RISCV::SFPLZ},
++    {0x82, RISCV::SFPSETEXP},  {0x83, RISCV::SFPSETMAN},
++    {0x84, RISCV::SFPMAD},     {0x85, RISCV::SFPADD},
++    {0x86, RISCV::SFPMUL},     {0x87, RISCV::SFPPUSHC},
++    {0x88, RISCV::SFPPOPC},    {0x89, RISCV::SFPSETSGN},
++    {0x8a, RISCV::SFPENCC},    {0x8b, RISCV::SFPCOMPC},
++    {0x8c, RISCV::SFPTRANSP},  {0x8d, RISCV::SFPXOR},
++    {0x8e, RISCV::SFPSTOCHRND}, {0x8f, RISCV::SFPNOP},
++    {0x90, RISCV::SFPCAST},    {0x91, RISCV::SFPCONFIG},
++    {0x92, RISCV::SFPSWAP},    {0x93, RISCV::SFPLOADMACRO},
++    {0x94, RISCV::SFPSHFT2},   {0x95, RISCV::SFPLUTFP32},
++    {0x96, RISCV::SFPLE},      {0x97, RISCV::SFPGT},
++    {0x98, RISCV::SFPMUL24},   {0x99, RISCV::SFPARECIP},
++};
++
++bool isVectorOp(uint8_t Op) { return Op >= 0x70 && Op <= 0x99; }
++
++unsigned getVectorInstr(uint8_t Op) {
++  assert(VectorInstrs[Op - 0x70].Op == Op && "the table has every opcode");
++  return VectorInstrs[Op - 0x70].Instr;
++}
++
++// The conditions and the units of STALLWAIT.
++// Spec: INS-STALLWAIT
++constexpr uint16_t condition(unsigned C) { return 1u << C; }
++constexpr uint16_t BlockSync = 1 << 1, BlockMatrix = 1 << 6,
++                   BlockVector = 1 << 8, BlockAll = 0x1ff;
++
++// The bits of STALLWAIT's block mask that hold an instruction. A wait
++// instruction is held by each of them.
++uint16_t getBlockBits(uint8_t Op) {
++  switch (Op) {
++  case OpSTALLWAIT:
++  case OpSEMWAIT:
++  case OpSTREAMWAIT:
++    return BlockAll;
++  case 0x40:
++    return 1 << 0 | 1 << 4;
++  case OpPACR:
++  case 0x4a:
++    return 1 << 0 | 1 << 2;
++  case OpUNPACR:
++  case 0x43:
++    return 1 << 0 | 1 << 3;
++  case 0x44:
++    return 1 << 0;
++  case 0x0c:
++  case 0x14:
++  case 0x15:
++  case 0x39:
++  case 0x4b:
++    return 0;
++  }
++  if (Op >= 0x08 && Op <= 0x18)
++    return BlockMatrix;
++  if (Op >= 0x21 && Op <= 0x3a)
++    return BlockMatrix;
++  if ((Op >= 0x45 && Op <= 0x49) || (Op >= 0x58 && Op <= 0x5d) ||
++      (Op >= 0x60 && Op <= 0x68))
++    return 1 << 0 | 1 << 5;
++  if (Op >= 0x50 && Op <= 0x5e)
++    return 1 << 0;
++  if (isVectorOp(Op))
++    return BlockVector;
++  if (Op >= 0xa0 && Op <= OpSEMGET)
++    return BlockSync;
++  if (Op >= OpWRCFG && Op <= OpCFGSHIFTMASK)
++    return 1 << 7;
++  return 0;
++}
++
++bool writesDstInMatrixUnit(uint8_t Op) {
++  return Op == 0x09 || Op == 0x0c || Op == 0x10 || Op == 0x12 || Op == 0x13 ||
++         (Op >= 0x22 && Op <= 0x29) || (Op >= 0x30 && Op <= 0x34) || Op == 0x3a;
++}
++
++bool accessesDstInMatrixUnit(uint8_t Op) {
++  return Op == 0x08 || Op == 0x0a || writesDstInMatrixUnit(Op);
++}
++
++struct Event {
++  MachineInstr *MI = nullptr;
++  bool Hand = false;
++  // Any number of instructions that the pass cannot read, or none.
++  bool Opaque = false;
++  // Opaque, but one instruction at most: a store to an unknown address.
++  bool MaybeOne = false;
++  // Part of the code itself, not pushed by a store.
++  bool InCode = true;
++  uint8_t Op = OpUnknown;
++  uint32_t Word = 0;
++  uint32_t Known = 0; // The bits of Word that are known.
++
++  // Of the registers L0 to L7: those written a cycle late, those the stall logic
++  // expects to be written late, those it sees the instruction read, and those
++  // the instruction reads in time to be a hazard.
++  uint8_t Late = 0, Expected = 0, Sees = 0, Reads = 0;
++
++  std::optional<unsigned> field(unsigned Lsb, unsigned Width = 4) const {
++    uint32_t Mask = maskTrailingOnes<uint32_t>(Width) << Lsb;
++    if ((Known & Mask) != Mask)
++      return std::nullopt;
++    return (Word & Mask) >> Lsb;
++  }
++  bool mayBe(unsigned Lsb, unsigned Width, unsigned Value) const {
++    std::optional<unsigned> F = field(Lsb, Width);
++    return !F || *F == Value;
++  }
++  // Hand-written, and nothing is known about it.
++  bool isAnyCode() const { return Opaque || (Op == OpUnknown && Hand); }
++  // The compiler made the word and it was not found again. It can be any vector
++  // instruction with the registers of this event.
++  bool isAnyVector() const { return Op == OpUnknown && !Hand; }
++  bool isVector() const { return isVectorOp(Op) || isAnyVector(); }
++
++  // The four instructions with a 16 bit immediate at the bottom have their
++  // fields at the top.
++  bool isTopLayout() const { return Op >= OpSFPLOAD && Op <= OpSFPLUT; }
++  std::optional<unsigned> mode() const {
++    return field(isTopLayout() || Op == OpSFPLOADMACRO ? 16 : 0);
++  }
++  std::optional<unsigned> vd() const {
++    if (Op != OpSFPLOADMACRO)
++      return field(isTopLayout() ? 20 : 4);
++    std::optional<unsigned> Low = field(20, 2), High = field(0, 1);
++    if (!Low || !High)
++      return std::nullopt;
++    return *Low | *High << 2;
++  }
++
++  // The word goes to a template of SFPLOADMACRO instead of being executed.
++  // Unknown fields do not count: nobody writes templates with them.
++  // Spec: INS-SFPLOADMACRO
++  bool isTemplate() const {
++    return isVector() && Op != OpSFPCONFIG && Op != OpSFPLOADMACRO &&
++           vd().value_or(0) >= 12;
++  }
++  bool mayBeLoad() const { return Op == OpSFPLOAD || isAnyVector(); }
++  bool mayBeStore() const { return Op == OpSFPSTORE || isAnyVector(); }
++  bool accessesDst() const { return mayBeLoad() || mayBeStore(); }
++  bool usesRandomNumbers() const {
++    return (Op == OpSFPMOV && mayBe(0, 4, 8) && mayBe(8, 4, 9)) ||
++           (Op == OpSFPCAST && mayBe(0, 4, 1)) ||
++           (Op == OpSFPSTOCHRND && mayBe(21, 2, 1)) || isAnyVector();
++  }
++
++  void computeRegisters();
++};
++
++} // namespace
++
++// Fills in the registers from the table that TableGen makes. The table describes
++// what the compiler can encode. The fields it cannot set are added here.
++void Event::computeRegisters() {
++  if (!isVectorOp(Op) || Op == OpSFPNOP || isTemplate())
++    return;
++  uint16_t ModeBit = mode() ? 1u << *mode() : 0;
++  auto Registers = [&](std::optional<unsigned> F, uint8_t IfUnknown) {
++    return F ? (*F < 8 ? uint8_t(1u << *F) : uint8_t(0)) : IfUnknown;
++  };
++  uint8_t ReadsLate = 0, Writes = 0;
++  for (const RISCVTensix::TensixAccess &A :
++       RISCVTensix::getTensixAccesses(getVectorInstr(Op))) {
++    // What makes the hardware wait has to be certain.
++    bool Sure = A.Kind == RISCVTensix::TTSees ||
++                A.Kind == RISCVTensix::TTReadsLate;
++    if (mode() ? !(A.Modes & ModeBit) : Sure && A.Modes != 0xffff)
++      continue;
++    uint8_t R = A.Regs;
++    if (A.Field == RISCV::OpName::vd)
++      R = Registers(vd(), Sure ? 0 : 0xff);
++    else if (A.Field == RISCV::OpName::vc)
++      R = Registers(field(8), Sure ? 0 : 0xff);
++    else if (A.Field == RISCV::OpName::vb ||
++             // These have a field VB, always 0 in what the compiler makes.
++             (R == 1 && (Op == OpSFPARECIP ||
++                         (Op == OpSFPSHFT2 && !(A.Modes & 0x0007)))))
++      R = Registers(field(12), Sure ? 0 : 0xff);
++    else if (A.Field == RISCV::OpName::va)
++      R = Registers(field(16), Sure ? 0 : 0xff);
++    switch (A.Kind) {
++    case RISCVTensix::TTRead:
++      Reads |= R;
++      break;
++    case RISCVTensix::TTWrite:
++      Writes |= R;
++      break;
++    case RISCVTensix::TTSees:
++      Sees |= R;
++      break;
++    case RISCVTensix::TTReadsLate:
++      ReadsLate |= R;
++      break;
++    }
++  }
++  // Spec: HAZ-006
++  if (Op == OpSFPCONFIG && mode() && (*mode() & 1) && vd().value_or(0) > 3)
++    Reads = 0;
++  Reads &= ~ReadsLate;
++  if (RISCVTensix::getTensixInstrInfo(getVectorInstr(Op))->LateWrite)
++    Expected = Late = Writes;
++  // The stall logic takes INDIRECT_VD from the copy of the mode.
++  // Spec: HAZ-016, HAZ-017
++  if (Op == OpSFPLUTFP32) {
++    bool Mirror = field(19, 1).value_or(0);
++    Expected = Mirror ? 0xff : Registers(vd(), 0);
++    if (Mirror)
++      Sees = 0xff;
++  }
++}
++
++//===----------------------------------------------------------------------===//
++// What a program point knows of the past
++//===----------------------------------------------------------------------===//
++
++namespace {
++
++// Something that is under way and must have finished, or be far enough back,
++// before certain instructions.
++enum FactKind {
++  Unpack,     // UNPACR that may write Dst
++  Pack,       // PACR
++  MatrixDst,  // matrix unit instruction that writes Dst
++  StreamCfg,  // STREAMWRCFG
++  FlopCfg,    // REG2FLOP
++  StoreCfg,   // RISC-V store to the configuration
++  Macro,      // SFPLOADMACRO
++  Seed,       // new seed for the random number generator
++  NextCfg,    // WRCFG, CFGSHIFTMASK
++  NumFacts
++};
++
++struct FactInfo {
++  const char *Name;
++  // The condition of STALLWAIT that waits for it.
++  uint16_t Condition;
++  // It is over after this many instructions. 0 if only the condition helps.
++  uint16_t Distance;
++  // Only vector instructions count.
++  bool VectorOnly;
++};
++
++const FactInfo Facts[NumFacts] = {
++    {"an unpack", condition(1), 0, false},
++    {"a pack", condition(3), 0, false},
++    // Spec: HAZ-047. Three instructions are never slower than STALLWAIT, which
++    // waits until the matrix unit has finished everything.
++    {"a write of Dst by the matrix unit", condition(4), 3, false},
++    {"a write of the configuration", condition(12), 0, false},
++    {"a write of the configuration", condition(0), 0, false},
++    {"a write of the configuration", condition(10), 0, false},
++    // A scheduled instruction runs at most 8 cycles after SFPLOADMACRO, and
++    // three rows forbid the cycle behind it as well. The delay may count vector
++    // instructions instead of cycles.
++    // Spec: HAZ-022, HAZ-025, HAZ-027, HAZ-028, HAZ-029
++    {"a macro of vector instructions", 0, 9, true},
++    // Spec: HAZ-030
++    {"a new random seed", 0, 800, false},
++    // Spec: HAZ-080, HAZ-081
++    {"a write of the configuration", 0, 1, false},
++};
++
++// One of the two copies of the configuration has this many words. The seed is
++// one of them.
++constexpr unsigned ConfigWords = 224, SeedWord = 186;
++
++struct Fact {
++  bool Pending = false;
++  // It began inside the recording or the replay that is being followed. No wait
++  // outside of that can help.
++  bool Inside = false;
++  // The units that a STALLWAIT for it holds back at the moment.
++  uint16_t Armed = 0;
++  uint16_t Age = 0;
++
++  bool operator==(const Fact &O) const {
++    return Pending == O.Pending && Inside == O.Inside && Armed == O.Armed &&
++           Age == O.Age;
++  }
++  void join(const Fact &O) {
++    if (!O.Pending)
++      return;
++    if (!Pending) {
++      *this = O;
++      return;
++    }
++    Inside |= O.Inside;
++    Armed &= O.Armed;
++    Age = std::min(Age, O.Age);
++  }
++};
++
++// A small ordered set of events, with two flags for each.
++class EventSet {
++  SmallVector<unsigned, 2> Items;
++
++public:
++  // InsideFlag: see Fact::Inside. HeldFlag: an SFPSTORE that the hardware held
++  // back for a late result.
++  enum { InsideFlag = 1, HeldFlag = 2 };
++  static unsigned make(unsigned E, unsigned Flags = 0) { return E * 4 + Flags; }
++  static unsigned event(unsigned Item) { return Item / 4; }
++
++  bool operator==(const EventSet &O) const { return Items == O.Items; }
++  auto begin() const { return Items.begin(); }
++  auto end() const { return Items.end(); }
++  bool empty() const { return Items.empty(); }
++  void clear() { Items.clear(); }
++  void insert(unsigned Item) {
++    auto I = lower_bound(Items, Item);
++    if (I == Items.end() || *I != Item)
++      Items.insert(I, Item);
++  }
++  void set(unsigned Item) { Items.assign(1, Item); }
++  void join(const EventSet &O) {
++    for (unsigned I : O.Items)
++      insert(I);
++  }
++  template <typename PredT> void removeIf(PredT P) { erase_if(Items, P); }
++  void clearInside() {
++    EventSet New;
++    for (unsigned I : Items)
++      New.insert(I & ~unsigned(InsideFlag));
++    *this = std::move(New);
++  }
++};
++
++// The slots of the replay buffer.
++struct ReplayBuffer {
++  static constexpr unsigned Size = 32;
++  std::array<EventSet, Size> Slots;
++  // The slot may hold something that this function did not record.
++  std::bitset<Size> Unknown;
++
++  bool operator==(const ReplayBuffer &O) const {
++    return Slots == O.Slots && Unknown == O.Unknown;
++  }
++};
++
++using PairList = SmallVector<std::pair<unsigned, unsigned>, 1>;
++
++void insertPair(PairList &V, std::pair<unsigned, unsigned> P) {
++  auto I = lower_bound(V, P);
++  if (I == V.end() || *I != P)
++    V.insert(I, P);
++}
++
++// Chosen instructions that need a wait behind them before certain hand-written
++// ones, however far away. There may be no place in front of the second one,
++// because the one before it is hand-written too. So each comes with the event
++// behind which its wait can go: itself, or the end of the recording or replay
++// that it is part of.
++class OpenList {
++public:
++  static constexpr unsigned NoPlace = ~0u;
++  struct Item {
++    unsigned First;
++    unsigned Place;
++    // See Fact::Armed.
++    uint16_t Armed;
++
++    bool operator==(const Item &O) const {
++      return First == O.First && Place == O.Place && Armed == O.Armed;
++    }
++    bool operator<(const Item &O) const {
++      return std::tie(First, Place, Armed) <
++             std::tie(O.First, O.Place, O.Armed);
++    }
++  };
++
++private:
++  SmallVector<Item, 1> Items;
++
++  void insert(Item X) {
++    auto I = lower_bound(Items, X);
++    if (I == Items.end() || !(*I == X))
++      Items.insert(I, X);
++  }
++  template <typename FnT> void change(FnT Fn) {
++    OpenList New;
++    for (Item X : Items) {
++      Fn(X);
++      New.insert(X);
++    }
++    *this = std::move(New);
++  }
++
++public:
++  bool operator==(const OpenList &O) const { return Items == O.Items; }
++  auto begin() const { return Items.begin(); }
++  auto end() const { return Items.end(); }
++  void clear() { Items.clear(); }
++  void set(unsigned E, unsigned Place) { Items.assign(1, {E, Place, 0}); }
++  void join(const OpenList &O) {
++    for (Item X : O.Items)
++      insert(X);
++  }
++  void setPlace(unsigned Place) {
++    change([&](Item &X) {
++      if (X.Place == NoPlace)
++        X.Place = Place;
++    });
++  }
++  // A STALLWAIT holds back Units until all of them have finished.
++  void arm(uint16_t Units) {
++    change([&](Item &X) { X.Armed |= Units; });
++  }
++  // An instruction with these bits is issued.
++  void pass(uint16_t Block) {
++    erase_if(Items, [&](const Item &X) {
++      return X.Armed & Block || X.Armed == BlockAll;
++    });
++  }
++};
++
++struct State {
++  bool Reached = false;
++  // Late writers, held stores and code that cannot be read, if one of them may
++  // be the last instruction issued.
++  EventSet Last;
++  // Chosen SFPCONFIG with no vector instruction behind it yet.
++  OpenList Config;
++  // The last chosen vector instruction, unless it has certainly finished.
++  OpenList Work;
++  Fact F[NumFacts];
++  // So many .ttinsn more are pushed together with a SETC16.
++  uint8_t Bundle = 0;
++
++  // Being recorded: pairs of a REPLAY and the number of instructions it has
++  // taken. There can be several, if code branches while it is recorded.
++  // NotRecording: no recording is another possibility.
++  bool NotRecording = true;
++  PairList Recording;
++  // Null in a function without REPLAY.
++  std::optional<ReplayBuffer> Buffer;
++
++  bool operator==(const State &O) const {
++    return Reached == O.Reached && Last == O.Last && Config == O.Config &&
++           Work == O.Work && std::equal(F, F + NumFacts, O.F) &&
++           Bundle == O.Bundle && NotRecording == O.NotRecording &&
++           Recording == O.Recording && Buffer == O.Buffer;
++  }
++
++  void join(const State &O) {
++    if (!O.Reached)
++      return;
++    if (!Reached) {
++      *this = O;
++      return;
++    }
++    Last.join(O.Last);
++    Config.join(O.Config);
++    Work.join(O.Work);
++    for (unsigned I = 0; I != NumFacts; ++I)
++      F[I].join(O.F[I]);
++    Bundle = std::max(Bundle, O.Bundle);
++    NotRecording |= O.NotRecording;
++    for (auto R : O.Recording)
++      insertPair(Recording, R);
++    if (Buffer) {
++      for (unsigned I = 0; I != ReplayBuffer::Size; ++I)
++        Buffer->Slots[I].join(O.Buffer->Slots[I]);
++      Buffer->Unknown |= O.Buffer->Unknown;
++    }
++  }
++
++  // The recording or the replay is over: a wait can now be put behind it, which
++  // is at Place.
++  void clearInside(unsigned Place) {
++    Config.setPlace(Place);
++    Work.setPlace(Place);
++    Last.clearInside();
++    for (Fact &X : F)
++      X.Inside = false;
++  }
++};
++
++// What to put at one place.
++struct Fill {
++  uint16_t VectorStall = 0; // conditions of a STALLWAIT that holds back B8
++  bool Break = false;       // a RISC-V instruction
++  unsigned Nops = 0;
++};
++
++class Hazards {
++  MachineFunction &MF;
++  const RISCVInstrInfo &TII;
++  const TargetRegisterInfo &TRI;
++
++  // One thing that happens in a block.
++  struct Step {
++    enum KindTy {
++      Issue,       // a Tensix instruction, number E
++      ConfigStore, // RISC-V store to the configuration
++      SeedStore,   // the same, to the seed
++      ConfigLoad,  // RISC-V load of the configuration
++      Sync,        // RISC-V waits until the coprocessor has finished
++      Call,
++      Leave, // return or tail call
++      Other
++    } Kind;
++    MachineInstr *MI;
++    unsigned E = 0;
++  };
++
++  SmallVector<Event, 0> Events;
++  std::unique_ptr<MCCodeEmitter> Emitter;
++  // For each REPLAY the event that stands for a slot of unknown content.
++  DenseMap<unsigned, unsigned> UnknownSlot;
++  SmallVector<SmallVector<Step, 8>, 0> Steps;
++  SmallVector<State, 0> In;
++  bool HasReplay = false;
++  // Events with an SFPNOP or a STALLWAIT B1, C11 behind them. Found while
++  // solving, and part of the program from then on.
++  BitVector NopBehind, StallBehind;
++  bool PlacedMore = false;
++
++  bool Final = false; // The states are final: put down what to insert.
++  MapVector<MachineInstr *, Fill> Before;
++  DenseSet<std::pair<const MachineInstr *, const MachineInstr *>> Reported;
++
++public:
++  Hazards(MachineFunction &MF)
++      : MF(MF), TII(*MF.getSubtarget<RISCVSubtarget>().getInstrInfo()),
++        TRI(*MF.getSubtarget().getRegisterInfo()) {}
++  bool run();
++
++private:
++  // Reading the code.
++  struct Value {
++    KnownBits Bits = KnownBits(32);
++    // The sum of the parts that are constant.
++    uint32_t Constant = 0;
++    // Another part can change the opcode, as in Word + (Condition << 25), which
++    // is a choice between two instructions.
++    bool ChangesOpcode = false;
++  };
++  Value getValue(const MachineInstr &User, Register Reg,
++                 unsigned Depth = 0) const;
++  enum class Address { Unknown, Elsewhere, Buffer, Config, Sync };
++  using AddressWord = std::pair<Address, std::optional<unsigned>>;
++  static AddressWord classify(uint32_t A);
++  AddressWord classify(const llvm::Value *V,
++                       SmallPtrSetImpl<const llvm::Value *> &Seen) const;
++  AddressWord classify(const MachineInstr &MI) const;
++  uint32_t encode(const MachineInstr &MI);
++  void addEvent(SmallVectorImpl<Step> &S, Event E);
++  void addWord(SmallVectorImpl<Step> &S, MachineInstr &MI, uint32_t Word);
++  void addChosen(SmallVectorImpl<Step> &S, MachineInstr &MI);
++  void readStoredWord(Event &E, const MachineInstr &MI) const;
++  void addPush(SmallVectorImpl<Step> &S, MachineInstr &MI, bool Hand);
++  void addInlineAsm(SmallVectorImpl<Step> &S, MachineInstr &MI);
++  void readInstr(SmallVectorImpl<Step> &S, MachineInstr &MI);
++
++  // Following it.
++  struct Place {
++    MachineInstr *Before; // Null: there is none.
++    // In front of the recording or the replay that the instruction is part of.
++    bool Remote = false;
++  };
++  State getEntryState() const;
++  void solve(ReversePostOrderTraversal<MachineFunction *> &RPOT);
++  void transfer(unsigned Block, State &S);
++  void visit(State &S, unsigned E);
++  void issue(State &S, unsigned E, Place P);
++  void resolve(State &S, unsigned E, Place P);
++  void play(State &S, unsigned E);
++  void leave(State &S, MachineInstr &MI);
++  bool needsWait(const Event &P, unsigned Flags, const Event &X) const;
++
++  // Changing it.
++  void putBehind(unsigned Place, BitVector &What);
++  void passBehind(State &S, unsigned E);
++  unsigned getPlaceBehind(unsigned E) const;
++  void report(const Event &X, const Twine &Message, const MachineInstr *First,
++              bool Certain);
++  std::string getName(const Event &E) const;
++  void insert(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
++              const DebugLoc &DL, const Fill &F);
++  void insertLoop(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
++                  const DebugLoc &DL, unsigned Nops);
++};
++
++} // namespace
++
++//===----------------------------------------------------------------------===//
++// Reading the code
++//===----------------------------------------------------------------------===//
++
++// What is known about a register in front of User, from the instructions before
++// it in its block.
++Hazards::Value Hazards::getValue(const MachineInstr &User, Register Reg,
++                                 unsigned Depth) const {
++  auto Known = [](uint32_t C) {
++    return Value{KnownBits::makeConstant(APInt(32, C)), C, false};
++  };
++  if (Reg == RISCV::X0)
++    return Known(0);
++  if (Depth > 8)
++    return {};
++  const MachineInstr *Def = nullptr;
++  for (const MachineInstr *I = User.getPrevNode(); I; I = I->getPrevNode()) {
++    if (I->isCall())
++      return {};
++    if (I->modifiesRegister(Reg, &TRI)) {
++      Def = I;
++      break;
++    }
++  }
++  if (!Def)
++    return {};
++  auto Operand = [&](unsigned I) {
++    return getValue(*Def, Def->getOperand(I).getReg(), Depth + 1);
++  };
++  auto Immediate = [&](unsigned I) -> std::optional<uint32_t> {
++    if (!Def->getOperand(I).isImm())
++      return std::nullopt;
++    return Def->getOperand(I).getImm();
++  };
++  switch (Def->getOpcode()) {
++  default:
++    return {};
++  case RISCV::LUI:
++    if (auto C = Immediate(1))
++      return Known(*C << 12);
++    return {};
++  case RISCV::ADDI:
++  case RISCV::ANDI:
++  case RISCV::SLLI:
++  case RISCV::SRLI: {
++    std::optional<uint32_t> C = Immediate(2);
++    if (!C)
++      return {};
++    Value A = Operand(1);
++    KnownBits B = KnownBits::makeConstant(APInt(32, *C));
++    switch (Def->getOpcode()) {
++    case RISCV::ADDI:
++      return {KnownBits::add(A.Bits, B), A.Constant + *C, A.ChangesOpcode};
++    case RISCV::ANDI:
++      A.Bits &= B;
++      break;
++    case RISCV::SLLI:
++      A.Bits = KnownBits::shl(A.Bits, B);
++      A.ChangesOpcode = !A.Bits.isConstant() && *C >= 24;
++      break;
++    case RISCV::SRLI:
++      A.Bits = KnownBits::lshr(A.Bits, B);
++      break;
++    }
++    A.Constant =
++        A.Bits.isConstant() ? A.Bits.getConstant().getZExtValue() : 0;
++    return A;
++  }
++  case RISCV::ADD:
++  case RISCV::OR: {
++    Value A = Operand(1), B = Operand(2);
++    if (Def->getOpcode() == RISCV::ADD)
++      A.Bits = KnownBits::add(A.Bits, B.Bits);
++    else
++      A.Bits |= B.Bits;
++    A.Constant += B.Constant;
++    A.ChangesOpcode |= B.ChangesOpcode;
++    return A;
++  }
++  case RISCV::AND: {
++    // A mask that was made from a condition.
++    Value A = Operand(1), B = Operand(2);
++    KnownBits Bits = A.Bits & B.Bits;
++    if (Bits.isConstant())
++      return Known(Bits.getConstant().getZExtValue());
++    bool Mask = A.Bits.isConstant() || B.Bits.isConstant();
++    return {Bits, 0, Mask && Bits.getMaxValue().uge(1u << 24)};
++  }
++  }
++}
++
++// Which part of the chip an address belongs to, and which word of the
++// configuration it is.
++Hazards::AddressWord Hazards::classify(uint32_t A) {
++  if (A >= 0xffe40000 && A < 0xffe50000)
++    return {Address::Buffer, std::nullopt};
++  if (A >= 0xffef0000 && A < 0xffef0000 + 8 * ConfigWords)
++    return {Address::Config, (A - 0xffef0000) / 4 % ConfigWords};
++  // A read of this word waits for the coprocessor.
++  if (A == 0xffe80004)
++    return {Address::Sync, std::nullopt};
++  return {Address::Elsewhere, std::nullopt};
++}
++
++Hazards::AddressWord
++Hazards::classify(const llvm::Value *V,
++                  SmallPtrSetImpl<const llvm::Value *> &Seen) const {
++  const AddressWord Unknown = {Address::Unknown, std::nullopt};
++  int64_t Offset = 0;
++  bool OffsetKnown = true;
++  while (const auto *GEP = dyn_cast<GEPOperator>(V)) {
++    APInt O(32, 0);
++    if (GEP->accumulateConstantOffset(MF.getDataLayout(), O))
++      Offset += O.getSExtValue();
++    else
++      OffsetKnown = false;
++    V = GEP->getPointerOperand();
++  }
++  if (const auto *GV = dyn_cast<GlobalValue>(V))
++    return {GV->getName() == "__instrn_buffer" ? Address::Buffer
++                                               : Address::Elsewhere,
++            std::nullopt};
++  if (isa<AllocaInst>(V))
++    return {Address::Elsewhere, std::nullopt};
++  if (isa<ConstantPointerNull>(V))
++    return OffsetKnown ? classify(uint32_t(Offset)) : Unknown;
++  if (Operator::getOpcode(V) == Instruction::IntToPtr) {
++    const llvm::Value *I = cast<Operator>(V)->getOperand(0);
++    const auto *C = dyn_cast<ConstantInt>(I);
++    if (!C && (Operator::getOpcode(I) == Instruction::Add ||
++               Operator::getOpcode(I) == Instruction::Or)) {
++      C = dyn_cast<ConstantInt>(cast<Operator>(I)->getOperand(1));
++      OffsetKnown = false;
++    }
++    if (!C)
++      return Unknown;
++    AddressWord R = classify(uint32_t(C->getZExtValue() + Offset));
++    if (OffsetKnown)
++      return R;
++    // An index into one of the regions that matter stays inside it. A small
++    // constant is an offset from an unknown address.
++    if (R.first == Address::Buffer || R.first == Address::Config)
++      return {R.first, std::nullopt};
++    return C->getValue().ugt(0xffff) && R.first == Address::Elsewhere ? R
++                                                                      : Unknown;
++  }
++  SmallVector<const llvm::Value *, 4> Choices;
++  if (const auto *Sel = dyn_cast<SelectInst>(V))
++    Choices = {Sel->getTrueValue(), Sel->getFalseValue()};
++  else if (const auto *Phi = dyn_cast<PHINode>(V))
++    append_range(Choices, Phi->incoming_values());
++  else
++    return Unknown;
++  if (!Seen.insert(V).second)
++    return Unknown;
++  std::optional<AddressWord> All;
++  for (const llvm::Value *C : Choices) {
++    // A pointer that moves through a loop.
++    if (C->stripInBoundsOffsets() == V) {
++      OffsetKnown = false;
++      continue;
++    }
++    AddressWord A = classify(C, Seen);
++    if (All && All->first != A.first)
++      return Unknown;
++    if (!All)
++      All = A;
++    else if (All->second != A.second)
++      All->second = std::nullopt;
++  }
++  if (!All)
++    return Unknown;
++  // The two copies of the configuration are chosen between like this, and the
++  // word is the same in both.
++  if (All->second)
++    All->second = OffsetKnown
++                      ? std::optional<unsigned>((*All->second + Offset / 4) %
++                                                ConfigWords)
++                      : std::nullopt;
++  return *All;
++}
++
++Hazards::AddressWord Hazards::classify(const MachineInstr &MI) const {
++  AddressWord R = {Address::Unknown, std::nullopt};
++  if (MI.hasOneMemOperand()) {
++    const MachineMemOperand &MMO = **MI.memoperands_begin();
++    if (MMO.getPseudoValue())
++      return {Address::Elsewhere, std::nullopt};
++    if (const llvm::Value *V = MMO.getValue()) {
++      SmallPtrSet<const llvm::Value *, 8> Seen;
++      R = classify(V, Seen);
++      if (R.first == Address::Config && R.second)
++        *R.second = (*R.second + MMO.getOffset() / 4) % ConfigWords;
++    }
++  }
++  if (R.first != Address::Unknown || MI.getNumExplicitOperands() < 3 ||
++      !MI.getOperand(1).isReg() || !MI.getOperand(2).isImm())
++    return R;
++  // Without optimisation the constant may be visible here only.
++  Register Base = MI.getOperand(1).getReg();
++  if (Base == RISCV::X2)
++    return {Address::Elsewhere, std::nullopt};
++  KnownBits A = getValue(MI, Base).Bits;
++  if (!A.isConstant())
++    return R;
++  return classify(
++      uint32_t(A.getConstant().getZExtValue() + MI.getOperand(2).getImm()));
++}
++
++void Hazards::addEvent(SmallVectorImpl<Step> &S, Event E) {
++  if (E.Op == OpMOP)
++    E.Opaque = true;
++  if (E.Op == OpREPLAY) {
++    // If it has to be taken as a whole, nothing is known about it.
++    E.Opaque = true;
++    HasReplay = true;
++    Event Slot;
++    Slot.MI = E.MI;
++    Slot.Hand = true;
++    UnknownSlot[Events.size() + 1] = Events.size();
++    Events.push_back(Slot);
++  }
++  E.computeRegisters();
++  S.push_back({Step::Issue, E.MI, unsigned(Events.size())});
++  Events.push_back(E);
++}
++
++// A hand-written instruction whose word is known.
++void Hazards::addWord(SmallVectorImpl<Step> &S, MachineInstr &MI,
++                      uint32_t Word) {
++  Event E;
++  E.MI = &MI;
++  E.Hand = true;
++  E.Op = Word >> 24;
++  E.Word = Word;
++  E.Known = ~0u;
++  // MOP_CFG and RESOURCEDECL do not reach the coprocessor's units, so they do
++  // not separate two instructions.
++  if (E.Op == 0x03 || E.Op == 0x05) {
++    S.push_back({Step::Other, &MI});
++    return;
++  }
++  addEvent(S, E);
++}
++
++uint32_t Hazards::encode(const MachineInstr &MI) {
++  MCContext &Ctx = MF.getContext();
++  if (!Emitter)
++    Emitter.reset(MF.getTarget().getTarget().createMCCodeEmitter(TII, Ctx));
++  MCInst Inst;
++  Inst.setOpcode(MI.getOpcode());
++  for (const MachineOperand &MO : MI.explicit_operands())
++    Inst.addOperand(MO.isReg() ? MCOperand::createReg(MO.getReg())
++                               : MCOperand::createImm(MO.getImm()));
++  SmallVector<char, 4> Bytes;
++  SmallVector<MCFixup, 1> Fixups;
++  Emitter->encodeInstruction(Inst, Bytes, Fixups, MF.getSubtarget());
++  assert(Bytes.size() == 4 && Fixups.empty() && "not one Tensix instruction");
++  // In memory the word is rotated left by two bits.
++  uint32_t W = support::endian::read32le(Bytes.data());
++  return W >> 2 | W << 30;
++}
++
++void Hazards::addChosen(SmallVectorImpl<Step> &S, MachineInstr &MI) {
++  switch (MI.getOpcode()) {
++  case RISCV::TTINSN:
++    return addWord(S, MI, MI.getOperand(0).getImm());
++  case RISCV::REPLAY:
++    return addWord(S, MI, encode(MI));
++  }
++  Event E;
++  E.MI = &MI;
++  // The pseudos for words made at run time are stores by now.
++  if (!MI.isPseudo()) {
++    E.Word = encode(MI);
++    E.Known = ~0u;
++    E.Op = E.Word >> 24;
++  }
++  if (!isVectorOp(E.Op) && E.Op != OpINCRWC && E.Op != OpNOP &&
++      E.Op != OpSTALLWAIT)
++    reportFatalInternalError(
++        Twine(PASS_NAME) + ": there are no rules for " +
++        TII.getName(MI.getOpcode()) + " as an instruction of the compiler");
++  addEvent(S, E);
++}
++
++// Fills in what is known of the instruction whose word \p MI stores.
++void Hazards::readStoredWord(Event &E, const MachineInstr &MI) const {
++  Value V = getValue(MI, MI.getOperand(0).getReg());
++  E.Word = V.Bits.One.getZExtValue();
++  E.Known = (V.Bits.One | V.Bits.Zero).getZExtValue();
++  if (E.Known >> 24 == 0xff) {
++    E.Op = E.Word >> 24;
++    return;
++  }
++  if (!E.Hand) {
++    // The compiler adds a field to a word that has 0 there.
++    E.Op = V.Constant >> 24;
++    if (!isVectorOp(E.Op)) {
++      E.Op = OpUnknown;
++      E.Known = 0;
++      return;
++    }
++    unsigned Lsb = 12, Width = 12;
++    if (E.Op == OpSFPLOAD || E.Op == OpSFPSTORE)
++      Lsb = 0, Width = 13;
++    else if (E.isTopLayout())
++      Lsb = 0, Width = 16;
++    else if (E.Op == 0x74 || E.Op == 0x75 || E.Op == OpSFPCONFIG)
++      Lsb = 8, Width = 16;
++    E.Word = V.Constant;
++    E.Known = ~(maskTrailingOnes<uint32_t>(Width) << Lsb);
++    return;
++  }
++  // In what the TT_ macros make, the constant part has the opcode at the top.
++  // It may be a little too low if a field was rewritten, as in (n - 1) << 20.
++  // Then it borrows from the opcode, and bit 23 is set.
++  // Spec: ADR-015
++  if (!V.ChangesOpcode && !(V.Constant & 1u << 23))
++    E.Op = V.Constant >> 24;
++}
++
++// A store of an instruction word to the instruction buffer.
++void Hazards::addPush(SmallVectorImpl<Step> &S, MachineInstr &MI, bool Hand) {
++  Event E;
++  E.MI = &MI;
++  E.Hand = Hand;
++  E.InCode = false;
++  readStoredWord(E, MI);
++  if (E.isAnyVector()) {
++    // The operands say which registers it is about.
++    for (const MachineOperand &MO : MI.implicit_operands())
++      if (MO.isReg() && RISCV::SFPRRegClass.contains(MO.getReg()) &&
++          TRI.getEncodingValue(MO.getReg()) < 8)
++        (MO.isDef() ? E.Late : E.Reads) |= 1u
++                                           << TRI.getEncodingValue(MO.getReg());
++    E.Expected = 0;
++  }
++  if (E.Op == 0x03 || E.Op == 0x05) {
++    S.push_back({Step::Other, &MI});
++    return;
++  }
++  addEvent(S, E);
++}
++
++// The value of operand number N of inline assembly, if it is an immediate.
++static std::optional<uint32_t> getAsmImmediate(const MachineInstr &MI,
++                                               unsigned N) {
++  unsigned Op = InlineAsm::MIOp_FirstOperand;
++  for (unsigned E = MI.getNumOperands(); Op < E && MI.getOperand(Op).isImm();) {
++    const InlineAsm::Flag F(MI.getOperand(Op).getImm());
++    if (N-- == 0) {
++      if (F.isImmKind() && Op + 1 < E && MI.getOperand(Op + 1).isImm())
++        return MI.getOperand(Op + 1).getImm();
++      return std::nullopt;
++    }
++    Op += 1 + F.getNumOperandRegisters();
++  }
++  return std::nullopt;
++}
++
++void Hazards::addInlineAsm(SmallVectorImpl<Step> &S, MachineInstr &MI) {
++  // Known instructions are taken one by one. If a single statement cannot be
++  // read, all of it counts as one stretch of any code.
++  SmallVector<uint32_t, 4> Words;
++  StringRef Text = MI.getOperand(InlineAsm::MIOp_AsmString).getSymbolName();
++  bool Readable = true;
++  while (!Text.empty() && Readable) {
++    size_t End = Text.find_first_of("\n;");
++    StringRef Line = Text.substr(0, End).split('#').first.trim();
++    Text = End == StringRef::npos ? StringRef() : Text.substr(End + 1);
++    if (Line.empty())
++      continue;
++    size_t Space = Line.find_first_of(" \t");
++    StringRef Name = Line.substr(0, Space);
++    StringRef Rest = Line.substr(Name.size()).trim();
++    if (Name == ".ttinsn") {
++      std::optional<uint32_t> Word;
++      uint32_t Number;
++      if (Rest.consume_front("$")) {
++        bool Brace = Rest.consume_front("{");
++        if (!Rest.consumeInteger(10, Number)) {
++          if (Brace)
++            Rest = Rest.consume_front(":c}") || Rest.consume_front("}") ? Rest
++                                                                      : "?";
++          if (Rest.empty())
++            Word = getAsmImmediate(MI, Number);
++        }
++      } else if (!Rest.getAsInteger(0, Number)) {
++        Word = Number;
++      }
++      if (Word)
++        Words.push_back(*Word);
++      else
++        Readable = false;
++    } else if (Name == "sfpnop") {
++      Words.push_back(uint32_t(OpSFPNOP) << 24);
++    } else if (Name == "ttnop") {
++      Words.push_back(uint32_t(OpNOP) << 24);
++    } else {
++      // RISC-V instructions that push nothing and do not jump.
++      Readable = Name.starts_with("csr") ||
++                 StringSwitch<bool>(Name)
++                     .Cases({"add", "addi", "and", "andi", "ebreak", "fence",
++                             "fence.i", "la", "lb", "lbu", "lh", "lhu", "li"},
++                            true)
++                     .Cases({"lui", "lw", "mv", "nop", "or", "ori", "sll",
++                             "slli", "srl", "srli", "sub", "xor", "xori"},
++                            true)
++                     .Default(false);
++    }
++  }
++  if (Readable) {
++    S.push_back({Step::Other, &MI});
++    for (uint32_t W : Words)
++      addWord(S, MI, W);
++    return;
++  }
++  Event E;
++  E.MI = &MI;
++  E.Hand = E.Opaque = true;
++  addEvent(S, E);
++}
++
++void Hazards::readInstr(SmallVectorImpl<Step> &S, MachineInstr &MI) {
++  if (MI.isInlineAsm())
++    return addInlineAsm(S, MI);
++  if (MI.isMetaInstruction())
++    return;
++  if (RISCVII::isTensix(MI.getDesc().TSFlags))
++    return addChosen(S, MI);
++  // Compiler-rt, memcpy and their kind hold no Tensix instruction. They are
++  // called by a symbol that is not a function of the program.
++  bool IsLibrary = any_of(MI.explicit_operands(), [](const MachineOperand &MO) {
++    return MO.isSymbol();
++  });
++  if (MI.isReturn()) {
++    S.push_back({Step::Leave, &MI});
++    return;
++  }
++  if (MI.isCall() && !IsLibrary) {
++    S.push_back({Step::Call, &MI});
++    return;
++  }
++  if (MI.mayStore() && !MI.isCall()) {
++    // The word of an instruction made at run time keeps the operands of its
++    // pseudo.
++    for (const MachineOperand &MO : MI.implicit_operands())
++      if (MO.isReg() && MO.getReg() == RISCV::LANEMASK)
++        return addPush(S, MI, MI.modifiesRegister(RISCV::MASKSTACK, &TRI));
++    AddressWord A = classify(MI);
++    bool IsWord = MI.getOpcode() == RISCV::SW;
++    if (A.first == Address::Buffer && IsWord)
++      return addPush(S, MI, /*Hand=*/true);
++    if (A.first == Address::Config) {
++      S.push_back({A.second == SeedWord ? Step::SeedStore : Step::ConfigStore,
++                   &MI});
++      return;
++    }
++    // Spec: ADR-015
++    if (A.first == Address::Unknown && IsWord && MI.hasOrderedMemoryRef()) {
++      Event E;
++      E.MI = &MI;
++      E.Hand = true;
++      E.InCode = false;
++      // Most values are no instruction at all, or one that never matters here.
++      readStoredWord(E, MI);
++      E.computeRegisters();
++      bool Harmless = E.Known >> 24 == 0xff && E.Op != OpMOP &&
++                      E.Op != OpREPLAY && !E.Late && !E.Reads;
++      if (!Harmless) {
++        E = Event();
++        E.MI = &MI;
++        E.Hand = E.Opaque = E.MaybeOne = true;
++        E.InCode = false;
++        return addEvent(S, E);
++      }
++    }
++  } else if (MI.mayLoad() && !MI.isCall()) {
++    Address A = classify(MI).first;
++    if (A == Address::Config || A == Address::Sync) {
++      S.push_back(
++          {A == Address::Config ? Step::ConfigLoad : Step::Sync, &MI});
++      return;
++    }
++  }
++  S.push_back({Step::Other, &MI});
++}
++
++//===----------------------------------------------------------------------===//
++// Following it
++//===----------------------------------------------------------------------===//
++
++State Hazards::getEntryState() const {
++  State S;
++  S.Reached = true;
++  if (HasReplay) {
++    S.Buffer.emplace();
++    S.Buffer->Unknown.set();
++  }
++  return S;
++}
++
++// Whether X must not come directly behind P. Flags are those of P in
++// State::Last.
++bool Hazards::needsWait(const Event &P, unsigned Flags, const Event &X) const {
++  // The matrix unit can overtake a store that is held back.
++  // Spec: HAZ-048
++  if (Flags & EventSet::HeldFlag)
++    return X.isAnyCode() || accessesDstInMatrixUnit(X.Op);
++  if (P.isAnyCode())
++    return X.isAnyCode() || (X.Reads & ~X.Sees);
++  if (!P.Late)
++    return false;
++  if (X.isAnyCode())
++    return true;
++  // One read that the hardware sees makes it wait, and that covers all reads.
++  // Spec: HAZ-001 to HAZ-017
++  if (X.Sees & P.Expected)
++    return false;
++  return X.Reads & P.Late;
++}
++
++// Asks for a wait directly behind an event.
++void Hazards::putBehind(unsigned Place, BitVector &What) {
++  if (What.test(Place))
++    return;
++  What.set(Place);
++  PlacedMore = true;
++}
++
++// The waits behind E, if there are some.
++void Hazards::passBehind(State &S, unsigned E) {
++  if (!NopBehind[E] && !StallBehind[E])
++    return;
++  unsigned Number = NopBehind[E] + StallBehind[E];
++  S.Last.clear();
++  if (NopBehind[E])
++    S.Config.clear();
++  if (StallBehind[E])
++    S.Work.clear();
++  for (unsigned I = 0; I != NumFacts; ++I) {
++    S.F[I].Age += Facts[I].VectorOnly ? NopBehind[E] : Number;
++    if (Facts[I].Distance && S.F[I].Age >= Facts[I].Distance)
++      S.F[I] = Fact();
++  }
++}
++
++// The place for a wait behind a recording that ends with E.
++unsigned Hazards::getPlaceBehind(unsigned E) const {
++  // Not in the middle of inline assembly.
++  if (E + 1 != Events.size() && Events[E + 1].MI == Events[E].MI)
++    return OpenList::NoPlace;
++  return E;
++}
++
++// Puts down the waits that X needs in state S, and changes S to what it is with
++// them in place.
++void Hazards::resolve(State &S, unsigned E, Place P) {
++  const Event &X = Events[E];
++  if (X.Hand) {
++    auto Close = [&](unsigned First, unsigned Place, BitVector &What) {
++      if (Place != OpenList::NoPlace)
++        putBehind(Place, What);
++      else
++        report(X, "needs a wait between it and '" + getName(Events[First]) + "'",
++               Events[First].MI, /*Certain=*/false);
++    };
++    // Spec: HAZ-059
++    if (X.Op >= OpSEMINIT && X.Op <= OpSEMGET) {
++      for (auto [First, Place, Armed] : S.Work)
++        Close(First, Place, StallBehind);
++      S.Work.clear();
++    }
++    for (auto [First, Place, Armed] : S.Config) {
++      unsigned VD = *Events[First].vd();
++      // Spec: HAZ-021 for the first, HAZ-020 and HAZ-023 for the others
++      if (X.isAnyCode() ||
++          (VD >= 4 && VD <= 8 ? X.Op == OpSFPLOADMACRO : X.isTemplate()))
++        Close(First, Place, NopBehind);
++    }
++  }
++
++  uint16_t Conditions = 0;
++  unsigned Nops = 0;
++  // Returns true if the wait can be placed.
++  auto CanWaitFor = [&](FactKind K) {
++    Fact F = S.F[K];
++    if (P.Before && !F.Inside)
++      return true;
++    report(X, Twine("needs a wait after ") + Facts[K].Name, nullptr,
++           /*Certain=*/false);
++    S.F[K] = Fact();
++    return false;
++  };
++  auto Meets = [&](FactKind K) {
++    switch (K) {
++    case Unpack:    // Spec: HAZ-041, HAZ-042
++    case StreamCfg: // Spec: HAZ-082
++    case FlopCfg:   // Spec: HAZ-086
++    case StoreCfg:  // Spec: HAZ-100
++    case NextCfg:
++      return X.accessesDst();
++    case Pack: // Spec: HAZ-045
++      return X.mayBeStore();
++    case MatrixDst:
++      return X.mayBeLoad();
++    case Macro:
++      return X.isVector() && X.Op != OpSFPNOP;
++    case Seed:
++      return X.usesRandomNumbers();
++    case NumFacts:
++      break;
++    }
++    return false;
++  };
++  if (!X.Hand) {
++    for (unsigned I = 0; I != NumFacts; ++I) {
++      FactKind K = FactKind(I);
++      if (S.F[I].Pending && !Facts[I].Distance && Meets(K) && CanWaitFor(K)) {
++        Conditions |= Facts[I].Condition;
++        S.F[I] = Fact();
++      }
++    }
++    for (unsigned I = 0; I != NumFacts; ++I) {
++      FactKind K = FactKind(I);
++      if (!S.F[I].Pending || !Facts[I].Distance || !Meets(K) || !CanWaitFor(K))
++        continue;
++      unsigned Age = S.F[I].Age + (Conditions && !Facts[I].VectorOnly);
++      if (Age < Facts[I].Distance)
++        Nops = std::max(Nops, Facts[I].Distance - Age);
++    }
++    // One RISC-V instruction between them is enough to split the bundle.
++    // Spec: HAZ-088
++    if (S.Bundle && X.InCode && X.accessesDst() && P.Before && !P.Remote) {
++      if (Final)
++        Before[P.Before].Break = true;
++      S.Bundle = 0;
++    }
++  }
++
++  bool StallIsBetween = Conditions && !P.Remote;
++  EventSet Open;
++  for (unsigned Item : S.Last) {
++    const Event &First = Events[EventSet::event(Item)];
++    if ((First.Hand && X.Hand) || StallIsBetween ||
++        !needsWait(First, Item % 4, X))
++      continue;
++    if (P.Before && !(Item & EventSet::InsideFlag)) {
++      Nops = std::max(Nops, 1u);
++      continue;
++    }
++    report(X, "needs an instruction between it and '" + getName(First) + "'",
++           First.MI, /*Certain=*/!First.Opaque && !X.Opaque);
++    Open.insert(Item);
++  }
++  // Said once. What follows does not depend on it.
++  S.Last.removeIf([&](unsigned Item) { return is_contained(Open, Item); });
++
++  if (!Conditions && !Nops)
++    return;
++  if (Final) {
++    Fill &F = Before[P.Before];
++    F.VectorStall |= Conditions;
++    F.Nops += Nops;
++  }
++  for (unsigned I = 0; I != NumFacts; ++I) {
++    if (!S.F[I].Pending)
++      continue;
++    S.F[I].Age += Nops + (Conditions && !Facts[I].VectorOnly);
++    if (Facts[I].Distance && S.F[I].Age >= Facts[I].Distance)
++      S.F[I] = Fact();
++  }
++  if (P.Remote) {
++    S.Last.removeIf(
++        [](unsigned Item) { return !(Item & EventSet::InsideFlag); });
++    return;
++  }
++  S.Last.clear();
++  if (Nops)
++    S.Config.clear();
++}
++
++// X is issued: the waits it needs, and what it leaves behind.
++void Hazards::issue(State &S, unsigned E, Place P) {
++  const Event &X = Events[E];
++  unsigned Inside = P.Remote || !P.Before ? EventSet::InsideFlag : 0;
++  uint16_t Block = getBlockBits(X.Op);
++  if (!X.Opaque)
++    for (Fact &F : S.F)
++      if (F.Pending && (F.Armed & Block || F.Armed == BlockAll))
++        F = Fact();
++  if (!X.Opaque)
++    S.Work.pass(Block);
++
++  resolve(S, E, P);
++  if (X.Opaque) {
++    // It may be nothing at all, so everything before it stays.
++    S.Last.insert(EventSet::make(E, Inside));
++    return;
++  }
++
++  bool Held = X.Op == OpSFPSTORE && any_of(S.Last, [&](unsigned Item) {
++                return Events[EventSet::event(Item)].Expected & X.Sees;
++              });
++  S.Last.clear();
++  if (X.Late || X.isAnyCode())
++    S.Last.insert(EventSet::make(E, Inside));
++  if (Held)
++    S.Last.insert(EventSet::make(E, Inside | EventSet::HeldFlag));
++
++  for (unsigned I = 0; I != NumFacts; ++I) {
++    if (!S.F[I].Pending || !Facts[I].Distance ||
++        (Facts[I].VectorOnly && !X.isVector()))
++      continue;
++    if (++S.F[I].Age >= Facts[I].Distance)
++      S.F[I] = Fact();
++  }
++
++  auto Begin = [&](FactKind K) {
++    S.F[K] = Fact();
++    S.F[K].Pending = true;
++    S.F[K].Inside = Inside;
++  };
++  auto WritesConfig = [&](unsigned Lsb, unsigned Width, bool Quad) {
++    std::optional<unsigned> R = X.field(Lsb, Width);
++    if (!R)
++      return;
++    unsigned W = *R % ConfigWords;
++    if (Quad ? (W & ~3u) == (SeedWord & ~3u) : W == SeedWord)
++      Begin(Seed);
++  };
++  switch (X.Op) {
++  case OpSTALLWAIT: {
++    // Zero stands for a set of its own in both fields.
++    uint16_t Units = X.field(15, 9).value_or(0);
++    uint16_t Wait = X.field(0, 15).value_or(0);
++    if (!X.field(15, 9) || !X.field(0, 15))
++      break;
++    Units = Units ? Units : BlockMatrix;
++    Wait = Wait ? Wait : 0xf;
++    for (unsigned I = 0; I != NumFacts; ++I)
++      if (S.F[I].Pending && (Facts[I].Condition & Wait))
++        S.F[I].Armed |= Units;
++    if (Wait & condition(11))
++      S.Work.arm(Units);
++    break;
++  }
++  case OpUNPACR:
++    if (X.mayBe(23, 1, 0))
++      Begin(Unpack);
++    break;
++  case OpPACR:
++    Begin(Pack);
++    break;
++  case OpREG2FLOP:
++    if (X.mayBe(21, 1, 0))
++      Begin(FlopCfg);
++    break;
++  case OpWRCFG:
++    Begin(NextCfg);
++    WritesConfig(0, 15, X.mayBe(15, 1, 1));
++    break;
++  case OpCFGSHIFTMASK:
++    Begin(NextCfg);
++    break;
++  case OpSTREAMWRCFG:
++    Begin(StreamCfg);
++    WritesConfig(0, 11, false);
++    break;
++  case OpSFPLOADMACRO:
++    Begin(Macro);
++    break;
++  }
++  if (writesDstInMatrixUnit(X.Op))
++    Begin(MatrixDst);
++
++  if (X.isVector()) {
++    S.Config.clear();
++    unsigned Place = Inside ? OpenList::NoPlace : E;
++    if (!X.Hand && X.Op == OpSFPCONFIG && (*X.vd() <= 8 || *X.vd() == 15))
++      S.Config.set(E, Place);
++    if (!X.Hand && X.Op != OpSFPNOP)
++      S.Work.set(E, Place);
++  }
++}
++
++// A REPLAY that issues what was recorded.
++void Hazards::play(State &S, unsigned E) {
++  const Event &R = Events[E];
++  std::optional<unsigned> Start = R.field(14, 5), Count = R.field(4, 6);
++  if (!Start || !Count)
++    return issue(S, E, {R.MI});
++  Place P = {R.MI, /*Remote=*/true};
++  // Spec: INS-REPLAY
++  for (unsigned I = 0, N = *Count ? *Count : 64; I != N; ++I) {
++    unsigned Slot = (*Start + I) % ReplayBuffer::Size;
++    SmallVector<unsigned, 2> Choices;
++    for (unsigned Item : S.Buffer->Slots[Slot])
++      Choices.push_back(EventSet::event(Item));
++    if (S.Buffer->Unknown[Slot])
++      Choices.push_back(UnknownSlot[E]);
++    State Out;
++    for (unsigned C : ArrayRef(Choices).drop_back()) {
++      State Copy = S;
++      issue(Copy, C, P);
++      Out.join(Copy);
++    }
++    issue(S, Choices.back(), P);
++    S.join(Out);
++  }
++  S.clearInside(getPlaceBehind(E));
++}
++
++// The next instruction that RISC-V pushes. It can be recorded, issued or both.
++void Hazards::visit(State &S, unsigned E) {
++  const Event &X = Events[E];
++  if (X.Op == OpREPLAY) {
++    // A REPLAY cannot be recorded, so an earlier recording is complete.
++    S.Recording.clear();
++    S.NotRecording = true;
++    S.clearInside(OpenList::NoPlace);
++    std::optional<unsigned> Load = X.field(0, 1);
++    if (!Load || !*Load)
++      play(S, E);
++    if (!Load || *Load) {
++      S.NotRecording = !Load;
++      S.Recording.assign(1, {E, 0});
++    }
++    return;
++  }
++  if (S.Recording.empty()) {
++    issue(S, E, {X.MI});
++    return;
++  }
++
++  bool Certain = !S.NotRecording && S.Recording.size() == 1;
++  bool Runs = S.NotRecording, Skips = false, Ends = S.NotRecording;
++  PairList Next;
++  SmallVector<unsigned, 4> Slots;
++  bool AllSlots = false;
++  for (auto [R, Done] : S.Recording) {
++    const Event &Load = Events[R];
++    std::optional<unsigned> Exec = Load.field(1, 3), Start = Load.field(14, 5),
++                            Count = Load.field(4, 6);
++    Runs |= !Exec || *Exec;
++    Skips |= !Exec || !*Exec;
++    if (Start && !(X.Opaque && !X.MaybeOne))
++      Slots.push_back((*Start + Done) % ReplayBuffer::Size);
++    else
++      AllSlots = true;
++    if (X.Opaque) {
++      insertPair(Next, {R, Done});
++      Ends |= !X.MaybeOne;
++    }
++    unsigned N = Count && *Count ? *Count : 64;
++    Ends |= !Count || Done + 1 == N;
++    if (Done + 1 < N)
++      insertPair(Next, {R, Done + 1});
++    // Recorded neighbours. If they are not issued now, no replay in this
++    // function has to show them.
++    if (Certain && Done && Start && Exec && !*Exec)
++      for (unsigned Item :
++           S.Buffer->Slots[(*Start + Done - 1) % ReplayBuffer::Size]) {
++        const Event &First = Events[EventSet::event(Item)];
++        if (!(First.Hand && X.Hand) && needsWait(First, 0, X))
++          report(X,
++                 "needs an instruction between it and '" + getName(First) + "'",
++                 First.MI, /*Certain=*/!First.Opaque && !X.Opaque);
++      }
++  }
++
++  State Skipped;
++  if (Runs && Skips)
++    Skipped = S;
++  if (Runs) {
++    Place P = {nullptr, true};
++    if (Certain)
++      P.Before = Events[S.Recording.front().first].MI;
++    issue(S, E, P);
++    S.join(Skipped);
++  }
++
++  for (unsigned Slot : Slots) {
++    if (Certain && !X.Opaque) {
++      S.Buffer->Slots[Slot].set(EventSet::make(E));
++      S.Buffer->Unknown.reset(Slot);
++    } else {
++      S.Buffer->Slots[Slot].insert(EventSet::make(E));
++    }
++  }
++  if (AllSlots)
++    S.Buffer->Unknown.set();
++  S.Recording = std::move(Next);
++  S.NotRecording = Ends;
++  if (S.Recording.empty())
++    S.clearInside(getPlaceBehind(E));
++}
++
++// Control goes to code of which nothing is known. It may begin with a reader of
++// any register, and what it leaves behind is as at the start of a function.
++void Hazards::leave(State &S, MachineInstr &MI) {
++  // A recording that goes on in another function cannot be given a wait here.
++  if (S.NotRecording) {
++    bool Late = any_of(S.Last, [&](unsigned Item) {
++      const Event &E = Events[EventSet::event(Item)];
++      return !(Item & EventSet::HeldFlag) && (E.Late || E.isAnyCode());
++    });
++    if (Late && Final)
++      Before[&MI].Nops += 1;
++    if (!Late)
++      for (auto [First, Place, Armed] : S.Config)
++        if (Place != OpenList::NoPlace)
++          putBehind(Place, NopBehind);
++  }
++  State New = getEntryState();
++  if (!S.Recording.empty()) {
++    New.Recording = S.Recording;
++    New.NotRecording = true;
++  }
++  S = std::move(New);
++}
++
++void Hazards::transfer(unsigned Block, State &S) {
++  for (const Step &T : Steps[Block]) {
++    if (T.Kind != Step::Issue)
++      S.Bundle = 0;
++    switch (T.Kind) {
++    case Step::Issue: {
++      const Event &X = Events[T.E];
++      // Whether it can be issued now and not only be recorded.
++      bool Runs = S.NotRecording || any_of(S.Recording, [&](auto R) {
++                    return Events[R.first].field(1, 3).value_or(1);
++                  });
++      visit(S, T.E);
++      passBehind(S, T.E);
++      // Four .ttinsn that are neighbours in memory go to the coprocessor in one
++      // cycle.
++      // Spec: HAZ-088
++      if (!X.InCode)
++        S.Bundle = 0;
++      else if (Runs && X.Op == OpSETC16 && X.mayBe(16, 8, 0))
++        S.Bundle = 3;
++      else if (S.Bundle)
++        --S.Bundle;
++      break;
++    }
++    case Step::SeedStore:
++      S.F[Seed] = Fact();
++      S.F[Seed].Pending = true;
++      [[fallthrough]];
++    case Step::ConfigStore:
++      S.F[StoreCfg] = Fact();
++      S.F[StoreCfg].Pending = true;
++      break;
++    case Step::ConfigLoad:
++      S.F[StoreCfg] = Fact();
++      break;
++    case Step::Sync:
++      for (unsigned I = 0; I != NumFacts; ++I)
++        if (I != StoreCfg && I != Seed && I != Macro)
++          S.F[I] = Fact();
++      S.Last.clear();
++      S.Config.clear();
++      S.Work.clear();
++      break;
++    case Step::Call:
++    case Step::Leave:
++      leave(S, *T.MI);
++      break;
++    case Step::Other:
++      break;
++    }
++  }
++}
++
++//===----------------------------------------------------------------------===//
++// Changing it
++//===----------------------------------------------------------------------===//
++
++std::string Hazards::getName(const Event &E) const {
++  std::string Name = "code that the compiler cannot read";
++  if (isVectorOp(E.Op))
++    Name = StringRef(TII.getName(getVectorInstr(E.Op))).lower();
++  else if (E.Op != OpUnknown && !E.Opaque)
++    Name = ".ttinsn 0x" + utohexstr(E.Word, /*LowerCase=*/true);
++  return Name;
++}
++
++// A wait is needed where none may be inserted. Both instructions are named.
++void Hazards::report(const Event &X, const Twine &Message,
++                     const MachineInstr *First, bool Certain) {
++  if (!Final || !Reported.insert({X.MI, First}).second)
++    return;
++  const Function &F = MF.getFunction();
++  F.getContext().diagnose(DiagnosticInfoUnsupported(
++      F,
++      "'" + getName(X) + "' " + Message +
++          ", but inside a recording made by 'ttreplay' the compiler inserts "
++          "nothing",
++      X.MI->getDebugLoc(), Certain ? DS_Error : DS_Warning));
++}
++
++void Hazards::insertLoop(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
++                         const DebugLoc &DL, unsigned Nops) {
++  constexpr unsigned PerTurn = 8;
++  MCRegister Counter;
++  if (Nops > 2 * PerTurn) {
++    LivePhysRegs Live(TRI);
++    Live.addLiveOuts(MBB);
++    for (MachineInstr &MI : reverse(make_range(I, MBB.end())))
++      Live.stepBackward(MI);
++    for (MCPhysReg R : RISCV::GPRTCRegClass)
++      if (Live.available(MF.getRegInfo(), R)) {
++        Counter = R;
++        break;
++      }
++  }
++  if (!Counter) {
++    while (Nops--)
++      BuildMI(MBB, I, DL, TII.get(RISCV::SFPNOP));
++    return;
++  }
++  MachineBasicBlock *Loop = MF.CreateMachineBasicBlock(MBB.getBasicBlock());
++  MachineBasicBlock *Rest = MF.CreateMachineBasicBlock(MBB.getBasicBlock());
++  MF.insert(std::next(MBB.getIterator()), Rest);
++  MF.insert(Rest->getIterator(), Loop);
++  Rest->splice(Rest->end(), &MBB, I, MBB.end());
++  Rest->transferSuccessors(&MBB);
++  MBB.addSuccessor(Loop);
++  Loop->addSuccessor(Loop);
++  Loop->addSuccessor(Rest);
++  BuildMI(MBB, MBB.end(), DL, TII.get(RISCV::ADDI), Counter)
++      .addReg(RISCV::X0)
++      .addImm(divideCeil(Nops, PerTurn));
++  for (unsigned N = 0; N != PerTurn; ++N)
++    BuildMI(Loop, DL, TII.get(RISCV::SFPNOP));
++  BuildMI(Loop, DL, TII.get(RISCV::ADDI), Counter)
++      .addReg(Counter)
++      .addImm(-1);
++  BuildMI(Loop, DL, TII.get(RISCV::BNE))
++      .addReg(Counter)
++      .addReg(RISCV::X0)
++      .addMBB(Loop);
++  fullyRecomputeLiveIns({Rest, Loop});
++}
++
++void Hazards::insert(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,
++                     const DebugLoc &DL, const Fill &F) {
++  if (F.VectorStall)
++    BuildMI(MBB, I, DL, TII.get(RISCV::STALLWAIT))
++        .addImm(BlockVector)
++        .addImm(F.VectorStall);
++  if (F.Break)
++    BuildMI(MBB, I, DL, TII.get(RISCV::ADDI), RISCV::X0)
++        .addReg(RISCV::X0)
++        .addImm(0);
++  if (F.Nops)
++    insertLoop(MBB, I, DL, F.Nops);
++}
++
++bool Hazards::run() {
++  Steps.resize(MF.getNumBlockIDs());
++  for (MachineBasicBlock &MBB : MF)
++    for (MachineInstr &MI : MBB)
++      readInstr(Steps[MBB.getNumber()], MI);
++  // Nothing to do if there is no vector code and nothing that may be.
++  // Spec: ADR-015
++  if (none_of(Events, [](const Event &E) {
++        return (!E.Hand && E.isVector()) || E.Late || E.isAnyCode();
++      }))
++    return false;
++
++  NopBehind.resize(Events.size());
++  StallBehind.resize(Events.size());
++  ReversePostOrderTraversal<MachineFunction *> RPOT(&MF);
++  // Each round puts a wait behind at least one more event, so this ends. The
++  // second round is rarely needed and the third almost never.
++  do {
++    PlacedMore = false;
++    solve(RPOT);
++  } while (PlacedMore);
++
++  Final = true;
++  for (MachineBasicBlock *MBB : RPOT) {
++    State S = In[MBB->getNumber()];
++    transfer(MBB->getNumber(), S);
++  }
++  assert(!PlacedMore && "the states were final");
++  for (auto &[MI, F] : Before)
++    insert(*MI->getParent(), MI->getIterator(), MI->getDebugLoc(), F);
++  for (unsigned E = 0; E != Events.size(); ++E) {
++    MachineInstr &MI = *Events[E].MI;
++    MachineBasicBlock &MBB = *MI.getParent();
++    MachineBasicBlock::iterator I = std::next(MI.getIterator());
++    if (NopBehind[E])
++      BuildMI(MBB, I, MI.getDebugLoc(), TII.get(RISCV::SFPNOP));
++    if (StallBehind[E])
++      BuildMI(MBB, I, MI.getDebugLoc(), TII.get(RISCV::STALLWAIT))
++          .addImm(BlockSync)
++          .addImm(condition(11));
++  }
++  return !Before.empty() || NopBehind.any() || StallBehind.any();
++}
++
++// Finds the state at the start of each block.
++void Hazards::solve(ReversePostOrderTraversal<MachineFunction *> &RPOT) {
++  In.assign(MF.getNumBlockIDs(), State());
++  In[MF.front().getNumber()] = getEntryState();
++  SetVector<MachineBasicBlock *> Work;
++  Work.insert(RPOT.begin(), RPOT.end());
++  while (!Work.empty()) {
++    for (MachineBasicBlock *MBB : Work.takeVector()) {
++      State S = In[MBB->getNumber()];
++      transfer(MBB->getNumber(), S);
++      for (MachineBasicBlock *Succ : MBB->successors()) {
++        State &Old = In[Succ->getNumber()];
++        State New = Old;
++        New.join(S);
++        if (New == Old)
++          continue;
++        Old = std::move(New);
++        Work.insert(Succ);
++      }
++    }
++  }
++}
++
+ static bool runHazards(MachineFunction &MF) {
+   if (!InsertWaits ||
+       !MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++  return Hazards(MF).run();
+ }
+ 
+ namespace {
+@@ -54,11 +1893,6 @@ public:
+   }
+ 
+   StringRef getPassName() const override { return PASS_NAME; }
+-
+-  void getAnalysisUsage(AnalysisUsage &AU) const override {
+-    AU.setPreservesCFG();
+-    MachineFunctionPass::getAnalysisUsage(AU);
+-  }
+ };
+ } // namespace
+ 

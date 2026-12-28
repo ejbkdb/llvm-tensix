@@ -1,0 +1,156 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v2/run.py --cc work/out/HW/v2-gate-9231-1/clang++ --mode llvm --part lanes --card --seed 1 --not-run only",
+ "seed": 1,
+ "started": "2026-12-28T09:56:42Z",
+ "seconds": 7.3,
+ "counts": {
+  "tests judged by effect": 116,
+  "accepted or rejected as they say": 113,
+  "accepted by decision": 1,
+  "GCC wrong by a listed fault": 4,
+  "functions run": 35,
+  "functions that agree": 35,
+  "programs": 68,
+  "functions not run": 16,
+  "planted differences": 17,
+  "planted differences seen": 17
+ },
+ "failures": [
+  "accept: tensix/dyn-bh: wrongly rejected: /ref/gcc-tests/g++.target/riscv/tt/tensix/dyn-bh.C:6:6: error: more vector values are needed at the same time than there are registers (8), and they cannot be stored in memory (function foo) [BLT-sfpdivp2 BLT-sfpreadlreg BLT-sfpselect4 BLT-sfpsetexp_i BLT-sfpsetsgn_i BLT-sfpshft2_subvec_copy4 BLT-sfpstochrnd_descale_i BLT-sfpwritelreg BLT-synth_opcode PAS-rtl_unspec_prop PAS-synth_opcode PAS-synth_split]",
+  "accept: tensix/read-write-uninit: rejected, but with errors on lines [13, 15, 19], not [13, 15, 19, 21, 23]: /ref/gcc-tests/g++.target/riscv/tt/tensix/read-write-uninit.C:15:3: error: cannot write a vector to memory; a Tensix vector exists only in a register [BLT-sfpload BLT-sfpreadlreg BLT-sfpstore PAS-check_early PAS-check_late]"
+ ],
+ "ids": [
+  "BLT-sfparecip",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcast",
+  "BLT-sfpcompc",
+  "BLT-sfpconcat2",
+  "BLT-sfpdivp2",
+  "BLT-sfpiadd_v",
+  "BLT-sfple",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfploadi_lv",
+  "BLT-sfplut",
+  "BLT-sfplutfp32_3r",
+  "BLT-sfplutfp32_6r",
+  "BLT-sfpmad",
+  "BLT-sfpnovalue",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpselect2",
+  "BLT-sfpselect4",
+  "BLT-sfpsetexp_i",
+  "BLT-sfpsetman_i",
+  "BLT-sfpsetman_v",
+  "BLT-sfpsetsgn_i",
+  "BLT-sfpshft2_copy4",
+  "BLT-sfpshft2_subvec_copy4",
+  "BLT-sfpshft2_subvec_shfl1_copy4",
+  "BLT-sfpstochrnd",
+  "BLT-sfpstochrnd_descale_i",
+  "BLT-sfpstochrnd_descale_v",
+  "BLT-sfpstore",
+  "BLT-sfpswap",
+  "BLT-sfpwriteconfig_v",
+  "BLT-sfpwritelreg",
+  "BLT-sfpxcmp",
+  "BLT-sfpxcond",
+  "BLT-sfpxloadi",
+  "BLT-sfpxpred",
+  "BLT-synth_opcode",
+  "BLT-ttinsn",
+  "MRG-024",
+  "MSK-010",
+  "MSK-012",
+  "MSK-020",
+  "MSK-022",
+  "MSK-042",
+  "MSK-060",
+  "PAS-cc",
+  "PAS-check_early",
+  "PAS-check_late",
+  "PAS-combine",
+  "PAS-dce",
+  "PAS-immload_combine",
+  "PAS-immload_shorten",
+  "PAS-immvar_expand",
+  "PAS-live",
+  "PAS-noval_elide",
+  "PAS-replay",
+  "PAS-rtl_schedule",
+  "PAS-rtl_unspec_prop",
+  "PAS-synth_cse",
+  "PAS-synth_opcode",
+  "PAS-synth_renumber",
+  "PAS-synth_split",
+  "PAS-vif"
+ ],
+ "repo": {
+  "commit": "a5d95613b803a5e69a2d60da4ccfdb76496fba7c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "9231e7c36ed62aa8f5518610255a07f59bccb1b8",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 105
+   }
+  },
+  "test": {
+   "program": "work/out/HW/v2-gate-9231-1/clang++",
+   "sha256": "9ad5a19d2859e52fc051386fbbf3238923ac4cc29767f88797ad3241a2ae4153",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 105
+   },
+   "stands_before": "work/out/HW/clang-tensix-9231e7c36/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "failed_ids": [
+  "BLT-sfpdivp2",
+  "BLT-sfpload",
+  "BLT-sfpreadlreg",
+  "BLT-sfpselect4",
+  "BLT-sfpsetexp_i",
+  "BLT-sfpsetsgn_i",
+  "BLT-sfpshft2_subvec_copy4",
+  "BLT-sfpstochrnd_descale_i",
+  "BLT-sfpstore",
+  "BLT-sfpwritelreg",
+  "BLT-synth_opcode",
+  "PAS-check_early",
+  "PAS-check_late",
+  "PAS-rtl_unspec_prop",
+  "PAS-synth_opcode",
+  "PAS-synth_split"
+ ],
+ "notes": "mode llvm, parts lanes, tests *",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T095642Z-card-a5d9561.log",
+  "sha256": "6c6b758bb906e4c97a0223b2b45b390c2dab8a4c00b50b55687c5c1a13dd0a49",
+  "bytes": 1608
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

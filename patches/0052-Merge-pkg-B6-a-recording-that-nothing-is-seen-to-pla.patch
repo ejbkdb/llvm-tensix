@@ -1,0 +1,437 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 02:02:49 -0700
+Subject: [PATCH] Merge pkg/B6: a recording that nothing is seen to play is judged like one that is executed at once
+
+- [B6] A recording that nothing is seen to play is judged like one that is executed at once
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index d038acac0578..05be718f61fd 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -79,7 +79,9 @@
+ //     followed instruction by instruction. If it plays slots that this function
+ //     did not fill, it counts as a hand-written stretch of any code. A
+ //     recording that is executed at once is followed like the code around it,
+-//     with the RISC-V stores in it. Nothing can be put in a recording. So every
++//     with the RISC-V stores in it. Any other is also followed as if code that
++//     the pass cannot read played it once, because a MOP or another function
++//     may be what plays it. Nothing can be put in a recording. So every
+ //     wait has a place in front of it or behind it, or there is a message that
+ //     names both instructions: an error if they certainly need the wait, else a
+ //     warning.
+@@ -721,8 +723,8 @@ public:
+   }
+ };
+ 
+-struct State {
+-  bool Reached = false;
++// What has been issued, as far as it matters for what comes next.
++struct Past {
+   // Late writers, held stores and code that cannot be read, if one of them may
+   // be the last instruction of the vector unit.
+   EventSet Last;
+@@ -738,6 +740,34 @@ struct State {
+   // where nothing helps. Both are kept: that the programmer can rule out one
+   // pair says nothing about the other.
+   Fact F[2 * NumFacts];
++
++  bool operator==(const Past &O) const {
++    return Last == O.Last && Late == O.Late && Config == O.Config &&
++           Work == O.Work && std::equal(std::begin(F), std::end(F), O.F);
++  }
++  void join(const Past &O) {
++    Last.join(O.Last);
++    Late.join(O.Late);
++    Config.join(O.Config);
++    Work.join(O.Work);
++    for (unsigned I = 0; I != 2 * NumFacts; ++I)
++      F[I].join(O.F[I]);
++  }
++
++  // The recording or the replay is over: a wait can now be put behind it, which
++  // is at Place.
++  void clearInside(unsigned Place) {
++    Late.setPlace(Place);
++    Config.setPlace(Place);
++    Work.setPlace(Place);
++    Last.clearInside();
++    for (unsigned I = 0; I != NumFacts; ++I)
++      F[I].join(std::exchange(F[I + NumFacts], Fact()));
++  }
++};
++
++struct State : Past {
++  bool Reached = false;
+   // So many .ttinsn more are pushed together with a SETC16.
+   uint8_t Bundle = 0;
+ 
+@@ -746,15 +776,17 @@ struct State {
+   // NotRecording: no recording is another possibility.
+   bool NotRecording = true;
+   PairList Recording;
++  // The same instructions as if something that the pass cannot read played them
++  // once from the first to the last. Null unless a recording goes on that is
++  // not executed at once.
++  std::optional<Past> Alone;
+   // Null in a function without REPLAY.
+   std::optional<ReplayBuffer> Buffer;
+ 
+   bool operator==(const State &O) const {
+-    return Reached == O.Reached && Last == O.Last && Late == O.Late &&
+-           Config == O.Config && Work == O.Work &&
+-           std::equal(std::begin(F), std::end(F), O.F) &&
+-           Bundle == O.Bundle && NotRecording == O.NotRecording &&
+-           Recording == O.Recording && Buffer == O.Buffer;
++    return Past::operator==(O) && Reached == O.Reached && Bundle == O.Bundle &&
++           NotRecording == O.NotRecording && Recording == O.Recording &&
++           Alone == O.Alone && Buffer == O.Buffer;
+   }
+ 
+   void join(const State &O) {
+@@ -764,33 +796,21 @@ struct State {
+       *this = O;
+       return;
+     }
+-    Last.join(O.Last);
+-    Late.join(O.Late);
+-    Config.join(O.Config);
+-    Work.join(O.Work);
+-    for (unsigned I = 0; I != 2 * NumFacts; ++I)
+-      F[I].join(O.F[I]);
++    Past::join(O);
+     Bundle = std::max(Bundle, O.Bundle);
+     NotRecording |= O.NotRecording;
+     for (auto R : O.Recording)
+       insertPair(Recording, R);
++    if (!Alone)
++      Alone = O.Alone;
++    else if (O.Alone)
++      Alone->join(*O.Alone);
+     if (Buffer) {
+       for (unsigned I = 0; I != ReplayBuffer::Size; ++I)
+         Buffer->Slots[I].join(O.Buffer->Slots[I]);
+       Buffer->Unknown |= O.Buffer->Unknown;
+     }
+   }
+-
+-  // The recording or the replay is over: a wait can now be put behind it, which
+-  // is at Place.
+-  void clearInside(unsigned Place) {
+-    Late.setPlace(Place);
+-    Config.setPlace(Place);
+-    Work.setPlace(Place);
+-    Last.clearInside();
+-    for (unsigned I = 0; I != NumFacts; ++I)
+-      F[I].join(std::exchange(F[I + NumFacts], Fact()));
+-  }
+ };
+ 
+ // What to put at one place.
+@@ -849,6 +869,14 @@ class Hazards {
+   DenseSet<std::pair<const MachineInstr *, const MachineInstr *>> Reported;
+   // The events that a warning about a Fact has named as the first of a pair.
+   DenseSet<unsigned> Warned;
++  // Recorded events that a REPLAY of this function plays, so that their real
++  // neighbours are known.
++  BitVector Played;
++  // Recorded events that need a wait if a certain instruction is their
++  // neighbour in front of the recording, or behind it.
++  SetVector<unsigned> AtStart, AtEnd;
++  // What is reported now rests on a recording that may be over already.
++  bool Unsure = false;
+ 
+ public:
+   Hazards(MachineFunction &MF)
+@@ -934,14 +962,20 @@ private:
+     bool Remote = false;
+     // Remote, and other instructions are between the place and the instruction.
+     bool Behind = false;
++    // Followed as State::Alone. Then there is no place either.
++    bool Alone = false;
+   };
++  Past getUnknownPast() const;
+   State getEntryState() const;
+   void solve(ReversePostOrderTraversal<MachineFunction *> &RPOT);
+   void transfer(unsigned Block, State &S);
+   void visit(State &S, unsigned E);
+   void visitChoice(State &S, const Choice &C);
+-  void issue(State &S, unsigned E, Place P);
+-  void resolve(State &S, unsigned E, Place P);
++  void issue(Past &S, unsigned E, Place P);
++  void resolve(Past &S, unsigned E, Place P);
++  void splitBundle(State &S, unsigned E, Place P);
++  void endAlone(State &S);
++  void reportEdges();
+   void play(State &S, unsigned E);
+   void leave(State &S, MachineInstr &MI);
+   bool needsWait(const Event &P, unsigned Flags, const Event &X) const;
+@@ -1628,10 +1662,17 @@ void Hazards::readInstr(SmallVectorImpl<Step> &S, MachineInstr &MI) {
+ // Following it
+ //===----------------------------------------------------------------------===//
+ 
++// Any code can be in front.
++Past Hazards::getUnknownPast() const {
++  Past S;
++  S.Last.set(EventSet::make(Outside));
++  return S;
++}
++
+ State Hazards::getEntryState() const {
+   State S;
++  static_cast<Past &>(S) = getUnknownPast();
+   S.Reached = true;
+-  S.Last.set(EventSet::make(Outside));
+   if (HasReplay) {
+     S.Buffer.emplace();
+     S.Buffer->Unknown.set();
+@@ -1700,7 +1741,7 @@ unsigned Hazards::getPlaceBehind(unsigned E) const {
+ 
+ // Puts down the waits that X needs in state S, and changes S to what it is with
+ // them in place.
+-void Hazards::resolve(State &S, unsigned E, Place P) {
++void Hazards::resolve(Past &S, unsigned E, Place P) {
+   const Event &X = Events[E];
+   if (X.Hand) {
+     auto Close = [&](unsigned First, unsigned Place, BitVector &What) {
+@@ -1814,27 +1855,6 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+       if (Age < Info.Distance)
+         Nops = std::max(Nops, Info.Distance - Age);
+     }
+-    // One RISC-V instruction between them is enough to split the bundle.
+-    // Spec: HAZ-088
+-    if (S.Bundle && X.InCode && X.accessesDst()) {
+-      unsigned First = E - 1;
+-      while (Events[First].Op != OpSETC16)
+-        --First;
+-      if (P.Before && (!P.Remote || First < S.Recording.front().first)) {
+-        if (Final)
+-          Before[P.Before].Break = true;
+-      } else {
+-        report(X,
+-               "a RISC-V instruction between it and '" +
+-                   getName(Events[First]) + "'",
+-               Events[First].MI,
+-               P.Before && Events[First].field(16, 8)
+-                   ? ""
+-                   : "the first selects a configuration state",
+-               "'addi x0, x0, 0' between them");
+-      }
+-      S.Bundle = 0;
+-    }
+   }
+ 
+   // A STALLWAIT that goes in here is an instruction of another unit.
+@@ -1861,7 +1881,10 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+       Nops = std::max(Nops, 1u);
+       continue;
+     }
+-    reportLate(First, EventSet::flags(Item), X);
++    if (P.Alone && EventSet::event(Item) == Outside)
++      AtStart.insert(E);
++    else
++      reportLate(First, EventSet::flags(Item), X);
+     Open.insert(Item);
+   }
+   // Said once. What follows does not depend on it.
+@@ -1894,8 +1917,34 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+   S.Config.clear();
+ }
+ 
++// If X uses Dst, it must not go to the coprocessor in the same cycle as a
++// SETC16 in front of it. One RISC-V instruction between them is enough.
++// Spec: HAZ-088
++void Hazards::splitBundle(State &S, unsigned E, Place P) {
++  const Event &X = Events[E];
++  if (X.Hand || !S.Bundle || !X.InCode || !X.accessesDst())
++    return;
++  unsigned First = E - 1;
++  while (Events[First].Op != OpSETC16)
++    --First;
++  if (P.Before && (!P.Remote || First < S.Recording.front().first)) {
++    if (Final)
++      Before[P.Before].Break = true;
++  } else {
++    report(X,
++           "a RISC-V instruction between it and '" +
++               getName(Events[First]) + "'",
++           Events[First].MI,
++           P.Before && Events[First].field(16, 8)
++               ? ""
++               : "the first selects a configuration state",
++           "'addi x0, x0, 0' between them");
++  }
++  S.Bundle = 0;
++}
++
+ // X is issued: the waits it needs, and what it leaves behind.
+-void Hazards::issue(State &S, unsigned E, Place P) {
++void Hazards::issue(Past &S, unsigned E, Place P) {
+   const Event &X = Events[E];
+   unsigned Inside = P.Remote || !P.Before ? EventSet::InsideFlag : 0;
+   uint16_t Block = getBlockBits(X.Op);
+@@ -2041,6 +2090,9 @@ void Hazards::play(State &S, unsigned E) {
+       Choices.push_back(EventSet::event(Item));
+     if (S.Buffer->Unknown[Slot])
+       Choices.push_back(UnknownSlot[E]);
++    if (Final)
++      for (unsigned C : Choices)
++        Played.set(C);
+     State Out;
+     for (unsigned C : ArrayRef(Choices).drop_back()) {
+       State Copy = S;
+@@ -2060,6 +2112,7 @@ void Hazards::visit(State &S, unsigned E) {
+   const Event &X = Events[E];
+   if (X.Op == OpREPLAY) {
+     // A REPLAY cannot be recorded, so an earlier recording is complete.
++    endAlone(S);
+     S.Recording.clear();
+     S.NotRecording = true;
+     S.clearInside(OpenList::NoPlace);
+@@ -2069,10 +2122,13 @@ void Hazards::visit(State &S, unsigned E) {
+     if (!Load || *Load) {
+       S.NotRecording = !Load;
+       S.Recording.assign(1, {E, 0});
++      if (!X.field(1, 3).value_or(0))
++        S.Alone = getUnknownPast();
+     }
+     return;
+   }
+   if (S.Recording.empty()) {
++    splitBundle(S, E, {X.MI});
+     issue(S, E, {X.MI});
+     return;
+   }
+@@ -2100,26 +2156,14 @@ void Hazards::visit(State &S, unsigned E) {
+     Ends |= !Count || Done + 1 == N;
+     if (Done + 1 < N)
+       insertPair(Next, {R, Done + 1});
+-    // Recorded neighbours. If they are not issued now, no replay in this
+-    // function has to show them.
+-    if (Certain && Start && Exec && !*Exec) {
+-      unsigned Flags = 0;
+-      for (unsigned I = Done; I--;) {
+-        bool Passes = true, Known = true;
+-        for (unsigned Item :
+-             S.Buffer->Slots[(*Start + I) % ReplayBuffer::Size]) {
+-          const Event &First = Events[EventSet::event(Item)];
+-          Passes &= !First.fillsGap();
+-          Known &= !First.isAnyCode();
+-          if (!(First.Hand && X.Hand) && needsWait(First, 0, X))
+-            reportLate(First, Flags, X);
+-        }
+-        if (!Passes)
+-          break;
+-        if (!Known)
+-          Flags = EventSet::DoubtFlag;
+-      }
+-    }
++  }
++
++  // Nobody may be seen to play it, or something that the pass cannot read.
++  // Then this is where its neighbours are judged.
++  if (S.Alone) {
++    Unsure = !Certain;
++    issue(*S.Alone, E, {nullptr, /*Remote=*/true, false, /*Alone=*/true});
++    Unsure = false;
+   }
+ 
+   State Skipped;
+@@ -2131,6 +2175,7 @@ void Hazards::visit(State &S, unsigned E) {
+       P.Before = Events[S.Recording.front().first].MI;
+       P.Behind = S.Recording.front().second;
+     }
++    splitBundle(S, E, P);
+     issue(S, E, P);
+     S.join(Skipped);
+   }
+@@ -2147,8 +2192,39 @@ void Hazards::visit(State &S, unsigned E) {
+     S.Buffer->Unknown.set();
+   S.Recording = std::move(Next);
+   S.NotRecording = Ends;
+-  if (S.Recording.empty())
++  if (S.Recording.empty()) {
++    endAlone(S);
+     S.clearInside(getPlaceBehind(E));
++  }
++}
++
++// The recording is over, and anything can come behind it when it is played.
++void Hazards::endAlone(State &S) {
++  if (!S.Alone)
++    return;
++  for (unsigned Item : S.Alone->Last) {
++    const Event &E = Events[EventSet::event(Item)];
++    if ((!E.Hand && E.Late && !(Item & EventSet::HeldFlag)) || E.isUnexpected())
++      AtEnd.insert(EventSet::event(Item));
++  }
++  for (auto [First, Place, Armed] : S.Alone->Config)
++    AtEnd.insert(First);
++  S.Alone.reset();
++}
++
++// The first and the last instructions of a recording that no REPLAY of this
++// function plays. Where one does, they were judged there.
++void Hazards::reportEdges() {
++  for (unsigned E : AtStart)
++    if (!Played[E])
++      report(Events[E], "a vector instruction in front of it", nullptr,
++             "it reads a result of what comes before the recording",
++             "an 'sfpnop' in front of it");
++  for (unsigned E : AtEnd)
++    if (!Played[E])
++      report(Events[E], "a vector instruction behind it", nullptr,
++             "what comes after the recording uses what it writes",
++             "an 'sfpnop' behind it");
+ }
+ 
+ // One of several instructions is pushed. Which one depends on the path, but the
+@@ -2189,6 +2265,8 @@ void Hazards::visitChoice(State &S, const Choice &C) {
+ // front.
+ // Spec: ADR-015
+ void Hazards::leave(State &S, MachineInstr &MI) {
++  bool Alone = S.Alone.has_value();
++  endAlone(S);
+   auto IsOpen = [&](unsigned Item) {
+     const Event &E = Events[EventSet::event(Item)];
+     return !E.Hand && E.Late && !(Item & EventSet::HeldFlag);
+@@ -2241,6 +2319,8 @@ void Hazards::leave(State &S, MachineInstr &MI) {
+   if (!S.Recording.empty()) {
+     New.Recording = S.Recording;
+     New.NotRecording = true;
++    if (Alone)
++      New.Alone = getUnknownPast();
+   }
+   S = std::move(New);
+ }
+@@ -2327,6 +2407,8 @@ void Hazards::report(const Event &X, const Twine &Message,
+                      const Twine &Repair) {
+   if (!Final || !Reported.insert({X.MI, First}).second)
+     return;
++  if (Unsure && Doubt.empty())
++    Doubt = "the recording is still going on there";
+   diagnose(X, Message,
+            "inside a recording made by 'ttreplay' the compiler inserts nothing",
+            Doubt, Repair);
+@@ -2437,6 +2519,7 @@ bool Hazards::run() {
+     return false;
+ 
+   NopBehind.resize(Events.size());
++  Played.resize(Events.size());
+   StallBehind.resize(Events.size());
+   ReversePostOrderTraversal<MachineFunction *> RPOT(&MF);
+   // Each round puts a wait behind at least one more event, so this ends. The
+@@ -2447,10 +2530,13 @@ bool Hazards::run() {
+   } while (PlacedMore);
+ 
+   Final = true;
++  AtStart.clear();
++  AtEnd.clear();
+   for (MachineBasicBlock *MBB : RPOT) {
+     State S = In[MBB->getNumber()];
+     transfer(MBB->getNumber(), S);
+   }
++  reportEdges();
+   assert(!PlacedMore && "the states were final");
+   for (auto &[MI, F] : Before)
+     insert(*MI->getParent(), MI->getIterator(), MI->getDebugLoc(), F);

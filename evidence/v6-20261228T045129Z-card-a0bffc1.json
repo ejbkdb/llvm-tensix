@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v6-7a7-reader-default --kind v6 --check v6 --first 300 -v <home>/tt:/tbd:ro -e CC_LAST_ARGS= -- checks/hw/gated.py --cc work/out/HW/clang-b2-7a7ab88a8/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-7a7-reader-default --target card --notes 'only the reader from LLVM, the rest from GCC. Options: none. Load of the host at the start: 75.89' -- checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels 'k22*' --procs ncrisc",
+ "seed": null,
+ "started": "2026-12-28T04:51:29Z",
+ "seconds": 150.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 536
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a0bffc158a6a6ce0ec3c5dd0d2623e81bab8afd7",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-b2-7a7ab88a8/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-7a7-reader-default --target card --notes only the reader from LLVM, the rest from GCC. Options: none. Load of the host at the start: 75.89 -- checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels k22* --procs ncrisc\nIts summary: V6 speed PASS | V6 results PASS | V6 PASS: 3 of 3 runs of the compiler under test and 3 of 3 of GCC equal GCC run 1 in every frame and in the final state, 2400 frames, 149 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 3",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T045129Z-card-a0bffc1.log",
+  "sha256": "8ce2a0e8a1dd5d385ea70fd23c6ea5c473718822bdd5675ff5d9a8e4efea2a62",
+  "bytes": 10179
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

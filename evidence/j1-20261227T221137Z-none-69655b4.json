@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "check": "j1",
+ "result": "fail",
+ "target": "none",
+ "package": null,
+ "command": "python3 tools/trace/evidence.py run --check j1 --target none --ids ADR-014,FND-032,FND-033 -- mojo/check.sh patched",
+ "seed": null,
+ "started": "2026-12-27T22:11:37Z",
+ "seconds": 147.4,
+ "counts": {
+  "commands": 1
+ },
+ "failures": [
+  "exit code 1"
+ ],
+ "ids": [
+  "ADR-014",
+  "FND-032",
+  "FND-033"
+ ],
+ "repo": {
+  "commit": "69655b43577d692e30867fae235149409a4c7c13",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": null,
+ "log": {
+  "name": "j1-20261227T221137Z-none-69655b4.log",
+  "sha256": "ba9544c723cf72d6c70b1c61e0a29411b33921d1f31c44ea8ef8a0bf0782d5e1",
+  "bytes": 856
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "image": "a container cannot read its own image ID and TTLLVM_IMAGE_ID is not set",
+  "compilers": "the check did not say which compilers it used",
+  "package": "PKG is not set",
+  "seed": "the check gave no seed"
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py checks/hw/programs --card --expect checks/hw/programs/expect.py --seed 3",
+ "seed": 3,
+ "started": "2026-12-27T22:15:29Z",
+ "seconds": 1.7,
+ "counts": {
+  "programs": 7,
+  "agree": 6
+ },
+ "failures": [
+  "setman_imm: GCC: 9 lanes are not what the program means, first dst_reg[36] lane 1: got 00000000 (0), want 00000800 (2.86986e-42)",
+  "setman_imm: under test: 9 lanes are not what the program means, first dst_reg[36] lane 1: got 00000000 (0), want 00000800 (2.86986e-42)"
+ ],
+ "ids": [
+  "FND-006",
+  "FND-017",
+  "INS-SFPCONFIG",
+  "INS-SFPLOAD",
+  "INS-SFPLOADMACRO",
+  "INS-SFPMAD",
+  "INS-SFPSHFT2",
+  "INS-SFPSTORE"
+ ],
+ "repo": {
+  "commit": "20a80b888d2e2f832d462b9f1d084e723b8a6f8b",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 7
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 7
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261227T221529Z-card-20a80b8.log",
+  "sha256": "2145072f9561a6f4dfc6ea9d8a266ce1532445dc346fe37b4684b906b03851eb",
+  "bytes": 1076
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

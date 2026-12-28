@@ -1,0 +1,49 @@
+{
+ "format": 2,
+ "check": "v3.merge",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/test_merge.py --cc work/llvm/T1/build/bin/clang++",
+ "seed": 1,
+ "started": "2026-12-28T07:56:11Z",
+ "seconds": 65.5,
+ "counts": {
+  "cases": 9,
+  "random programs per kind": 600
+ },
+ "failures": [],
+ "ids": [
+  "MRG-003",
+  "MRG-007",
+  "MRG-017",
+  "MRG-020",
+  "MRG-023"
+ ],
+ "repo": {
+  "commit": "63e0d63ef93446a93f9c42068224e1602fee4bc1",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "5db49ed929fde4031e2e1c482d4bc77cd3fec23a",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.merge-20261228T075611Z-simulator-63e0d63.log",
+  "sha256": "0ad23512c5a797df7ba10581782fec82ca048414a2b463d4eb079080c2e1a2de",
+  "bytes": 4386
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

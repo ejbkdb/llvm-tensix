@@ -1,0 +1,61 @@
+{
+ "format": 2,
+ "check": "v4b",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v4/metal.py --cc work/llvm/MAIN/build/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T16:51:28Z",
+ "seconds": 20.7,
+ "counts": {
+  "programs": 19,
+  "equal": 19
+ },
+ "failures": [],
+ "ids": [
+  "REQ-009",
+  "REQ-014"
+ ],
+ "repo": {
+  "commit": "694835845291264349a119123cd05cc2ef7686ea",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 95
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 95
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v4b-20261228T165128Z-simulator-6948358.log",
+  "sha256": "90c174f1d335db99c11e8b40184ca6ac867a2943b5612d411fd8e4a743cc50c8",
+  "bytes": 192
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

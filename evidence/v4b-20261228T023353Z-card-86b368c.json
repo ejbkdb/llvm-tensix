@@ -1,0 +1,71 @@
+{
+ "format": 1,
+ "check": "v4b",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v4/metal.py --card --only add,mul_f32,add_int,add_bcast,exp,relu,sigmoid_f32 --cc work/out/HW/gate-v4b-seven/clang++",
+ "seed": null,
+ "started": "2026-12-28T02:33:53Z",
+ "seconds": 15.0,
+ "counts": {
+  "programs": 7,
+  "equal": 0
+ },
+ "failures": [
+  "test: stopped in add: RuntimeError: TT_THROW @ /project/tt_metal/impl/program/program.cpp:447: tt::exception | Failed to generate binaries for eltwise_binary_no_bcast TT_THROW @ /project/tt_metal/jit_build/build.cpp:148: tt::exception | work/out/HW/gate-v4b-seven/clang++: line 12: echo: write error: Broken pipe",
+  "test: no kernel for trisc0 was built",
+  "add: only one side has a result",
+  "add_bcast: only one side has a result",
+  "add_int: only one side has a result",
+  "exp: only one side has a result",
+  "mul_f32: only one side has a result",
+  "relu: only one side has a result",
+  "sigmoid_f32: only one side has a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "86b368c32023263de282d0b454dbd8df013cbb5a",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "85e6ca596",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 33
+   }
+  },
+  "test": {
+   "program": "work/out/HW/gate-v4b-seven/clang++",
+   "sha256": "9b7d9179de91d098bca4aaecb580000615d0066cc33ee8988354764180dd0270",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4b-20261228T023353Z-card-86b368c.log",
+  "sha256": "6a53408b95efc48dc31f7eea367dfc4bf0eefa27ed70ec0968b4e85b3c0c83b4",
+  "bytes": 1025
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "check": "hazards_vector",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/vector.py --card --rows HAZ-040,HAZ-041,HAZ-042,HAZ-043,HAZ-044,HAZ-068,HAZ-069",
+ "seed": 1,
+ "started": "2026-12-27T23:09:46Z",
+ "seconds": 1.8,
+ "counts": {
+  "pairs": 12,
+  "pairs_not_run": 0,
+  "cases": 96,
+  "cases_with_the_wait": 24,
+  "cases_without_it_that_went_wrong": 36
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-040",
+  "HAZ-041",
+  "HAZ-042",
+  "HAZ-043",
+  "HAZ-044",
+  "HAZ-068",
+  "HAZ-069"
+ ],
+ "repo": {
+  "commit": "a578ef96c6b64d9d875ff41e09193d8f0fee8a49",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 24
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_vector-20261227T230946Z-card-a578ef9.log",
+  "sha256": "36af0914a40c2b32f66d5a0655310a30a70400e666aa7e53101e4997dbc198f7",
+  "bytes": 13250
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

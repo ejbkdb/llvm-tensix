@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v6-7a7-writer-default --kind v6 --check v6 --first 300 -v <home>/tt:/tbd:ro -e CC_LAST_ARGS= -- checks/hw/gated.py --cc work/out/HW/clang-b2-7a7ab88a8/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-7a7-writer-default --target card --notes 'only the writer from LLVM, the rest from GCC. Options: none. Load of the host at the start: 226.18' -- checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels 'k22*' --procs brisc",
+ "seed": null,
+ "started": "2026-12-28T05:00:20Z",
+ "seconds": 229.6,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 532
+ },
+ "failures": [
+  "FAIL resident: slower than GCC: median 247.9 against 253.8 fps, and GCC's own spread is 1.8",
+  "FAIL the check ended with 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "a0bffc158a6a6ce0ec3c5dd0d2623e81bab8afd7",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-b2-7a7ab88a8/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-7a7-writer-default --target card --notes only the writer from LLVM, the rest from GCC. Options: none. Load of the host at the start: 226.18 -- checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels k22* --procs brisc\nIts summary: V6 speed FAIL | V6 results PASS | V6 FAIL: 3 of 3 runs of the compiler under test and 3 of 3 of GCC equal GCC run 1 in every frame and in the final state, 2400 frames, 227 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 3",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T050020Z-card-a0bffc1.log",
+  "sha256": "773b069baeb52f1194079c7b578bc8aba88580f7f02d178cc4c0a6b2f408f853",
+  "bytes": 10259
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

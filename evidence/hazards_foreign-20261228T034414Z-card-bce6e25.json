@@ -1,0 +1,44 @@
+{
+ "format": 1,
+ "check": "hazards_foreign",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name foreign-bb30 --check hazards_foreign --kind foreign --first 300 --log work/hw/logs/20261228T034414Z-foreign-bb30.log -- checks/hw/hazards/foreign.py --cc work/out/HW/clang-tensix-bb30de700/bin/clang++ --times 20",
+ "seed": null,
+ "started": "2026-12-28T03:44:14Z",
+ "seconds": 89.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 42
+ },
+ "failures": [
+  "exit code 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "bce6e25a369a12efc25d5f2df7db324bc16fc79a",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/hazards/foreign.py --cc work/out/HW/clang-tensix-bb30de700/bin/clang++ --times 20\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_foreign-20261228T034414Z-card-bce6e25.log",
+  "sha256": "b62dda4d96945ed7d51f81b64a182a0eeb644a1bed0933245f09fe381d42d335",
+  "bytes": 481
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

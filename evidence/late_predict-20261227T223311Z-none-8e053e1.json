@@ -1,0 +1,46 @@
+{
+ "format": 1,
+ "check": "late_predict",
+ "result": "pass",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/hw/late/predict.py work/out/HW/20261227T221723Z-generated.log",
+ "seed": 41,
+ "started": "2026-12-27T22:33:11Z",
+ "seconds": 113.0,
+ "counts": {
+  "programs": 949,
+  "wrong_on_the_card": 43,
+  "with_a_pair": 69,
+  "word_as_predicted": 43
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009"
+ ],
+ "repo": {
+  "commit": "8e053e18862d2891de6a39ca865375427ba6edf6",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "card run: 20261227T221723Z-generated.log",
+ "log": {
+  "name": "late_predict-20261227T223311Z-none-8e053e1.log",
+  "sha256": "a947c754bfed22248610f71fb6bbeaaf9c9b04d0c20803185a783b9bc9dd7169",
+  "bytes": 234
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

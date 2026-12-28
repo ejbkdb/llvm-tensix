@@ -1,0 +1,57 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name minus-one-1 --kind v3 --check v3 -- checks/v3/run.py docs/repro/gcc-faults/minus-one-changed --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --expect docs/repro/gcc-faults/minus-one-changed/expect.py --seed 1",
+ "seed": null,
+ "started": "2026-12-28T09:20:44Z",
+ "seconds": 2.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 404f0000 (3.23438), under test 3e700000 (0.234375)",
+  "FAIL minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 404f0000 (3.23438), want 3e700000 (0.234375)",
+  "FAIL negated_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40000000 (2), under test bf800000 (-1)",
+  "FAIL negated_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40000000 (2), want bf800000 (-1)",
+  "FAIL product_minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40730000 (3.79688), under test 3f4c0000 (0.796875)",
+  "FAIL product_minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40730000 (3.79688), want 3f4c0000 (0.796875)",
+  "FAIL read_register (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC bf9e0000 (-1.23438), under test 401e0000 (2.46875)",
+  "FAIL read_register: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got bf9e0000 (-1.23438), want 401e0000 (2.46875)",
+  "FAIL select_minus_one (seed 1): 22 lanes differ, first dst_reg[32] lane 2: GCC 40000000 (2), under test bf800000 (-1)",
+  "FAIL select_minus_one: GCC: 22 lanes are not what the program means, first dst_reg[32] lane 2: got 40000000 (2), want bf800000 (-1)",
+  "FAIL store_minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40000000 (2), under test bf800000 (-1)",
+  "FAIL store_minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40000000 (2), want bf800000 (-1)",
+  "FAIL zero_minus_one (seed 1): 32 lanes differ, first dst_reg[32] lane 0: GCC 40000000 (2), under test bf800000 (-1)",
+  "FAIL zero_minus_one: GCC: 32 lanes are not what the program means, first dst_reg[32] lane 0: got 40000000 (2), want bf800000 (-1)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py docs/repro/gcc-faults/minus-one-changed --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --expect docs/repro/gcc-faults/minus-one-changed/expect.py --seed 1\nThe host before it: 126 GB of memory free, load 76.22 85.98 109.13\nIts summary: V3: 1 of 8 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 FAIL in 1 s (0 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T092044Z-card-3f42250-2.log",
+  "sha256": "c9b45b67b600e779acaf1cc3cd207ea9d34884ae5c9ad40016a278b0a16c3aa6",
+  "bytes": 2866
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

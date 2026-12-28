@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "llvm_increment",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-26334d348-increment --kind v3 --check llvm_increment --first 300 --log work/hw/logs/20261228T074036Z-g1-26334d348-increment.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -- checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-26334d348/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T07:40:36Z",
+ "seconds": 10.8,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 8
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "56f98ec7c61649bac9a60660325444c8c9359d30",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/increment/run.py --card --cc work/out/HW/clang-tensix-26334d348/bin/clang++\nThe host before it: 132 GB of memory free, load 134.80 135.86 132.89\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "llvm_increment-20261228T074036Z-card-56f98ec.log",
+  "sha256": "de1ee71138eba02c1cf3dc6b42b2ddd01e91033825ec8b2e2dc987ecd34f7987",
+  "bytes": 8202
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "pass",
+ "target": "none",
+ "package": "B5",
+ "command": "python3 checks/v2/run.py --cc work/llvm/B5/build/bin/clang++ --mode llvm --part accept",
+ "seed": 1,
+ "started": "2026-12-28T11:05:07Z",
+ "seconds": 0.8,
+ "counts": {
+  "tests judged by effect": 116,
+  "accepted or rejected as they say": 115,
+  "accepted by decision": 1
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfpcompc",
+  "BLT-sfpconcat2",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfppopc",
+  "BLT-sfppushc",
+  "BLT-sfpreadlreg",
+  "BLT-sfpselect2",
+  "BLT-sfpstore",
+  "BLT-sfpxcmp",
+  "BLT-sfpxcond",
+  "BLT-sfpxloadi",
+  "BLT-sfpxpred",
+  "BLT-ttinsn",
+  "MSK-060",
+  "PAS-check_early",
+  "PAS-check_late",
+  "PAS-immload_shorten",
+  "PAS-immvar_expand",
+  "PAS-vif"
+ ],
+ "repo": {
+  "commit": "11fe137dc2ef6a7d059ba1f02e2030d469761f0a",
+  "branch": "pkg/B5",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d814b8df6fda9e9bdf34c829b891925bcac39a04",
+  "branch": "pkg/B5",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 106
+   }
+  },
+  "test": {
+   "program": "work/llvm/B5/build/bin/clang++",
+   "sha256": "f1ce4a01e5467fadefc40f22d736ff38fff45c807fca0c5ddcb98170f77303af",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 106
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "mode llvm, parts accept, tests *",
+ "log": {
+  "name": "v2-20261228T110507Z-none-11fe137.log",
+  "sha256": "cf23561e942e98accac7cf77f5aee622282904c4e5f2779c33df1cab2250a7e8",
+  "bytes": 217
+ },
+ "missing": {}
+}

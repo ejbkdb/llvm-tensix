@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:39:58 -0700
+Subject: [PATCH] [RISCV] Use the default loop unroller for tt-bh
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVProcessors.td b/llvm/lib/Target/RISCV/RISCVProcessors.td
+index 6bd5567ce012..fd07d143ea98 100644
+--- a/llvm/lib/Target/RISCV/RISCVProcessors.td
++++ b/llvm/lib/Target/RISCV/RISCVProcessors.td
+@@ -793,8 +793,7 @@ defvar TTBlackholeFeatures = [Feature32Bit,
+                               FeatureStdExtZbb,
+                               FeatureVendorXTTZbkb];
+ 
+-defvar TTBlackholeTuneFeatures = [TuneNoDefaultUnroll,
+-                                  TuneTTFixEBreak,
++defvar TTBlackholeTuneFeatures = [TuneTTFixEBreak,
+                                   TuneTTOptimizeExtend];
+ 
+ // Spec: PAS-cpu

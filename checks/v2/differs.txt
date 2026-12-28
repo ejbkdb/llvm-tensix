@@ -1,0 +1,4 @@
+# Tests that GCC rejects and LLVM accepts on purpose. Only a decision of the integrator may stand here, with the ID of its source.
+# A listed test counts as passed only if LLVM accepts it. If LLVM rejects it or crashes, the check fails, and the line has to go.
+# <test> <ID> <reason>
+attr-1 PAS-cpu In GCC the attribute `rvtt_l1_ptr` makes a type of its own. In clang it does not: it changes no code by itself, and no kernel depends on the difference (spec/interfaces.md, section 12)

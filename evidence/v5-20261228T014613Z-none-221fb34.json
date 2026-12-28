@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "check": "v5",
+ "result": "fail",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --full",
+ "seed": null,
+ "started": "2026-12-28T01:46:13Z",
+ "seconds": 114.1,
+ "counts": {
+  "inkling": 4158,
+  "qwen": 6808,
+  "recursive_tbd": 5,
+  "ttlab": 12
+ },
+ "failures": [
+  "ttlab: make.py: Built '/tmp/v5-3ya8q5cw/ttlab/_out/brisc_qwen38_batch_mtp.elf'. / Built '/tmp/v5-3ya8q5cw/ttlab/_out/brisc_qwen38_prefill.bin'. / Built '/tmp/v5-3ya8q5cw/ttlab/_out/brisc_qwen38_batch_mtp.bin'.",
+  "ttlab/brisc_qwen38_batch_mtp: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_vc: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_decode_vc: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_batch_mtp_vc: did not build or failed its own checks",
+  "ttlab/brisc_qwen38_prefill_vc: did not build or failed its own checks"
+ ],
+ "ids": [
+  "REQ-008",
+  "REQ-014"
+ ],
+ "repo": {
+  "commit": "221fb342a5b8961ac269ba52a16e7ec70d98b3c2",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "b2df96cf6176b54425e83723699eb5c8df51982b",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "a90a6a1ddc44f8c54240b43357f94c453f7168a794293aeb74cd526d34599cf9",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 10983
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; qwen: 6809 programs, 6809 selected, 6808 built, 1 exact duplicates; recursive_tbd: 5 programs built; size: 32063900 bytes, GCC 29195512 (1.098); compilers: 10971 by clang version 24.0.0git; ttlab: 12 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T014613Z-none-221fb34.log",
+  "sha256": "d89dffaec29b7b28725742d52c9c4776c7e9105034f2673950a05d00691b87d3",
+  "bytes": 1084
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

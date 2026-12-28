@@ -1,0 +1,63 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py checks/hw/copy4 --card --cc work/out/HW/copy4-gate-9231/clang++ --expect checks/hw/copy4/expect.py --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T09:56:37Z",
+ "seconds": 1.8,
+ "counts": {
+  "programs": 2,
+  "agree": 2
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfpshft2_subvec_copy4",
+  "BLT-sfpshft2_subvec_shfl1_copy4",
+  "INS-SFPSHFT2"
+ ],
+ "repo": {
+  "commit": "a5d95613b803a5e69a2d60da4ccfdb76496fba7c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "9231e7c36ed62aa8f5518610255a07f59bccb1b8",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  },
+  "test": {
+   "program": "work/out/HW/copy4-gate-9231/clang++",
+   "sha256": "9ad5a19d2859e52fc051386fbbf3238923ac4cc29767f88797ad3241a2ae4153",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 2
+   },
+   "stands_before": "work/out/HW/clang-tensix-9231e7c36/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T095637Z-card-a5d9561.log",
+  "sha256": "7e0abc3d74b41e1ac5316304af47c96c354366c0c9c48727152c4f6ee692205d",
+  "bytes": 294
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

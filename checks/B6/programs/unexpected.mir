@@ -1,0 +1,20 @@
+--- |
+  target triple = "riscv32"
+  @__instrn_buffer = external global [0 x i32]
+  define void @main() { ret void }
+...
+---
+name: main
+tracksRegLiveness: true
+body: |
+  bb.0:
+    liveins: $l0, $l1, $l2, $l3, $l4, $l5, $l6, $l7, $x8, $x10, $x11, $x12, $x13, $x14, $x15, $x16, $x17
+
+    $l0 = SFPCAST $l1, 0, implicit-def $sfpcfg, implicit $lanemask, implicit $sfpcfg, pre-instr-symbol <mcsymbol c5>
+    TTINSN 2499870728, implicit-def $lanemask, implicit-def $maskstack, implicit-def $sfpcfg, implicit-def $l11, implicit-def $l12, implicit-def $l13, implicit-def $l14, implicit $lanemask, implicit $maskstack, implicit $sfpcfg, pre-instr-symbol <mcsymbol h6>
+    $x12 = LUI target-flags(riscv-hi) @__instrn_buffer
+    SW $x10, $x12, target-flags(riscv-lo) @__instrn_buffer, pre-instr-symbol <mcsymbol h7> :: (volatile store (s32) into @__instrn_buffer)
+    SFPMULI $l1, 0, 8, implicit $lanemask, pre-instr-symbol <mcsymbol c8>
+    $x0 = ADDI $x0, 0
+    PseudoRET
+...

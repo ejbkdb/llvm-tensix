@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v4b",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4b --check v4b -- checks/v4/metal.py --card",
+ "seed": null,
+ "started": "2026-12-27T21:08:02Z",
+ "seconds": 35.4,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 38
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "1554c62473062e63d82dd65d45ff2a1cb3999061",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v4/metal.py --card\nIts summary: V4b gcc: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 95 | V4b test: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 95 | V4b PASS: 19 of 19 programs equal bit for bit, card, 35 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4b-20261227T210802Z-card-1554c62.log",
+  "sha256": "7c2f816aec775b03b61dbc3d8e69c9bb5b485d1597315f3c84bcc38b34549219",
+  "bytes": 1103
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

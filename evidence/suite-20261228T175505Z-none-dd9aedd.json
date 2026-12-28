@@ -1,0 +1,62 @@
+{
+ "format": 2,
+ "check": "suite",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 ./tools/test.py run repo.form vector.hand --seed 914402 --name try-dd9aedd --cpus 2 --mem 2",
+ "seed": 914402,
+ "started": "2026-12-28T17:55:05Z",
+ "seconds": 7.0,
+ "counts": {
+  "tests": 2,
+  "tests that pass": 2,
+  "new failures": 0,
+  "repo.form, total": 1,
+  "repo.form, right": 1,
+  "repo.form, wrong": 0,
+  "repo.form, refused": 0,
+  "repo.form, not_built": 0,
+  "repo.form, neither": 0,
+  "repo.form, not_run": 0,
+  "vector.hand, total": 21,
+  "vector.hand, right": 21,
+  "vector.hand, wrong": 0,
+  "vector.hand, refused": 0,
+  "vector.hand, not_built": 0,
+  "vector.hand, neither": 0,
+  "vector.hand, not_run": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "dd9aedda9cec543ce42a179f687e8d1ba5f2cca1",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "Records of the single tests: vector.hand v3-20261228T175507Z-simulator-dd9aedd.json",
+ "log": {
+  "name": "suite-20261228T175505Z-none-dd9aedd.log",
+  "sha256": "eb93173b4cc73fb7bb30272d8e7f82295bc9d3348eb86c377cdfcd4e35a8f85e",
+  "bytes": 448
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "ids": "the check named no IDs"
+ }
+}

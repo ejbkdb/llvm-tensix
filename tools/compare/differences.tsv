@@ -1,0 +1,32 @@
+# Where the two compilers do not do the same, beside size and speed. compare.py puts these rows into docs/what-works.md and checks that each ID exists.
+# kind	ID	what the program does	GCC	LLVM
+# In the rows "gcc" the releases of SFPI stand in front of GCC, and what to write instead behind LLVM.
+gcc	FND-041	A value is stored as F32 and used again	7.94.0	Reuses it as if the store kept every bit	Right	None recorded
+gcc	FND-042	A programmable constant is changed after its use	7.94.0	Reads the new constant	Right	None recorded
+gcc	FND-048	`x = x` in a C++ loop	7.94.0	Overwrites the value	Right	None recorded
+gcc	FND-049	The program pushes an instruction itself that changes the lanes	7.94.0	Does not see it, values are lost	Right since 0d801a8c7. Before, wrong too	None recorded
+gcc	FND-050	A constant is used before a C++ `if` that sets another one	All three	Takes the one from inside the `if`	Right	None recorded
+gcc	FND-053	`dst_reg++` between a multiply-add and its reader, as in `s = m * b + a; dst_reg++; s = subvec_shflror1(s);` with `m = a * b`	7.94.0. The others write the same code, not run	Leaves out the wait. Wrong on the card from the second pass on, right on the simulator	Puts the wait in. Before, wrong too	`TTI_SFPNOP` behind the calculation, or `dst_reg++` behind the reader
+gcc	FND-055	A call that is not inlined, or a hand-written instruction, stands between a store to `Dst` and a load, both in format `F32`, `U32` or `I32`, which `vInt` has	7.94.0. 7.76.0 by its assembly	Does not load again and gives the old value	Right	`dst_reg += 0;` directly before the load, or `sfpi_inline`, or `-fdisable-tree-rvtt_schedule` at compile and link. Another format, a run-time index or a `memory` clobber does not help
+gcc	FND-056	`vFloat x = 1.0f; x = 0.0f;`, then `x` is used in a C++ `if` and set again in an `if` inside it	7.94.0	If the outer `if` does not run, uses a value that was never set	Right	Give `x` its value once, in its declaration
+gcc	FND-057	`ROW_MASK` holds lanes off	7.94.0	Loses the old value in them	Right since 268d0370a. Before, wrong too	The second assignment in a `v_if`, or both values stored to `Dst`
+gcc	FND-058	The program changes L11, which holds -1.0 after a reset	7.94.0, 7.67.0	Goes on taking it for -1.0	Right since 3adbb3ce1. Before, wrong too	`TTI_SFPCONFIG(0, 11, 1)` puts -1.0 back. Do it before SFPI code runs
+gcc	FND-059	A value is copied inside a condition: `v_if (x >= 0) { y = 1; x = y; } v_endif;`, with `y` without a first value and `x` used in a C++ `if` before	7.94.0	`y` keeps what it was	Right	The copy behind `v_endif`
+gcc	FND-060	Integer `a <= b` inside another condition	7.67.0 only	Turns lanes on again	Right	A `v_else`, or a statement after the inner `v_endif`
+gcc	FND-062	The negative of an integer constant such as `0x8000`	7.76.0 only	Loses the sign	Right	Write the negative constant, `vInt(-0x8000)`
+gcc	FND-063	A wait is needed inside a recording written by hand	All three	Adds it without a message, and the recording ends too early	Stops with an error	Write everything in it with `TTI_` macros, the waits too
+gcc	FND-069	Raw code reads a register that `sfpwritelreg` wrote, behind a store, a comparison or a config write	7.94.0	Can overwrite the register	Right, but for ISS-001	Write the register directly in front of the raw code
+stop	FND-012	`x && (y \|\| z)`	Crashes	Builds it
+stop	FND-013	A long `v_elseif` chain	Crashes	Builds it. One that needs more than 8 nested masks is an error
+stop	FND-015	Conditions nested too deeply	Says nothing, and the code is wrong	Error (ADR-013)
+stop	FND-016	A function that is not inlined, called inside a `v_if`	Says nothing, and all lanes can come on	Error (ADR-013)
+llvm	FND-049	Vector code shares a register L0 to L7 with raw instructions	Right in most programs, see the random programs	**Can lose the value.** The repair waits on `pkg/B3`
+llvm	BLT-sfpwritelreg	A constant is loaded in front of `in_use()` (test `sfpi/clobber`)	Right	**Overwrites the register.** The same repair
+llvm	ADR-007	A program needs many vector registers	Finds an order for more of them	**Refuses some that GCC builds**
+llvm	MRG-105	`sfpadd_lv` called by hand behind a product (test `combine-46215`)	Keeps both instructions	Merges them, so the last bit can differ
+choice	PAS-cpu	The attribute `rvtt_l1_ptr` on a pointer	Is part of the C++ name of a function	Is not, so four functions of a test do not link
+choice	BLT-sfpload	An instruction word that contradicts its own address (test `synth-1`)	Takes the word	Takes the address
+choice	FND-029	Integer order wraps, float `==` compares bits	Yes	The same, on purpose
+choice	FND-004	A multiply and an add merge into one instruction	Yes, and the last bit differs from two instructions	Merges where GCC does. MRG-105 is the known exception
+choice	FND-061	`approx_recip(x, RecipMode::IfNegative)`	Tests the sign of another value	Did the same. Repaired in 4c000760d, and not run on the card
+llvm	MSK-062	A vector value lives across a call to a function without vectors	Builds it. Nothing protects the value if the function does use vectors	**Refuses it** (ISS-004)

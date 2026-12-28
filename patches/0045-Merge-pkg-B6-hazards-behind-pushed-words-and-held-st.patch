@@ -1,0 +1,317 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 23:50:35 -0700
+Subject: [PATCH] Merge pkg/B6: hazards behind pushed words and held stores
+
+- [B6] [RISCV] Tensix: only an instruction of the vector unit fills the gap behind a late result
+- [B6] [RISCV] Test: dst_reg++ between a late result and its reader
+- [B6] A store behind an instruction that is not known can be held back (HAZ-048)
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 1feddcfe3a1b..89f697241ef6 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -47,7 +47,13 @@
+ // only if the late writer starts at once. If the hardware holds the writer
+ // back, for an operand or because the unit is busy, NOP passes it, and the
+ // reader takes the old value. SFPNOP queues behind the writer (FND-051, seen on
+-// the card).
++// the card). INCRWC and SETRWC pass it too, so no instruction of another unit
++// counts as a wait for a late result, whoever wrote it. The exception is a
++// STALLWAIT that holds back the vector unit until it is idle: that covers a
++// writer that is held as well (seen on the card). Where the documents ask for
++// cycles or for instructions of any kind, all of them count: HAZ-030
++// (VectorUnit.md:306), HAZ-047 (SFPLOAD.md:476), HAZ-048 (Dst.md:324), HAZ-080
++// and HAZ-081 (WRCFG.md:57).
+ //
+ // Why no path is missed. The pass follows the instructions in the order in
+ // which the coprocessor receives them. State is what a program point must know
+@@ -318,6 +324,19 @@ struct Event {
+   // instruction with the registers of this event.
+   bool isAnyVector() const { return Op == OpUnknown && !Hand; }
+   bool isVector() const { return isVectorOp(Op) || isAnyVector(); }
++  // A STALLWAIT that holds back the vector unit until it is idle. HW measured
++  // exactly this form on the card. With more units or conditions it only waits
++  // longer: all conditions have to be met (STALLWAIT.md).
++  bool waitsForVector() const {
++    return Op == OpSTALLWAIT &&
++           field(15, 9).value_or(0) & getBlockBits(OpSFPNOP) &&
++           field(0, 15).value_or(0) & condition(11);
++  }
++  // Whether a late writer is done, or will be, before what comes next. An
++  // instruction of another unit does not queue behind a writer that the
++  // hardware holds back, so it leaves no gap (FND-051).
++  // Spec: HAZ-001 to HAZ-017
++  bool fillsGap() const { return isVector() || waitsForVector(); }
+   // It is known which registers the instruction uses, and how.
+   bool isExact() const {
+     return Hand ? !Opaque && Known == ~0u : !isAnyVector();
+@@ -536,16 +555,20 @@ struct Fact {
+   }
+ };
+ 
+-// A small ordered set of events, with two flags for each.
++// A small ordered set of events, with flags for each.
+ class EventSet {
+   SmallVector<unsigned, 2> Items;
+ 
+ public:
+   // InsideFlag: see State::F. HeldFlag: an SFPSTORE that the hardware held
+-  // back for a late result.
+-  enum { InsideFlag = 1, HeldFlag = 2 };
+-  static unsigned make(unsigned E, unsigned Flags = 0) { return E * 4 + Flags; }
+-  static unsigned event(unsigned Item) { return Item / 4; }
++  // back for a late result. PassedFlag: instructions of other units came after
++  // it.
++  enum { InsideFlag = 1, HeldFlag = 2, PassedFlag = 4, NumFlags = 8 };
++  static unsigned make(unsigned E, unsigned Flags = 0) {
++    return E * NumFlags + Flags;
++  }
++  static unsigned event(unsigned Item) { return Item / NumFlags; }
++  static unsigned flags(unsigned Item) { return Item % NumFlags; }
+ 
+   bool operator==(const EventSet &O) const { return Items == O.Items; }
+   auto begin() const { return Items.begin(); }
+@@ -569,6 +592,16 @@ public:
+       New.insert(I & ~unsigned(InsideFlag));
+     *this = std::move(New);
+   }
++  // An instruction of another unit is issued. It keeps the matrix unit from
++  // overtaking a store that is held back: any instruction does (Dst.md:324).
++  // Spec: HAZ-048
++  void pass() {
++    EventSet New;
++    for (unsigned I : Items)
++      if (!(I & HeldFlag))
++        New.insert(I | PassedFlag);
++    *this = std::move(New);
++  }
+ };
+ 
+ // The slots of the replay buffer.
+@@ -662,8 +695,11 @@ public:
+ struct State {
+   bool Reached = false;
+   // Late writers, held stores and code that cannot be read, if one of them may
+-  // be the last instruction issued.
++  // be the last instruction of the vector unit.
+   EventSet Last;
++  // The chosen late writers among them. The place is needed if the reader is
++  // hand-written and is not the next instruction.
++  OpenList Late;
+   // Chosen SFPCONFIG with no vector instruction behind it yet.
+   OpenList Config;
+   // The last chosen vector instruction, unless it has certainly finished.
+@@ -685,8 +721,9 @@ struct State {
+   std::optional<ReplayBuffer> Buffer;
+ 
+   bool operator==(const State &O) const {
+-    return Reached == O.Reached && Last == O.Last && Config == O.Config &&
+-           Work == O.Work && std::equal(std::begin(F), std::end(F), O.F) &&
++    return Reached == O.Reached && Last == O.Last && Late == O.Late &&
++           Config == O.Config && Work == O.Work &&
++           std::equal(std::begin(F), std::end(F), O.F) &&
+            Bundle == O.Bundle && NotRecording == O.NotRecording &&
+            Recording == O.Recording && Buffer == O.Buffer;
+   }
+@@ -699,6 +736,7 @@ struct State {
+       return;
+     }
+     Last.join(O.Last);
++    Late.join(O.Late);
+     Config.join(O.Config);
+     Work.join(O.Work);
+     for (unsigned I = 0; I != 2 * NumFacts; ++I)
+@@ -717,6 +755,7 @@ struct State {
+   // The recording or the replay is over: a wait can now be put behind it, which
+   // is at Place.
+   void clearInside(unsigned Place) {
++    Late.setPlace(Place);
+     Config.setPlace(Place);
+     Work.setPlace(Place);
+     Last.clearInside();
+@@ -1603,9 +1642,12 @@ void Hazards::passBehind(State &S, unsigned E) {
+   if (!NopBehind[E] && !StallBehind[E])
+     return;
+   unsigned Number = NopBehind[E] + StallBehind[E];
+-  S.Last.clear();
+-  if (NopBehind[E])
++  S.Last.pass();
++  if (NopBehind[E]) {
++    S.Last.clear();
++    S.Late.clear();
+     S.Config.clear();
++  }
+   if (StallBehind[E])
+     S.Work.clear();
+   for (unsigned I = 0; I != 2 * NumFacts; ++I) {
+@@ -1765,18 +1807,31 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+     }
+   }
+ 
+-  bool StallIsBetween = Conditions && !P.Remote;
++  // A STALLWAIT that goes in here is an instruction of another unit.
++  if (Conditions && !P.Remote)
++    S.Last.pass();
+   EventSet Open;
+   for (unsigned Item : S.Last) {
+     const Event &First = Events[EventSet::event(Item)];
+-    if ((First.Hand && X.Hand) || StallIsBetween ||
+-        !needsWait(First, Item % 4, X))
++    if ((First.Hand && X.Hand) || !needsWait(First, EventSet::flags(Item), X))
+       continue;
++    // In front of X the wait would stand between hand-written instructions.
++    if (X.Hand && Item & EventSet::PassedFlag) {
++      auto *W = find_if(S.Late, [&](const OpenList::Item &I) {
++        return I.First == EventSet::event(Item) &&
++               I.Place != OpenList::NoPlace;
++      });
++      if (W != S.Late.end()) {
++        putBehind(W->Place, NopBehind);
++        Open.insert(Item);
++        continue;
++      }
++    }
+     if (P.Before && !(Item & EventSet::InsideFlag) && !MovesSchedule) {
+       Nops = std::max(Nops, 1u);
+       continue;
+     }
+-    reportLate(First, Item % 4, X);
++    reportLate(First, EventSet::flags(Item), X);
+     Open.insert(Item);
+   }
+   // Said once. What follows does not depend on it.
+@@ -1797,14 +1852,16 @@ void Hazards::resolve(State &S, unsigned E, Place P) {
+     if (Facts[I].Distance && S.F[I].Age >= Facts[I].Distance)
+       S.F[I] = Fact();
+   }
++  if (!Nops)
++    return;
+   if (P.Remote) {
+     S.Last.removeIf(
+         [](unsigned Item) { return !(Item & EventSet::InsideFlag); });
+     return;
+   }
+   S.Last.clear();
+-  if (Nops)
+-    S.Config.clear();
++  S.Late.clear();
++  S.Config.clear();
+ }
+ 
+ // X is issued: the waits it needs, and what it leaves behind.
+@@ -1834,12 +1891,24 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+     return;
+   }
+ 
++  // An instruction that is not known can be a late writer, or one that passes a
++  // late writer in front of it.
++  // Spec: HAZ-048
+   bool Held = X.Op == OpSFPSTORE && any_of(S.Last, [&](unsigned Item) {
+-                return Events[EventSet::event(Item)].Expected & X.Sees;
++                const Event &P = Events[EventSet::event(Item)];
++                return P.isAnyCode() || P.isAnyVector() ||
++                       (P.Expected & X.Sees);
+               });
+-  S.Last.clear();
++  if (X.fillsGap() || X.isAnyCode()) {
++    S.Last.clear();
++    S.Late.clear();
++  } else {
++    S.Last.pass();
++  }
+   if (X.Late || X.isAnyCode())
+     S.Last.insert(EventSet::make(E, Inside));
++  if (X.Late && !X.Hand)
++    S.Late.set(E, Inside ? OpenList::NoPlace : E);
+   if (Held)
+     S.Last.insert(EventSet::make(E, Inside | EventSet::HeldFlag));
+ 
+@@ -1995,12 +2064,18 @@ void Hazards::visit(State &S, unsigned E) {
+       insertPair(Next, {R, Done + 1});
+     // Recorded neighbours. If they are not issued now, no replay in this
+     // function has to show them.
+-    if (Certain && Done && Start && Exec && !*Exec)
+-      for (unsigned Item :
+-           S.Buffer->Slots[(*Start + Done - 1) % ReplayBuffer::Size]) {
+-        const Event &First = Events[EventSet::event(Item)];
+-        if (!(First.Hand && X.Hand) && needsWait(First, 0, X))
+-          reportLate(First, 0, X);
++    if (Certain && Start && Exec && !*Exec)
++      for (unsigned I = Done; I--;) {
++        bool Passes = true;
++        for (unsigned Item :
++             S.Buffer->Slots[(*Start + I) % ReplayBuffer::Size]) {
++          const Event &First = Events[EventSet::event(Item)];
++          Passes &= !First.fillsGap() && !First.isAnyCode();
++          if (!(First.Hand && X.Hand) && needsWait(First, 0, X))
++            reportLate(First, 0, X);
++        }
++        if (!Passes)
++          break;
+       }
+   }
+ 
+@@ -2083,14 +2158,23 @@ void Hazards::leave(State &S, MachineInstr &MI) {
+     for (unsigned Item : S.Last) {
+       const Event &E = Events[EventSet::event(Item)];
+       if (Final && E.isUnexpected() && Reported.insert({E.MI, nullptr}).second)
+-        diagnose(E, "an instruction behind it before the function ends",
++        diagnose(E, "a vector instruction behind it before the function ends",
+                  "the compiler inserts nothing next to a hand-written "
+                  "instruction alone",
+                  "the next instruction is one of its own that uses the result",
+                  "an 'sfpnop' behind it");
+     }
+     bool Late = any_of(S.Last, IsOpen);
+-    if (Late && Final)
++    // Next to the writer, if instructions of other units came after it.
++    bool Behind = false;
++    for (unsigned Item : S.Last)
++      if (IsOpen(Item) && Item & EventSet::PassedFlag)
++        for (auto [First, Place, Armed] : S.Late)
++          if (First == EventSet::event(Item) && Place != OpenList::NoPlace) {
++            putBehind(Place, NopBehind);
++            Behind = true;
++          }
++    if (Late && !Behind && Final)
+       Before[&MI].Nops += 1;
+     if (!Late)
+       for (auto [First, Place, Armed] : S.Config)
+@@ -2101,12 +2185,12 @@ void Hazards::leave(State &S, MachineInstr &MI) {
+     for (unsigned Item : S.Last)
+       if (IsOpen(Item))
+         report(Events[EventSet::event(Item)],
+-               "an instruction behind it before the function ends", nullptr,
+-               "the next instruction uses its result",
++               "a vector instruction behind it before the function ends",
++               nullptr, "the next instruction uses its result",
+                "an 'sfpnop' behind it");
+     for (auto [First, Place, Armed] : S.Config)
+       report(Events[First],
+-             "an instruction behind it before the function ends", nullptr,
++             "a vector instruction behind it before the function ends", nullptr,
+              "the next instruction uses what it sets",
+              "an 'sfpnop' behind it");
+   }
+@@ -2165,6 +2249,7 @@ void Hazards::transfer(unsigned Block, State &S) {
+             K != StoreCfg && K != Seed && K != Macro)
+           S.F[I] = Fact();
+       S.Last.clear();
++      S.Late.clear();
+       S.Config.clear();
+       S.Work.clear();
+       break;
+@@ -2223,8 +2308,10 @@ void Hazards::reportLate(const Event &First, unsigned Flags, const Event &X) {
+     Doubt = "the two use the same rows of Dst";
+   else if (!First.isExact() || !X.isExact())
+     Doubt = "the second reads what the first writes";
+-  report(X, "an instruction between it and '" + getName(First) + "'", First.MI,
+-         Doubt, "an 'sfpnop' between them");
++  report(X,
++         Twine(Flags & EventSet::HeldFlag ? "an" : "a vector") +
++             " instruction between it and '" + getName(First) + "'",
++         First.MI, Doubt, "an 'sfpnop' between them");
+ }
+ 
+ void Hazards::insertLoop(MachineBasicBlock &MBB, MachineBasicBlock::iterator I,

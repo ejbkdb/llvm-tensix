@@ -1,0 +1,54 @@
+{
+ "format": 1,
+ "check": "hazards_lasting",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/lasting.py --card --case 067-bfp2-fp32-wait",
+ "seed": 1,
+ "started": "2026-12-28T01:15:01Z",
+ "seconds": 1.6,
+ "counts": {
+  "wrong_ref": 0,
+  "like_without_the_first_ref": 0,
+  "can_show_ref": 122807,
+  "wrong_test": 0,
+  "like_without_the_first_test": 0,
+  "can_show_test": 122807
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-067"
+ ],
+ "repo": {
+  "commit": "5750e377730a24a8f4170f0bcb9092c429ce52ad",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "case 067-bfp2-fp32-wait",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_lasting-20261228T011501Z-card-5750e37.log",
+  "sha256": "e07449ac0e95415bdf175e1e9acfea954d74b08e760e14b44847a1e7e3621dc6",
+  "bytes": 204
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

@@ -1,0 +1,3174 @@
+# Every Tensix instruction Blackhole's assembler knows: 137 entries, one per instruction in Tenstorrent's assembly.yaml.
+#
+# What it does: gives the encoding, the registers and state each instruction reads and writes, its use of the lane mask, its cycles
+# and its modes. K1 generates the LLVM definitions from it, checks/hazards/ reads it to find missing waits.
+# What it relies on: Tenstorrent's assembly.yaml (tt-llk, Apache-2.0) for names and opcodes; Tenstorrent's assembler and disassembler
+# (SFPI 7.94.0) for which bits form which operand and which values the mnemonic accepts; tt-isa-documentation at commit
+# 4ddee45f821523564a8736b3c59836c3d7c7e7c9 for behaviour. checks/hazards/encoding.py proves the encoding, checks/hazards/lint.py the
+# sources and IDs.
+# What it leaves out: arithmetic results bit by bit (the documents have them), and Wormhole and Quasar.
+#
+# How to read an entry
+#   id          permanent, INS-<name>. An instruction that is dropped stays with status "retired" and the reason.
+#   operands    the assembly operands in order. In text a vector register is L<n>, everything else is a number.
+#   block_bits  the STALLWAIT block mask bits that hold the instruction (STALLWAIT.md:110-152). [] = none; NOP is held only by all nine.
+#   status      supported, or why a compiler must not emit it. "Non-contractual", "unsupported" are the documents' own words.
+#   fields      lsb and width in the 32-bit instruction word (opcode in bits 31:24), or "bits", lowest first.
+#               kind: lreg vector register, gpr scalar register, imm, mode, fixed (always "value"), reserved, config_dest.
+#               accepts [low, high]: values the mnemonic accepts; accepts_when: only then, otherwise just 0. accepts_only: a list.
+#               No "accepts" = every value of the width. mnemonic: false = the assembler has no operand for it and writes 0; other values
+#               need ".ttinsn <word>".
+#               unchecked: true = the assembler cuts a larger value to the width without a message. shown_width, shown_when: how many low
+#               bits the disassembler prints, and when; the rest is in the operand that shares those bits.
+#   zero_bits   bits no field owns. The disassembler does not recognise the word if one is set.
+#   reads,      lreg: a field name or fixed register numbers. gpr: a field name; count 4 with aligned = four registers from a multiple
+#   writes      of 4; half = the field counts 16-bit halves. state: anything else, see below.
+#               when: a C condition over the field values. No "when" = always.
+#   stall_sees  what the stall logic takes for reads (VectorUnit.md:166-180). A read of L0-L7 that is missing here is a hazard after a
+#               late_write (HAZ-001 to HAZ-017).
+#   sees_late_result: reads missing from stall_sees that are safe all the same, because they happen in the second cycle and get the new
+#               value (SFPMAD.md:110, SFPSHFT2.md:238).
+#   sub_unit    the column an SFPLOADMACRO can schedule it to (SFPLOADMACRO.md:5-7). load = none.
+#   late_write  the result lands one cycle later than other results.
+#   mask.use    "obeys": in a lane that is off, the destination keeps its old value, so the destination is an input too.
+#   cycles      latency; "source" is where the documents give it.
+#   hazards     rows of spec/hazards.md that name the instruction. Rows about any user of a register or configuration are not repeated.
+#   source      file and line in TensixTile/TensixCoprocessor of the documents, or assembly.yaml.
+#   confidence  documented, measured or inferred, for behaviour. Encoding is measured for every entry: checks/hazards/encoding.py.
+#
+# Rules for all vector instructions, not repeated in the entries
+#   - vd 8 to 15 is not written. With vd 12 to 15 the instruction does not execute at all: its word goes to InstructionTemplate[vd - 12],
+#     unless LaneConfig DISABLE_BACKDOOR_LOAD is set (SFPLOADMACRO.md). This includes instructions without a destination, such as
+#     SFPSETCC, whose vd field must therefore be 0. SFPCONFIG and SFPLOADMACRO are the exceptions.
+#   - Constants: L8 = 0.8373, L9 = 0.0, L10 = 1.0, L15 = lane number times 2. L11 to L14 are written by SFPCONFIG.
+#   - Every vector instruction obeys the lane mask unless its entry says otherwise.
+#
+# State names: lane_mask (LaneFlags and UseLaneFlagsForLaneEnable), mask_stack (FlagStack), lane_config, macro_config
+# (InstructionTemplate, Sequence, Misc), prng, rwc (row counters and address modifiers), adc (address counters), dst, srca, srcb,
+# srca_bank, srcb_bank (who owns the bank), config, thread_config, l1, mmio, semaphore, mutex, noc_stream, packer, unpacker, tdma,
+# srcb_cache, mop_config, replay_buffer, ttsync.
+
+ATGETM:
+  id: INS-ATGETM
+  opcode: 0xa0
+  mnemonic: ttatgetm
+  operands: [mutex_index]
+  unit: sync
+  block_bits: [1]
+  status: supported
+  fields:
+    mutex_index: {lsb: 0, width: 24, kind: imm}
+  reads: [{state: mutex}]
+  writes: [{state: mutex}]
+  waits_for: ["mutex free"]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  source: "ATGETM.md:24-70"
+  confidence: documented
+
+ATRELM:
+  id: INS-ATRELM
+  opcode: 0xa1
+  mnemonic: ttatrelm
+  operands: [mutex_index]
+  unit: sync
+  block_bits: [1]
+  status: supported
+  fields:
+    mutex_index: {lsb: 0, width: 24, kind: imm}
+  reads: [{state: mutex}]
+  writes: [{state: mutex}]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  source: "ATRELM.md:24-70"
+  confidence: documented
+
+STALLWAIT:
+  id: INS-STALLWAIT
+  opcode: 0xa2
+  mnemonic: ttstallwait
+  operands: [stall_res, wait_res]
+  unit: sync
+  block_bits: all
+  status: supported
+  fields:
+    stall_res: {lsb: 15, width: 9, kind: imm}
+    wait_res: {lsb: 0, width: 15, kind: imm}
+  reads: []
+  writes: []
+  waits_for: ["every condition in wait_res, holding the instructions in stall_res"]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  note: "wait_res 0 means all conditions of its default set; stall_res 0 is rewritten to B6. Bits: spec/hazards.md and STALLWAIT.md:92-259"
+  source: "STALLWAIT.md:37-86"
+  confidence: documented
+
+SEMINIT:
+  id: INS-SEMINIT
+  opcode: 0xa3
+  mnemonic: ttseminit
+  operands: [max_value, init_value, sem_sel]
+  unit: sync
+  block_bits: [1]
+  status: supported
+  fields:
+    max_value: {lsb: 20, width: 4, kind: imm}
+    init_value: {lsb: 16, width: 4, kind: imm}
+    sem_sel: {lsb: 2, width: 14, kind: imm}
+  zero_bits: [0, 1]
+  reads: []
+  writes: [{state: semaphore}]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  hazards: [HAZ-059]
+  source: "SEMINIT.md:27-64"
+  confidence: documented
+
+SEMPOST:
+  id: INS-SEMPOST
+  opcode: 0xa4
+  mnemonic: ttsempost
+  operands: [sem_sel]
+  unit: sync
+  block_bits: [1]
+  status: supported
+  fields:
+    sem_sel: {lsb: 2, width: 22, kind: imm}
+  zero_bits: [0, 1]
+  reads: [{state: semaphore}]
+  writes: [{state: semaphore}]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  hazards: [HAZ-059]
+  source: "SEMPOST.md:27-71"
+  confidence: documented
+
+SEMGET:
+  id: INS-SEMGET
+  opcode: 0xa5
+  mnemonic: ttsemget
+  operands: [sem_sel]
+  unit: sync
+  block_bits: [1]
+  status: supported
+  fields:
+    sem_sel: {lsb: 2, width: 22, kind: imm}
+  zero_bits: [0, 1]
+  reads: [{state: semaphore}]
+  writes: [{state: semaphore}]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  hazards: [HAZ-059]
+  source: "SEMGET.md:27-68"
+  confidence: documented
+
+SEMWAIT:
+  id: INS-SEMWAIT
+  opcode: 0xa6
+  mnemonic: ttsemwait
+  operands: [stall_res, sem_sel, wait_sem_cond]
+  unit: sync
+  block_bits: all
+  status: supported
+  fields:
+    stall_res: {lsb: 15, width: 9, kind: imm}
+    sem_sel: {lsb: 2, width: 13, kind: imm}
+    wait_sem_cond: {lsb: 0, width: 2, kind: imm}
+  reads: [{state: semaphore}]
+  writes: []
+  waits_for: ["wait_sem_cond, holding the instructions in stall_res"]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  source: "SEMWAIT.md:28-82"
+  confidence: documented
+
+STREAMWAIT:
+  id: INS-STREAMWAIT
+  opcode: 0xa7
+  mnemonic: ttstreamwait
+  operands: [stall_res, target_value, target_sel, wait_stream_sel]
+  unit: sync
+  block_bits: all
+  status: "unsupported: no known use (STREAMWAIT.md:5)"
+  fields:
+    stall_res: {lsb: 15, width: 9, kind: imm}
+    target_value: {lsb: 4, width: 11, kind: imm}
+    target_sel: {lsb: 3, width: 1, kind: mode}
+    wait_stream_sel: {lsb: 0, width: 3, kind: imm}
+  reads: [{state: noc_stream}]
+  writes: []
+  waits_for: ["stream condition"]
+  cycles: {latency: 1, source: "SyncUnit.md:5-10"}
+  source: "STREAMWAIT.md:27-41"
+  confidence: documented
+
+NOP:
+  id: INS-NOP
+  opcode: 0x02
+  mnemonic: ttnop
+  operands: []
+  unit: none
+  block_bits: []
+  status: supported
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  cycles: {latency: 1, source: "NOP.md:3"}
+  note: "Goes to no unit. It delays the thread by one cycle"
+  source: "NOP.md:19-24"
+  confidence: documented
+
+MOVD2A:
+  id: INS-MOVD2A
+  opcode: 0x08
+  mnemonic: ttmovd2a
+  operands: [dest_32b_lo, src, addr_mode, instr_mod, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    dest_32b_lo: {lsb: 23, width: 1, kind: mode}
+    src: {lsb: 17, width: 6, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    instr_mod: {lsb: 12, width: 2, kind: mode}
+    dst: {lsb: 0, width: 12, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: srca}, {state: rwc}]
+  cycles: {latency: 2, source: "MatrixUnit.md:38"}
+  hazards: [HAZ-060]
+  source: "MOVD2A.md:41-305"
+  confidence: documented
+
+MOVD2B:
+  id: INS-MOVD2B
+  opcode: 0x0a
+  mnemonic: ttmovd2b
+  operands: [dest_32b_lo, src, addr_mode, instr_mod, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    dest_32b_lo: {lsb: 23, width: 1, kind: mode}
+    src: {lsb: 17, width: 6, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    instr_mod: {lsb: 12, width: 2, kind: mode}
+    dst: {lsb: 0, width: 12, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: srcb}, {state: rwc}]
+  hazards: [HAZ-061]
+  source: "MOVD2B.md:42-333"
+  confidence: documented
+
+MOVB2A:
+  id: INS-MOVB2A
+  opcode: 0x0b
+  mnemonic: ttmovb2a
+  operands: [srca, addr_mode, instr_mod, srcb]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    srca: {lsb: 17, width: 7, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    instr_mod: {lsb: 12, width: 2, kind: mode}
+    srcb: {lsb: 0, width: 12, kind: imm}
+  reads: [{state: srcb}, {state: rwc}]
+  writes: [{state: srca}, {state: rwc}]
+  waits_for: [srcb_valid]
+  cycles: {latency: 4, source: "MatrixUnit.md:39"}
+  restrictions: ["With clock gating on, it also changes the rows 4 to 7 above the SrcA rows it writes (MOVB2A.md:174-198)"]
+  hazards: [HAZ-060, HAZ-062]
+  source: "MOVB2A.md:39-194"
+  confidence: documented
+
+ZEROACC:
+  id: INS-ZEROACC
+  opcode: 0x10
+  mnemonic: ttzeroacc
+  operands: [clear_mode, use_32_bit_mode, clear_zero_flags, addr_mode, where]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_mode: {lsb: 19, width: 5, kind: mode}
+    use_32_bit_mode: {lsb: 18, width: 1, kind: mode}
+    clear_zero_flags: {lsb: 17, width: 1, kind: mode}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    where: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  effects: ["Marks Dst rows as undefined, so they read as 0 or as the identity of the operation"]
+  cycles: {latency: 1, source: "MatrixUnit.md:36"}
+  hazards: [HAZ-048]
+  source: "ZEROACC.md:63-222"
+  confidence: documented
+
+ZEROSRC:
+  id: INS-ZEROSRC
+  opcode: 0x11
+  mnemonic: ttzerosrc
+  operands: [zero_val, write_mode, bank_mask, src_mask]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    zero_val: {lsb: 4, width: 20, kind: imm}
+    write_mode: {lsb: 3, width: 1, kind: mode}
+    bank_mask: {lsb: 2, width: 1, kind: mode}
+    src_mask: {lsb: 0, width: 2, kind: imm}
+  reads: []
+  writes: [{state: srca, when: "src_mask & 1"}, {state: srcb, when: "src_mask & 2"}]
+  cycles: {latency: 1, source: "MatrixUnit.md:36"}
+  hazards: [HAZ-064]
+  source: "ZEROSRC.md:42-119"
+  confidence: documented
+
+MOVA2D:
+  id: INS-MOVA2D
+  opcode: 0x12
+  mnemonic: ttmova2d
+  operands: [dest_32b_lo, src, addr_mode, instr_mod, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    dest_32b_lo: {lsb: 23, width: 1, kind: mode}
+    src: {lsb: 17, width: 6, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    instr_mod: {lsb: 12, width: 2, kind: mode}
+    dst: {lsb: 0, width: 12, kind: imm}
+  reads: [{state: srca}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  waits_for: [srca_valid]
+  cycles: {latency: 4, source: "MatrixUnit.md:39"}
+  hazards: [HAZ-046]
+  source: "MOVA2D.md:43-301"
+  confidence: documented
+
+MOVB2D:
+  id: INS-MOVB2D
+  opcode: 0x13
+  mnemonic: ttmovb2d
+  operands: [dest_32b_lo, src, addr_mode, movb2d_instr_mod, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    dest_32b_lo: {lsb: 23, width: 1, kind: mode}
+    src: {lsb: 17, width: 6, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    movb2d_instr_mod: {lsb: 11, width: 3, kind: mode}
+    dst: {lsb: 0, width: 11, kind: imm}
+  reads: [{state: srcb}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  waits_for: [srcb_valid]
+  cycles: {latency: 4, source: "MatrixUnit.md:39"}
+  hazards: [HAZ-046]
+  source: "MOVB2D.md:46-306"
+  confidence: documented
+
+MOVDBGA2D:
+  id: INS-MOVDBGA2D
+  opcode: 0x09
+  mnemonic: ttmovdbga2d
+  operands: [dest_32b_lo, src, addr_mode, instr_mod, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "unsupported: debug only (MOVDBGA2D.md:5)"
+  fields:
+    dest_32b_lo: {lsb: 23, width: 1, kind: mode}
+    src: {lsb: 17, width: 6, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    instr_mod: {lsb: 12, width: 2, kind: mode}
+    dst: {lsb: 0, width: 12, kind: imm}
+  reads: [{state: srca}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  cycles: {latency: 4, source: "MatrixUnit.md:39"}
+  source: "MOVDBGA2D.md:29-31"
+  confidence: documented
+
+MOVDBGB2D:
+  id: INS-MOVDBGB2D
+  opcode: 0x0c
+  mnemonic: ttmovdbgb2d
+  operands: [dest_32b_lo, src, addr_mode, movb2d_instr_mod, dst]
+  unit: matrix
+  block_bits: []
+  status: "not on Blackhole: the documents list it for Quasar only (MatrixUnit.md:27)"
+  fields:
+    dest_32b_lo: {lsb: 23, width: 1, kind: mode}
+    src: {lsb: 17, width: 6, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    movb2d_instr_mod: {lsb: 11, width: 3, kind: mode}
+    dst: {lsb: 0, width: 11, kind: imm}
+  reads: [{state: srcb}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:27"
+  confidence: inferred
+
+TRNSPSRCA:
+  id: INS-TRNSPSRCA
+  opcode: 0x14
+  mnemonic: tttrnspsrca
+  operands: []
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+RAREB:
+  id: INS-RAREB
+  opcode: 0x15
+  mnemonic: ttrareb
+  operands: []
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+TRNSPSRCB:
+  id: INS-TRNSPSRCB
+  opcode: 0x16
+  mnemonic: tttrnspsrcb
+  operands: []
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{state: srcb}]
+  writes: [{state: srcb}]
+  waits_for: [srcb_valid]
+  cycles: {latency: 1, source: "MatrixUnit.md:36"}
+  source: "TRNSPSRCB.md:27-44"
+  confidence: documented
+
+SHIFTXA:
+  id: INS-SHIFTXA
+  opcode: 0x17
+  mnemonic: ttshiftxa
+  operands: [log2_amount2, shift_mode]
+  unit: matrix
+  block_bits: [6]
+  status: "non-contractual: no known use (SHIFTXA.md:41)"
+  fields:
+    log2_amount2: {lsb: 2, width: 18, kind: imm}
+    shift_mode: {lsb: 0, width: 2, kind: mode}
+  zero_bits: [20, 21, 22, 23]
+  reads: [{state: srca}]
+  writes: [{state: srca}]
+  waits_for: [srca_valid]
+  cycles: {latency: 1, source: "MatrixUnit.md:36"}
+  source: "SHIFTXA.md:33-82"
+  confidence: documented
+
+SHIFTXB:
+  id: INS-SHIFTXB
+  opcode: 0x18
+  mnemonic: ttshiftxb
+  operands: [addr_mode, rot_shift, shift_row]
+  unit: matrix
+  block_bits: [6]
+  status: "non-contractual: debug only (SHIFTXB.md:49)"
+  fields:
+    addr_mode: {lsb: 14, width: 10, kind: mode}
+    rot_shift: {lsb: 10, width: 4, kind: imm}
+    shift_row: {lsb: 0, width: 10, kind: imm}
+  reads: [{state: srcb}, {state: rwc}]
+  writes: [{state: srcb}, {state: rwc}]
+  waits_for: [srcb_valid]
+  cycles: {latency: 2, source: "MatrixUnit.md:37"}
+  source: "SHIFTXB.md:41-84"
+  confidence: documented
+
+SETASHRMH0:
+  id: INS-SETASHRMH0
+  opcode: 0x1a
+  mnemonic: ttsetashrmh0
+  operands: [reg_mask, halo_mask]
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  fields:
+    reg_mask: {lsb: 1, width: 23, kind: imm}
+    halo_mask: {lsb: 0, width: 1, kind: mode}
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+SETASHRMH1:
+  id: INS-SETASHRMH1
+  opcode: 0x1b
+  mnemonic: ttsetashrmh1
+  operands: [reg_mask, halo_mask]
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  fields:
+    reg_mask: {lsb: 1, width: 23, kind: imm}
+    halo_mask: {lsb: 0, width: 1, kind: mode}
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+SETASHRMV:
+  id: INS-SETASHRMV
+  opcode: 0x1c
+  mnemonic: ttsetashrmv
+  operands: [reg_mask2]
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  fields:
+    reg_mask2: {lsb: 0, width: 24, kind: imm}
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+SETASHRMH:
+  id: INS-SETASHRMH
+  opcode: 0x1e
+  mnemonic: ttsetashrmh
+  operands: [reg_mask, halo_mask]
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  fields:
+    reg_mask: {lsb: 1, width: 23, kind: imm}
+    halo_mask: {lsb: 0, width: 1, kind: mode}
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+SETPKEDGOF:
+  id: INS-SETPKEDGOF
+  opcode: 0x1d
+  mnemonic: ttsetpkedgof
+  operands: [y_end, y_start, x_end, x_start]
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  fields:
+    y_end: {lsb: 12, width: 12, kind: imm}
+    y_start: {lsb: 8, width: 4, kind: imm}
+    x_end: {lsb: 4, width: 4, kind: imm}
+    x_start: {lsb: 0, width: 4, kind: imm}
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+CLREXPHIST:
+  id: INS-CLREXPHIST
+  opcode: 0x21
+  mnemonic: ttclrexphist
+  operands: []
+  unit: matrix
+  block_bits: [6]
+  status: "unsupported: no known use (CLREXPHIST.md:5)"
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: [{state: packer}]
+  cycles: {latency: 1, source: "MatrixUnit.md:35"}
+  source: "CLREXPHIST.md:23-25"
+  confidence: documented
+
+CONV3S1:
+  id: INS-CONV3S1
+  opcode: 0x22
+  mnemonic: ttconv3s1
+  operands: [clear_dvalid, rotate_weights, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    rotate_weights: {lsb: 17, width: 5, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: documented
+
+CONV3S2:
+  id: INS-CONV3S2
+  opcode: 0x23
+  mnemonic: ttconv3s2
+  operands: [clear_dvalid, rotate_weights, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    rotate_weights: {lsb: 17, width: 5, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: documented
+
+MPOOL3S1:
+  id: INS-MPOOL3S1
+  opcode: 0x24
+  mnemonic: ttmpool3s1
+  operands: [clear_dvalid, pool_addr_mode, index_en, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    pool_addr_mode: {lsb: 15, width: 7, kind: mode}
+    index_en: {lsb: 14, width: 1, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: inferred
+
+APOOL3S1:
+  id: INS-APOOL3S1
+  opcode: 0x25
+  mnemonic: ttapool3s1
+  operands: [clear_dvalid, pool_addr_mode, index_en, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    pool_addr_mode: {lsb: 15, width: 7, kind: mode}
+    index_en: {lsb: 14, width: 1, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: documented
+
+MVMUL:
+  id: INS-MVMUL
+  opcode: 0x26
+  mnemonic: ttmvmul
+  operands: [clear_dvalid, instr_mod19, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    instr_mod19: {lsb: 19, width: 3, kind: mode}
+    addr_mode: {lsb: 14, width: 5, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Adds to Dst"]
+  cycles: {latency: 5, source: "MatrixUnit.md:33"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "MVMUL.md:65-257"
+  confidence: documented
+
+ELWMUL:
+  id: INS-ELWMUL
+  opcode: 0x27
+  mnemonic: ttelwmul
+  operands: [clear_dvalid, dest_accum_en, instr_mod19, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    dest_accum_en: {lsb: 21, width: 1, kind: mode}
+    instr_mod19: {lsb: 19, width: 2, kind: mode}
+    addr_mode: {lsb: 14, width: 5, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Adds to Dst"]
+  cycles: {latency: 5, source: "MatrixUnit.md:33"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "ELWMUL.md:63-208"
+  confidence: documented
+
+ELWADD:
+  id: INS-ELWADD
+  opcode: 0x28
+  mnemonic: ttelwadd
+  operands: [clear_dvalid, dest_accum_en, instr_mod19, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    dest_accum_en: {lsb: 21, width: 1, kind: mode}
+    instr_mod19: {lsb: 19, width: 2, kind: mode}
+    addr_mode: {lsb: 14, width: 5, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst, when: dest_accum_en}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Adds to Dst only with dest_accum_en"]
+  cycles: {latency: 5, source: "MatrixUnit.md:34"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "ELWADD.md:57-198"
+  confidence: documented
+
+DOTPV:
+  id: INS-DOTPV
+  opcode: 0x29
+  mnemonic: ttdotpv
+  operands: [clear_dvalid, dest_accum_en, instr_mod19, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "non-contractual: MVMUL does everything it does (DOTPV.md:5)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    dest_accum_en: {lsb: 21, width: 1, kind: mode}
+    instr_mod19: {lsb: 19, width: 2, kind: mode}
+    addr_mode: {lsb: 14, width: 5, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Adds to Dst"]
+  cycles: {latency: 5, source: "MatrixUnit.md:33"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "DOTPV.md:32-34"
+  confidence: documented
+
+ELWSUB:
+  id: INS-ELWSUB
+  opcode: 0x30
+  mnemonic: ttelwsub
+  operands: [clear_dvalid, dest_accum_en, instr_mod19, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    dest_accum_en: {lsb: 21, width: 1, kind: mode}
+    instr_mod19: {lsb: 19, width: 2, kind: mode}
+    addr_mode: {lsb: 14, width: 5, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst, when: dest_accum_en}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Adds to Dst only with dest_accum_en"]
+  cycles: {latency: 5, source: "MatrixUnit.md:34"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "ELWSUB.md:56-65"
+  confidence: documented
+
+MPOOL3S2:
+  id: INS-MPOOL3S2
+  opcode: 0x31
+  mnemonic: ttmpool3s2
+  operands: [clear_dvalid, pool_addr_mode, index_en, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    pool_addr_mode: {lsb: 15, width: 7, kind: mode}
+    index_en: {lsb: 14, width: 1, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: inferred
+
+APOOL3S2:
+  id: INS-APOOL3S2
+  opcode: 0x32
+  mnemonic: ttapool3s2
+  operands: [clear_dvalid, pool_addr_mode, index_en, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    pool_addr_mode: {lsb: 15, width: 7, kind: mode}
+    index_en: {lsb: 14, width: 1, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: documented
+
+GMPOOL:
+  id: INS-GMPOOL
+  opcode: 0x33
+  mnemonic: ttgmpool
+  operands: [clear_dvalid, instr_mod19, pool_addr_mode, max_pool_index_en, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    instr_mod19: {lsb: 19, width: 3, kind: mode}
+    pool_addr_mode: {lsb: 15, width: 4, kind: mode}
+    max_pool_index_en: {lsb: 14, width: 1, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Maximum with Dst"]
+  cycles: {latency: 5, source: "MatrixUnit.md:34"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "GMPOOL.md:70-374"
+  confidence: documented
+
+GAPOOL:
+  id: INS-GAPOOL
+  opcode: 0x34
+  mnemonic: ttgapool
+  operands: [clear_dvalid, instr_mod19, pool_addr_mode, max_pool_index_en, dst]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    instr_mod19: {lsb: 19, width: 3, kind: mode}
+    pool_addr_mode: {lsb: 15, width: 4, kind: mode}
+    max_pool_index_en: {lsb: 14, width: 1, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: srca}, {state: srcb}, {state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}, {state: srca_bank, when: "clear_dvalid & 1"}, {state: srcb_bank, when: "clear_dvalid & 2"}]
+  waits_for: [srca_valid, srcb_valid]
+  effects: ["Adds to Dst"]
+  cycles: {latency: 5, source: "MatrixUnit.md:33"}
+  hazards: [HAZ-046, HAZ-062]
+  source: "GAPOOL.md:50-58"
+  confidence: documented
+
+SETDVALID:
+  id: INS-SETDVALID
+  opcode: 0x57
+  mnemonic: ttsetdvalid
+  operands: [setvalid]
+  unit: miscellaneous
+  block_bits: [0]
+  status: "non-contractual: use UNPACR_NOP (SETDVALID.md:81)"
+  fields:
+    setvalid: {lsb: 0, width: 16, kind: imm}
+  zero_bits: [16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: [{state: srca_bank, when: "setvalid & 1"}, {state: srcb_bank, when: "setvalid & 2"}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  hazards: [HAZ-063]
+  source: "SETDVALID.md:38-108"
+  confidence: documented
+
+GATESRCRST:
+  id: INS-GATESRCRST
+  opcode: 0x35
+  mnemonic: ttgatesrcrst
+  operands: [reset_srcb_gate_control, reset_srca_gate_control]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    reset_srcb_gate_control: {lsb: 1, width: 23, kind: imm}
+    reset_srca_gate_control: {lsb: 0, width: 1, kind: mode}
+  reads: []
+  writes: [{state: srcb_cache}]
+  waits_for: [srcb_valid]
+  cycles: {latency: 1, source: "MatrixUnit.md:35"}
+  source: "GATESRCRST.md:23-29"
+  confidence: documented
+
+CLEARDVALID:
+  id: INS-CLEARDVALID
+  opcode: 0x36
+  mnemonic: ttcleardvalid
+  operands: [cleardvalid, reset]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    cleardvalid: {lsb: 22, width: 2, kind: imm}
+    reset: {lsb: 0, width: 22, kind: imm}
+  reads: []
+  writes: [{state: srca_bank}, {state: srcb_bank}]
+  cycles: {latency: 1, source: "MatrixUnit.md:35"}
+  hazards: [HAZ-065]
+  source: "CLEARDVALID.md:43-148"
+  confidence: documented
+
+SETRWC:
+  id: INS-SETRWC
+  opcode: 0x37
+  mnemonic: ttsetrwc
+  operands: [clear_ab_vld, rwc_cr, rwc_d, rwc_b, rwc_a, BitMask]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    clear_ab_vld: {lsb: 22, width: 2, kind: imm}
+    rwc_cr: {lsb: 18, width: 4, kind: imm}
+    rwc_d: {lsb: 14, width: 4, kind: imm}
+    rwc_b: {lsb: 10, width: 4, kind: imm}
+    rwc_a: {lsb: 6, width: 4, kind: imm}
+    BitMask: {lsb: 0, width: 6, kind: imm}
+  reads: [{state: rwc}]
+  writes: [{state: rwc}, {state: srca_bank, when: "clear_ab_vld & 1"}, {state: srcb_bank, when: "clear_ab_vld & 2"}]
+  cycles: {latency: 1, source: "MatrixUnit.md:35"}
+  hazards: [HAZ-065]
+  source: "SETRWC.md:51-143"
+  confidence: documented
+
+INCRWC:
+  id: INS-INCRWC
+  opcode: 0x38
+  mnemonic: ttincrwc
+  operands: [rwc_cr, rwc_d, rwc_b, rwc_a]
+  unit: matrix
+  block_bits: [6]
+  status: supported
+  fields:
+    rwc_cr: {lsb: 18, width: 6, kind: imm, signed: true, accepts: [-32, 63]}
+    rwc_d: {lsb: 14, width: 4, kind: imm, signed: true, accepts: [-8, 15]}
+    rwc_b: {lsb: 10, width: 4, kind: imm, signed: true, accepts: [-8, 15]}
+    rwc_a: {lsb: 6, width: 4, kind: imm, signed: true, accepts: [-8, 15]}
+  zero_bits: [0, 1, 2, 3, 4, 5]
+  reads: [{state: rwc}]
+  writes: [{state: rwc}]
+  cycles: {latency: 1, source: "MatrixUnit.md:35"}
+  source: "INCRWC.md:37-60"
+  confidence: documented
+
+SETIBRWC:
+  id: INS-SETIBRWC
+  opcode: 0x39
+  mnemonic: ttsetibrwc
+  operands: [rwc_cr, rwc_bias, set_inc_ctrl]
+  unit: matrix
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  fields:
+    rwc_cr: {lsb: 18, width: 4, kind: imm}
+    rwc_bias: {lsb: 6, width: 12, kind: imm}
+    set_inc_ctrl: {lsb: 0, width: 6, kind: imm}
+  zero_bits: [22, 23]
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+MFCONV3S1:
+  id: INS-MFCONV3S1
+  opcode: 0x3a
+  mnemonic: ttmfconv3s1
+  operands: [clear_dvalid, rotate_weights, addr_mode, dst]
+  unit: matrix
+  block_bits: [6]
+  status: "legacy: only computes Dst += 0 (MatrixUnit.md:59-61)"
+  fields:
+    clear_dvalid: {lsb: 22, width: 2, kind: imm}
+    rotate_weights: {lsb: 17, width: 5, kind: imm}
+    addr_mode: {lsb: 14, width: 3, kind: mode}
+    dst: {lsb: 0, width: 14, kind: imm}
+  reads: [{state: dst}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  source: "MatrixUnit.md:59-61"
+  confidence: documented
+
+XMOV:
+  id: INS-XMOV
+  opcode: 0x40
+  mnemonic: ttxmov
+  operands: [Mov_block_selection, Last]
+  unit: mover
+  block_bits: [0, 4]
+  status: "unsupported: no known use (XMOV.md:5)"
+  fields:
+    Mov_block_selection: {lsb: 23, width: 1, kind: mode}
+    Last: {lsb: 0, width: 23, kind: imm}
+  reads: [{state: l1}, {state: config}, {state: tdma}]
+  writes: [{state: l1}, {state: config}]
+  source: "XMOV.md:23-32"
+  confidence: documented
+
+PACR:
+  id: INS-PACR
+  opcode: 0x41
+  mnemonic: ttpacr
+  operands: [CfgContext, RowPadZero, DstAccessMode, AddrMode, AddrCntContext, ZeroWrite, ReadIntfSel, OvrdThreadId, Concat, CtxtCtrl, Flush, Last]
+  unit: packer
+  block_bits: [0, 2]
+  status: supported
+  fields:
+    CfgContext: {lsb: 21, width: 3, kind: imm}
+    RowPadZero: {lsb: 18, width: 3, kind: imm}
+    DstAccessMode: {lsb: 17, width: 1, kind: mode}
+    AddrMode: {lsb: 15, width: 2, kind: mode}
+    AddrCntContext: {lsb: 13, width: 2, kind: imm}
+    ZeroWrite: {lsb: 12, width: 1, kind: mode}
+    ReadIntfSel: {lsb: 8, width: 4, kind: imm}
+    OvrdThreadId: {lsb: 7, width: 1, kind: mode}
+    Concat: {lsb: 4, width: 3, kind: imm}
+    CtxtCtrl: {lsb: 2, width: 2, kind: imm}
+    Flush: {lsb: 1, width: 1, kind: mode}
+    Last: {lsb: 0, width: 1, kind: mode}
+  reads: [{state: dst}, {state: config}, {state: adc}, {state: packer}]
+  writes: [{state: l1}, {state: adc}, {state: packer}]
+  cycles: {latency: "starts work; ends later", source: "PACR.md:311"}
+  restrictions: ["With Last clear, a 32-bit intermediate format and 3 or 4 interfaces, a later STALLWAIT C3 never ends (PACR.md:287-289)", "Flush set is undefined behaviour in the cases of PACR.md:291-293"]
+  hazards: [HAZ-041, HAZ-045, HAZ-046, HAZ-059, HAZ-089, HAZ-095, HAZ-096]
+  source: "PACR.md:25-56"
+  confidence: documented
+
+PACR_SETREG:
+  id: INS-PACR_SETREG
+  opcode: 0x4a
+  mnemonic: ttpacrsetreg
+  operands: [Push, ModeSel, Unused, DisableStall, AddrSel, StreamId, Flush, Last]
+  unit: packer
+  block_bits: [0, 2]
+  status: "unsupported: no known use (PACR_SETREG.md:26)"
+  fields:
+    Push: {lsb: 23, width: 1, kind: mode}
+    ModeSel: {lsb: 22, width: 1, kind: mode}
+    Unused: {lsb: 12, width: 10, kind: imm}
+    DisableStall: {lsb: 10, width: 2, kind: imm}
+    AddrSel: {lsb: 8, width: 2, kind: imm}
+    StreamId: {lsb: 2, width: 6, kind: imm}
+    Flush: {lsb: 1, width: 1, kind: mode}
+    Last: {lsb: 0, width: 1, kind: mode}
+  reads: []
+  writes: [{state: mmio}]
+  source: "PACR_SETREG.md:25-37"
+  confidence: documented
+
+UNPACR:
+  id: INS-UNPACR
+  opcode: 0x42
+  mnemonic: ttunpacr
+  operands: [Unpack_block_selection, AddrMode, CfgContextCntInc, CfgContextId, AddrCntContextId, OvrdThreadId, SetDatValid, srcb_bcast, ZeroWrite2, AutoIncContextID, RowSearch, SearchCacheFlush, Last]
+  unit: unpacker
+  block_bits: [0, 3]
+  status: supported
+  fields:
+    Unpack_block_selection: {lsb: 23, width: 1, kind: mode}
+    AddrMode: {lsb: 15, width: 8, kind: mode}
+    CfgContextCntInc: {lsb: 13, width: 2, kind: imm}
+    CfgContextId: {lsb: 10, width: 3, kind: imm}
+    AddrCntContextId: {lsb: 8, width: 2, kind: imm}
+    OvrdThreadId: {lsb: 7, width: 1, kind: mode}
+    SetDatValid: {lsb: 6, width: 1, kind: mode}
+    srcb_bcast: {lsb: 5, width: 1, kind: mode}
+    ZeroWrite2: {lsb: 4, width: 1, kind: mode}
+    AutoIncContextID: {lsb: 3, width: 1, kind: mode}
+    RowSearch: {lsb: 2, width: 1, kind: mode}
+    SearchCacheFlush: {lsb: 1, width: 1, kind: mode}
+    Last: {lsb: 0, width: 1, kind: mode}
+  reads: [{state: l1}, {state: config}, {state: adc}, {state: unpacker}]
+  writes: [{state: srca, when: "!Unpack_block_selection"}, {state: srcb, when: Unpack_block_selection}, {state: dst, when: "!Unpack_block_selection"}, {state: adc}, {state: srca_bank, when: "SetDatValid && !Unpack_block_selection"}, {state: srcb_bank, when: "SetDatValid && Unpack_block_selection"}, {state: unpacker}]
+  waits_for: ["bank free"]
+  effects: ["Unpacker 0 writes SrcA or Dst: the configuration (THCON_SEC0_REG2_Unpack_If_Sel) decides, not the instruction"]
+  modes:
+    SearchCacheFlush: "bit 1: flush the decompression row start cache instead (UNPACR.md)"
+    "CfgContextCntInc & 1": "bit 13: increment the context counter instead (UNPACR.md)"
+  cycles: {latency: "starts work; ends later", source: "UNPACR_Regular.md:1027"}
+  restrictions: ["Giving SrcA to the matrix unit after unpacker 0 wrote Dst is undefined until SrcA was written again (SrcASrcB.md:68-83)"]
+  hazards: [HAZ-026, HAZ-040, HAZ-041, HAZ-042, HAZ-043, HAZ-044, HAZ-059, HAZ-060, HAZ-061, HAZ-063, HAZ-064, HAZ-065, HAZ-066, HAZ-067, HAZ-068, HAZ-069, HAZ-095, HAZ-096]
+  source: "UNPACR_Regular.md:36-1023"
+  confidence: documented
+
+UNPACR_NOP:
+  id: INS-UNPACR_NOP
+  opcode: 0x43
+  mnemonic: ttunpacr_nop
+  operands: [Unpacker_Select, Stream_Id, Msg_Clr_Cnt, Set_Dvalid, Clr_to1_fmt_Ctrl, Stall_Clr_Cntrl, Bank_Clr_Ctrl, Src_ClrVal_Ctrl, Unpack_Pop]
+  unit: unpacker
+  block_bits: [0, 3]
+  status: "only Unpack_Pop == 1 (clear) is supported (UNPACR_NOP.md:152-164)"
+  fields:
+    Unpacker_Select: {lsb: 23, width: 1, kind: mode}
+    Stream_Id: {lsb: 16, width: 7, kind: imm}
+    Msg_Clr_Cnt: {lsb: 12, width: 4, kind: imm}
+    Set_Dvalid: {lsb: 8, width: 4, kind: imm}
+    Clr_to1_fmt_Ctrl: {lsb: 6, width: 2, kind: imm}
+    Stall_Clr_Cntrl: {lsb: 5, width: 1, kind: mode}
+    Bank_Clr_Ctrl: {lsb: 4, width: 1, kind: mode}
+    Src_ClrVal_Ctrl: {lsb: 2, width: 2, kind: imm}
+    Unpack_Pop: {lsb: 0, width: 2, kind: imm}
+  reads: [{state: config}, {state: unpacker}]
+  writes: [{state: srca, when: "!Unpacker_Select"}, {state: srcb, when: Unpacker_Select}, {state: srca_bank, when: "(Set_Dvalid & 1) && !Unpacker_Select"}, {state: srcb_bank, when: "(Set_Dvalid & 1) && Unpacker_Select"}]
+  waits_for: ["bank free"]
+  modes:
+    1: "Unpack_Pop: clear SrcA or SrcB, and with Set_Dvalid give the bank to the matrix unit"
+  hazards: [HAZ-060, HAZ-061, HAZ-064, HAZ-065, HAZ-070]
+  source: "UNPACR_NOP.md:109-240"
+  confidence: documented
+
+RSTDMA:
+  id: INS-RSTDMA
+  opcode: 0x44
+  mnemonic: ttrstdma
+  operands: []
+  unit: scalar
+  block_bits: [0]
+  status: "undocumented: only named in the block list (STALLWAIT.md:115)"
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  source: "STALLWAIT.md:115"
+  confidence: inferred
+
+SETDMAREG:
+  id: INS-SETDMAREG
+  opcode: 0x45
+  mnemonic: ttsetdmareg
+  operands: [Payload_SigSelSize, Payload_SigSel, SetSignalsMode, RegIndex16b]
+  unit: scalar
+  block_bits: [0, 5]
+  status: supported
+  fields:
+    Payload_SigSelSize: {lsb: 22, width: 2, kind: imm}
+    Payload_SigSel: {lsb: 8, width: 16, kind: imm, accepts: [-32768, 65535], signed: true, unchecked: true, shown_width: 14, shown_when: "!SetSignalsMode"}
+    SetSignalsMode: {lsb: 7, width: 1, kind: mode}
+    RegIndex16b: {lsb: 0, width: 7, kind: gpr}
+  reads: [{gpr: RegIndex16b, half: true, when: "!SetSignalsMode"}, {state: packer, when: SetSignalsMode}]
+  writes: [{gpr: RegIndex16b, half: true}]
+  cycles: {latency: 1, source: "ScalarUnit.md:18"}
+  note: "RegIndex16b counts half registers: GPR = RegIndex16b >> 1, bit 0 is the high half. Payload_SigSel is all of bits 23:8 and contains Payload_SigSelSize: the assembler ORs the two, so give the size as bits 15:14 of the payload too. It also cuts the payload to 16 bits without a message. It keeps the other half of the GPR, so the GPR is an input too. With SetSignalsMode, Payload_SigSelSize sets the size and up to four GPRs are written"
+  source: "SETDMAREG.md:39-49"
+  confidence: documented
+
+FLUSHDMA:
+  id: INS-FLUSHDMA
+  opcode: 0x46
+  mnemonic: ttflushdma
+  operands: [FlushSpec]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (FLUSHDMA.md:5)"
+  fields:
+    FlushSpec: {lsb: 0, width: 24, kind: imm}
+  reads: []
+  writes: []
+  waits_for: [conditions]
+  cycles: {latency: "2 or more", source: "ScalarUnit.md:20"}
+  source: "FLUSHDMA.md:23-39"
+  confidence: documented
+
+REG2FLOP:
+  id: INS-REG2FLOP
+  opcode: 0x48
+  mnemonic: ttreg2flop
+  operands: [SizeSel, TargetSel, ByteOffset, ContextId_2, FlopIndex, RegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "non-contractual: no known use (REG2FLOP.md:43, 96)"
+  fields:
+    SizeSel: {lsb: 22, width: 2, kind: imm}
+    TargetSel: {lsb: 20, width: 2, kind: imm}
+    ByteOffset: {lsb: 18, width: 2, kind: imm}
+    ContextId_2: {lsb: 16, width: 2, kind: imm}
+    FlopIndex: {lsb: 6, width: 10, kind: imm}
+    RegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: RegIndex, when: SizeSel}, {gpr: RegIndex, count: 4, aligned: true, when: "!SizeSel"}]
+  writes: [{state: config, when: "!(TargetSel & 2)"}, {state: adc, when: "TargetSel & 2"}]
+  cycles: {latency: "2 or more", source: "ScalarUnit.md:19"}
+  hazards: [HAZ-086, HAZ-089]
+  source: "REG2FLOP.md:42-82"
+  confidence: documented
+
+LOADIND:
+  id: INS-LOADIND
+  opcode: 0x49
+  mnemonic: ttloadind
+  operands: [SizeSel, OffsetIndex, AutoIncSpec, DataRegIndex, AddrRegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (LOADIND.md:32)"
+  fields:
+    SizeSel: {lsb: 22, width: 2, kind: imm}
+    OffsetIndex: {lsb: 14, width: 8, kind: gpr}
+    AutoIncSpec: {lsb: 12, width: 2, kind: imm}
+    DataRegIndex: {lsb: 6, width: 6, kind: gpr}
+    AddrRegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: AddrRegIndex}, {gpr: OffsetIndex, half: true}, {state: l1}]
+  writes: [{gpr: OffsetIndex, half: true}, {gpr: DataRegIndex, count: 4, aligned: true, when: "!SizeSel"}, {gpr: DataRegIndex, when: SizeSel}]
+  cycles: {latency: "3 or more; result later", source: "ScalarUnit.md:24"}
+  hazards: [HAZ-087]
+  source: "LOADIND.md:27-64"
+  confidence: documented
+
+TBUFCMD:
+  id: INS-TBUFCMD
+  opcode: 0x4b
+  mnemonic: tttbufcmd
+  operands: []
+  unit: unknown
+  block_bits: []
+  status: "undocumented: no page for it, do not emit"
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  source: assembly.yaml
+  confidence: inferred
+
+SETADC:
+  id: INS-SETADC
+  opcode: 0x50
+  mnemonic: ttsetadc
+  operands: [CntSetMask, ChannelIndex, DimensionIndex, Value]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    ChannelIndex: {lsb: 20, width: 1, kind: mode}
+    DimensionIndex: {lsb: 18, width: 2, kind: imm}
+    Value: {lsb: 0, width: 18, kind: imm}
+  reads: []
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "SETADC.md:28-47"
+  confidence: documented
+
+SETADCXY:
+  id: INS-SETADCXY
+  opcode: 0x51
+  mnemonic: ttsetadcxy
+  operands: [CntSetMask, Ch1_Y, Ch1_X, Ch0_Y, Ch0_X, BitMask]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    Ch1_Y: {lsb: 15, width: 6, kind: imm}
+    Ch1_X: {lsb: 12, width: 3, kind: imm}
+    Ch0_Y: {lsb: 9, width: 3, kind: imm}
+    Ch0_X: {lsb: 6, width: 3, kind: imm}
+    BitMask: {lsb: 0, width: 6, kind: imm}
+  reads: []
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "SETADCXY.md:33-48"
+  confidence: documented
+
+INCADCXY:
+  id: INS-INCADCXY
+  opcode: 0x52
+  mnemonic: ttincadcxy
+  operands: [CntSetMask, Ch1_Y, Ch1_X, Ch0_Y, Ch0_X]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    Ch1_Y: {lsb: 15, width: 6, kind: imm}
+    Ch1_X: {lsb: 12, width: 3, kind: imm}
+    Ch0_Y: {lsb: 9, width: 3, kind: imm}
+    Ch0_X: {lsb: 6, width: 3, kind: imm}
+  zero_bits: [0, 1, 2, 3, 4, 5]
+  reads: [{state: adc}]
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "INCADCXY.md:29-44"
+  confidence: documented
+
+ADDRCRXY:
+  id: INS-ADDRCRXY
+  opcode: 0x53
+  mnemonic: ttaddrcrxy
+  operands: [CntSetMask, Ch1_Y, Ch1_X, Ch0_Y, Ch0_X, BitMask]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    Ch1_Y: {lsb: 15, width: 6, kind: imm}
+    Ch1_X: {lsb: 12, width: 3, kind: imm}
+    Ch0_Y: {lsb: 9, width: 3, kind: imm}
+    Ch0_X: {lsb: 6, width: 3, kind: imm}
+    BitMask: {lsb: 0, width: 6, kind: imm}
+  reads: [{state: adc}]
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "ADDRCRXY.md:33-48"
+  confidence: documented
+
+SETADCZW:
+  id: INS-SETADCZW
+  opcode: 0x54
+  mnemonic: ttsetadczw
+  operands: [CntSetMask, Ch1_Y, Ch1_X, Ch0_Y, Ch0_X, BitMask]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    Ch1_Y: {lsb: 15, width: 6, kind: imm}
+    Ch1_X: {lsb: 12, width: 3, kind: imm}
+    Ch0_Y: {lsb: 9, width: 3, kind: imm}
+    Ch0_X: {lsb: 6, width: 3, kind: imm}
+    BitMask: {lsb: 0, width: 6, kind: imm}
+  reads: []
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "SETADCZW.md:33-48"
+  confidence: documented
+
+INCADCZW:
+  id: INS-INCADCZW
+  opcode: 0x55
+  mnemonic: ttincadczw
+  operands: [CntSetMask, Ch1_Y, Ch1_X, Ch0_Y, Ch0_X]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    Ch1_Y: {lsb: 15, width: 6, kind: imm}
+    Ch1_X: {lsb: 12, width: 3, kind: imm}
+    Ch0_Y: {lsb: 9, width: 3, kind: imm}
+    Ch0_X: {lsb: 6, width: 3, kind: imm}
+  zero_bits: [0, 1, 2, 3, 4, 5]
+  reads: [{state: adc}]
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "INCADCZW.md:29-44"
+  confidence: documented
+
+ADDRCRZW:
+  id: INS-ADDRCRZW
+  opcode: 0x56
+  mnemonic: ttaddrcrzw
+  operands: [CntSetMask, Ch1_Y, Ch1_X, Ch0_Y, Ch0_X, BitMask]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    Ch1_Y: {lsb: 15, width: 6, kind: imm}
+    Ch1_X: {lsb: 12, width: 3, kind: imm}
+    Ch0_Y: {lsb: 9, width: 3, kind: imm}
+    Ch0_X: {lsb: 6, width: 3, kind: imm}
+    BitMask: {lsb: 0, width: 6, kind: imm}
+  reads: [{state: adc}]
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "ADDRCRZW.md:33-48"
+  confidence: documented
+
+ADDDMAREG:
+  id: INS-ADDDMAREG
+  opcode: 0x58
+  mnemonic: ttadddmareg
+  operands: [OpBisConst, ResultRegIndex, OpBRegIndex, OpARegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: supported
+  fields:
+    OpBisConst: {lsb: 23, width: 1, kind: mode}
+    ResultRegIndex: {lsb: 12, width: 6, kind: gpr}
+    OpBRegIndex: {lsb: 6, width: 6, kind: gpr}
+    OpARegIndex: {lsb: 0, width: 6, kind: gpr}
+  zero_bits: [18, 19, 20, 21, 22]
+  reads: [{gpr: OpARegIndex}, {gpr: OpBRegIndex, when: "!OpBisConst"}]
+  writes: [{gpr: ResultRegIndex}]
+  cycles: {latency: "3 or 4", source: "ScalarUnit.md:21"}
+  note: "OpBisConst set is non-contractual"
+  source: "ADDDMAREG.md:29-45"
+  confidence: documented
+
+SUBDMAREG:
+  id: INS-SUBDMAREG
+  opcode: 0x59
+  mnemonic: ttsubdmareg
+  operands: [OpBisConst, ResultRegIndex, OpBRegIndex, OpARegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "non-contractual: no known use (SUBDMAREG.md)"
+  fields:
+    OpBisConst: {lsb: 23, width: 1, kind: mode}
+    ResultRegIndex: {lsb: 12, width: 6, kind: gpr}
+    OpBRegIndex: {lsb: 6, width: 6, kind: gpr}
+    OpARegIndex: {lsb: 0, width: 6, kind: gpr}
+  zero_bits: [18, 19, 20, 21, 22]
+  reads: [{gpr: OpARegIndex}, {gpr: OpBRegIndex, when: "!OpBisConst"}]
+  writes: [{gpr: ResultRegIndex}]
+  cycles: {latency: "3 or 4", source: "ScalarUnit.md:21"}
+  source: "SUBDMAREG.md:29-45"
+  confidence: documented
+
+MULDMAREG:
+  id: INS-MULDMAREG
+  opcode: 0x5a
+  mnemonic: ttmuldmareg
+  operands: [OpBisConst, ResultRegIndex, OpBRegIndex, OpARegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: supported
+  fields:
+    OpBisConst: {lsb: 23, width: 1, kind: mode}
+    ResultRegIndex: {lsb: 12, width: 6, kind: gpr}
+    OpBRegIndex: {lsb: 6, width: 6, kind: gpr}
+    OpARegIndex: {lsb: 0, width: 6, kind: gpr}
+  zero_bits: [18, 19, 20, 21, 22]
+  reads: [{gpr: OpARegIndex}, {gpr: OpBRegIndex, when: "!OpBisConst"}]
+  writes: [{gpr: ResultRegIndex}]
+  cycles: {latency: "3 or 4", source: "ScalarUnit.md:21"}
+  note: "OpBisConst set is non-contractual"
+  source: "MULDMAREG.md:29-45"
+  confidence: documented
+
+BITWOPDMAREG:
+  id: INS-BITWOPDMAREG
+  opcode: 0x5b
+  mnemonic: ttbitwopdmareg
+  operands: [OpBisConst, OpSel, ResultRegIndex, OpBRegIndex, OpARegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "non-contractual: no known use (BITWOPDMAREG.md)"
+  fields:
+    OpBisConst: {lsb: 23, width: 1, kind: mode}
+    OpSel: {lsb: 18, width: 5, kind: imm}
+    ResultRegIndex: {lsb: 12, width: 6, kind: gpr}
+    OpBRegIndex: {lsb: 6, width: 6, kind: gpr}
+    OpARegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: OpARegIndex}, {gpr: OpBRegIndex, when: "!OpBisConst"}]
+  writes: [{gpr: ResultRegIndex}]
+  cycles: {latency: "3 or 4", source: "ScalarUnit.md:22"}
+  source: "BITWOPDMAREG.md:29-58"
+  confidence: documented
+
+SHIFTDMAREG:
+  id: INS-SHIFTDMAREG
+  opcode: 0x5c
+  mnemonic: ttshiftdmareg
+  operands: [OpBisConst, OpSel, ResultRegIndex, OpBRegIndex, OpARegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "non-contractual: no known use (SHIFTDMAREG.md)"
+  fields:
+    OpBisConst: {lsb: 23, width: 1, kind: mode}
+    OpSel: {lsb: 18, width: 5, kind: imm}
+    ResultRegIndex: {lsb: 12, width: 6, kind: gpr}
+    OpBRegIndex: {lsb: 6, width: 6, kind: gpr}
+    OpARegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: OpARegIndex}, {gpr: OpBRegIndex, when: "!OpBisConst"}]
+  writes: [{gpr: ResultRegIndex}]
+  cycles: {latency: "3 or 4", source: "ScalarUnit.md:22"}
+  source: "SHIFTDMAREG.md:29-59"
+  confidence: documented
+
+CMPDMAREG:
+  id: INS-CMPDMAREG
+  opcode: 0x5d
+  mnemonic: ttcmpdmareg
+  operands: [OpBisConst, OpSel, ResultRegIndex, OpBRegIndex, OpARegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "non-contractual: no known use (CMPDMAREG.md)"
+  fields:
+    OpBisConst: {lsb: 23, width: 1, kind: mode}
+    OpSel: {lsb: 18, width: 5, kind: imm}
+    ResultRegIndex: {lsb: 12, width: 6, kind: gpr}
+    OpBRegIndex: {lsb: 6, width: 6, kind: gpr}
+    OpARegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: OpARegIndex}, {gpr: OpBRegIndex, when: "!OpBisConst"}]
+  writes: [{gpr: ResultRegIndex}]
+  cycles: {latency: "3 or 4", source: "ScalarUnit.md:21"}
+  source: "CMPDMAREG.md:29-58"
+  confidence: documented
+
+SETADCXX:
+  id: INS-SETADCXX
+  opcode: 0x5e
+  mnemonic: ttsetadcxx
+  operands: [CntSetMask, x_end2, x_start]
+  unit: miscellaneous
+  block_bits: [0]
+  status: supported
+  fields:
+    CntSetMask: {lsb: 21, width: 3, kind: imm}
+    x_end2: {lsb: 10, width: 11, kind: imm}
+    x_start: {lsb: 0, width: 10, kind: imm}
+  reads: []
+  writes: [{state: adc}]
+  cycles: {latency: 1, source: "MiscellaneousUnit.md:5"}
+  source: "SETADCXX.md:25-34"
+  confidence: documented
+
+DMANOP:
+  id: INS-DMANOP
+  opcode: 0x60
+  mnemonic: ttdmanop
+  operands: []
+  unit: scalar
+  block_bits: [0, 5]
+  status: supported
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  cycles: {latency: 1, source: "ScalarUnit.md:17"}
+  source: "DMANOP.md:21-23"
+  confidence: documented
+
+ATINCGET:
+  id: INS-ATINCGET
+  opcode: 0x61
+  mnemonic: ttatincget
+  operands: [MemHierSel, WrapVal, Sel32b, DataRegIndex, AddrRegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (ATINCGET.md:31)"
+  fields:
+    MemHierSel: {lsb: 23, width: 1, kind: mode}
+    WrapVal: {lsb: 14, width: 9, kind: imm}
+    Sel32b: {lsb: 12, width: 2, kind: imm}
+    DataRegIndex: {lsb: 6, width: 6, kind: gpr}
+    AddrRegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: AddrRegIndex}, {gpr: DataRegIndex}, {state: l1}]
+  writes: [{gpr: DataRegIndex}, {state: l1}]
+  cycles: {latency: "3 or more; result later", source: "ScalarUnit.md:24"}
+  hazards: [HAZ-087]
+  source: "ATINCGET.md:29-60"
+  confidence: documented
+
+ATINCGETPTR:
+  id: INS-ATINCGETPTR
+  opcode: 0x62
+  mnemonic: ttatincgetptr
+  operands: [MemHierSel, NoIncr, IncrVal, WrapVal, Sel32b, DataRegIndex, AddrRegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (ATINCGETPTR.md:39)"
+  fields:
+    MemHierSel: {lsb: 23, width: 1, kind: mode}
+    NoIncr: {lsb: 22, width: 1, kind: mode}
+    IncrVal: {lsb: 18, width: 4, kind: imm}
+    WrapVal: {lsb: 14, width: 4, kind: imm}
+    Sel32b: {lsb: 12, width: 2, kind: imm}
+    DataRegIndex: {lsb: 6, width: 6, kind: gpr}
+    AddrRegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: AddrRegIndex}, {state: l1}]
+  writes: [{gpr: DataRegIndex}, {state: l1}]
+  cycles: {latency: "15 or more", source: "ScalarUnit.md:25"}
+  source: "ATINCGETPTR.md:37-91"
+  confidence: documented
+
+ATSWAP:
+  id: INS-ATSWAP
+  opcode: 0x63
+  mnemonic: ttatswap
+  operands: [MemHierSel, SwapMask, DataRegIndex, AddrRegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (ATSWAP.md:30)"
+  fields:
+    MemHierSel: {lsb: 23, width: 1, kind: mode}
+    SwapMask: {lsb: 14, width: 9, kind: imm}
+    DataRegIndex: {lsb: 6, width: 8, kind: gpr}
+    AddrRegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: AddrRegIndex}, {gpr: DataRegIndex, count: 4, aligned: true}, {state: l1}]
+  writes: [{state: l1}]
+  cycles: {latency: "3 or more", source: "ScalarUnit.md:23"}
+  source: "ATSWAP.md:28-57"
+  confidence: documented
+
+ATCAS:
+  id: INS-ATCAS
+  opcode: 0x64
+  mnemonic: ttatcas
+  operands: [MemHierSel, SwapVal, CmpVal, Sel32b, DataRegIndex, AddrRegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (ATCAS.md:29)"
+  fields:
+    MemHierSel: {lsb: 23, width: 1, kind: mode}
+    SwapVal: {lsb: 18, width: 4, kind: imm}
+    CmpVal: {lsb: 14, width: 4, kind: imm}
+    Sel32b: {lsb: 12, width: 2, kind: imm}
+    DataRegIndex: {lsb: 6, width: 6, kind: imm}
+    AddrRegIndex: {lsb: 0, width: 6, kind: gpr}
+  zero_bits: [22]
+  reads: [{gpr: AddrRegIndex}, {state: l1}]
+  writes: [{state: l1}]
+  waits_for: ["compare succeeds"]
+  cycles: {latency: "15 or more", source: "ScalarUnit.md:25"}
+  source: "ATCAS.md:27-47"
+  confidence: documented
+
+STOREIND:
+  id: INS-STOREIND
+  opcode: 0x66
+  mnemonic: ttstoreind
+  operands: [MemHierSel, SizeSel, RegSizeSel, OffsetIndex, AutoIncSpec, DataRegIndex, AddrRegIndex]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (STOREIND.md:65)"
+  fields:
+    MemHierSel: {lsb: 23, width: 1, kind: mode}
+    SizeSel: {lsb: 22, width: 1, kind: mode}
+    RegSizeSel: {lsb: 21, width: 1, kind: mode}
+    OffsetIndex: {lsb: 14, width: 7, kind: gpr}
+    AutoIncSpec: {lsb: 12, width: 2, kind: imm}
+    DataRegIndex: {lsb: 6, width: 6, kind: gpr}
+    AddrRegIndex: {lsb: 0, width: 6, kind: gpr}
+  reads: [{gpr: AddrRegIndex}, {gpr: OffsetIndex, half: true}, {gpr: DataRegIndex, count: 4, aligned: true, when: "MemHierSel && !SizeSel && !RegSizeSel"}, {gpr: DataRegIndex, when: "!MemHierSel || SizeSel || RegSizeSel"}]
+  writes: [{gpr: OffsetIndex, half: true}, {state: l1, when: MemHierSel}, {state: mmio, when: "!MemHierSel && SizeSel"}, {state: srca, when: "!MemHierSel && !SizeSel"}, {state: srcb, when: "!MemHierSel && !SizeSel"}]
+  cycles: {latency: "3 or more", source: "ScalarUnit.md:23"}
+  source: "STOREIND.md:63-102"
+  confidence: documented
+
+STOREREG:
+  id: INS-STOREREG
+  opcode: 0x67
+  mnemonic: ttstorereg
+  operands: [TdmaDataRegIndex, RegAddr]
+  unit: scalar
+  block_bits: [0, 5]
+  status: supported
+  fields:
+    TdmaDataRegIndex: {lsb: 18, width: 6, kind: gpr}
+    RegAddr: {lsb: 0, width: 18, kind: imm}
+  reads: [{gpr: TdmaDataRegIndex}]
+  writes: [{state: mmio}]
+  cycles: {latency: "3 or more", source: "ScalarUnit.md:23"}
+  note: "Supported for the NoC overlay only: address 0xFFB40000 to 0xFFB7FFFF (STOREREG.md:37-40)"
+  source: "STOREREG.md:25-44"
+  confidence: documented
+
+LOADREG:
+  id: INS-LOADREG
+  opcode: 0x68
+  mnemonic: ttloadreg
+  operands: [TdmaDataRegIndex, RegAddr]
+  unit: scalar
+  block_bits: [0, 5]
+  status: "unsupported: no known use (LOADREG.md:34)"
+  fields:
+    TdmaDataRegIndex: {lsb: 18, width: 6, kind: gpr}
+    RegAddr: {lsb: 0, width: 18, kind: imm}
+  reads: [{state: mmio}]
+  writes: [{gpr: TdmaDataRegIndex}]
+  cycles: {latency: "3 or more; result later", source: "ScalarUnit.md:24"}
+  hazards: [HAZ-087]
+  source: "LOADREG.md:25-46"
+  confidence: documented
+
+SFPLOAD:
+  id: INS-SFPLOAD
+  opcode: 0x70
+  mnemonic: sfpload
+  operands: [vd, imm13, mod0, addr_mod]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 20, width: 4, kind: lreg, accepts: [0, 7]}
+    imm13: {lsb: 0, width: 13, kind: imm, accepts: [-4096, 8191], signed: true}
+    mod0: {lsb: 16, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15]}
+    addr_mod: {lsb: 13, width: 3, kind: mode}
+  reads: [{state: dst}, {state: rwc}, {lreg: vd, when: "mod0 == 14 || mod0 == 15"}]
+  writes: [{lreg: vd}, {state: rwc}]
+  stall_sees: []
+  sub_unit: load
+  late_write: false
+  mask: {use: "ignores when mod0 == 10, else obeys", source: "SFPLOAD.md:135", changes: never}
+  effects: ["Applies address modifier addr_mod to the Dst, SrcA and SrcB counters, not to the fidelity counter"]
+  modes:
+    0: "SRCB: format follows the configuration"
+    1: FP16
+    2: BF16
+    3: FP32
+    4: INT32
+    5: INT8
+    6: UINT16
+    7: HI16
+    8: INT16
+    9: LO16
+    10: "INT32_ALL: ignores the lane mask and moves the stack pointer"
+    11: ZERO
+    12: INT32_SM
+    13: INT8_COMP
+    14: LO16_ONLY
+    15: HI16_ONLY
+  cycles: {latency: 1, source: "VectorUnit.md:110"}
+  hazards: [HAZ-015, HAZ-041, HAZ-047]
+  note: "Modes 14 and 15 keep the other half of VD: VD is an input too. Only imm13 bits 9:0 reach the address (Imm10)"
+  source: "SFPLOAD.md:83-243"
+  confidence: documented
+
+SFPLOADI:
+  id: INS-SFPLOADI
+  opcode: 0x71
+  mnemonic: sfploadi
+  operands: [vd, imm16, mod0]
+  unit: vector
+  block_bits: [8]
+  status: "non-contractual unless mod0 is 0, 1, 2, 4, 8 or 10"
+  fields:
+    vd: {lsb: 20, width: 4, kind: lreg, accepts: [0, 7]}
+    imm16: {lsb: 0, width: 16, kind: imm, accepts: [-32768, 65535], signed: true}
+    mod0: {lsb: 16, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 8, 9, 10]}
+  reads: [{lreg: vd, when: "mod0 == 8 || mod0 == 10"}]
+  writes: [{lreg: vd}]
+  stall_sees: []
+  sub_unit: load
+  late_write: false
+  mask: {use: obeys, source: "SFPLOADI.md:41", changes: never}
+  modes:
+    0: "FLOATB: BF16"
+    1: "FLOATA: FP16"
+    2: USHORT
+    4: "SHORT, sign extended"
+    8: "UPPER: high half only"
+    10: "LOWER: low half only"
+  cycles: {latency: 1, source: "VectorUnit.md:104"}
+  hazards: [HAZ-014]
+  note: "Modes 8 and 10 keep the other half of VD: VD is an input too"
+  source: "SFPLOADI.md:34-108"
+  confidence: documented
+
+SFPSTORE:
+  id: INS-SFPSTORE
+  opcode: 0x72
+  mnemonic: sfpstore
+  operands: [vd, imm13, mod0, addr_mod]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 20, width: 4, kind: lreg, accepts: [0, 15], compiler_accepts: [0, 11]}  # see note
+    imm13: {lsb: 0, width: 13, kind: imm, accepts: [-4096, 8191], signed: true}
+    mod0: {lsb: 16, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15]}
+    addr_mod: {lsb: 13, width: 3, kind: mode}
+  reads: [{lreg: vd}, {state: rwc}]
+  writes: [{state: dst}, {state: rwc}]
+  stall_sees: [{lreg: vd}]
+  sub_unit: store
+  late_write: false
+  mask: {use: "ignores when mod0 == 10, else obeys", source: "SFPSTORE.md:70, 133", changes: never}
+  effects: ["Applies address modifier addr_mod to the Dst, SrcA and SrcB counters", "Marks its four Dst rows as defined whatever the lane mask (SFPSTORE.md:162-167)"]
+  modes:
+    0: "SRCB: format follows the configuration"
+    1: FP16
+    2: BF16
+    3: FP32
+    4: INT32
+    5: INT8
+    6: UINT16
+    7: HI16
+    8: INT16
+    9: LO16
+    10: "INT32_ALL: ignores the lane mask and moves the stack pointer"
+    11: "ZERO: writes 0"
+    12: INT32_SM
+    13: INT8_COMP
+    14: LO16_ONLY
+    15: HI16_ONLY
+  cycles: {latency: 1, source: "VectorUnit.md:111"}
+  hazards: [HAZ-026, HAZ-042, HAZ-043, HAZ-048]
+  note: "The vd field is the source. VD 12 to 15 writes an InstructionTemplate unless DISABLE_BACKDOOR_LOAD is set, so the compiler copies L12 to L15 first, as GCC does"
+  source: "SFPSTORE.md:84-253"
+  confidence: documented
+
+SFPLUT:
+  id: INS-SFPLUT
+  opcode: 0x73
+  mnemonic: sfplut
+  operands: [vd, mod0]
+  unit: vector
+  block_bits: [8]
+  status: "non-contractual unless mod0 == 4 and vd < 8"
+  fields:
+    vd: {lsb: 20, width: 4, kind: lreg, accepts: [0, 7]}
+    mod0: {lsb: 16, width: 4, kind: mode, accepts_only: [0, 4, 8, 12]}
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  reads: [{lreg: [0, 1, 2, 3]}, {lreg: 7, when: "mod0 & 8"}]
+  writes: [{lreg: vd, when: "!(mod0 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod0 & 8"}]
+  stall_sees: [{lreg: [0, 1, 2, 3]}, {lreg: 7, when: "mod0 & 8"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPLUT.md:31", changes: never}
+  modes:
+    4: "SGN_RETAIN: result takes the sign of L3"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:21"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  source: "SFPLUT.md:21-79"
+  confidence: documented
+
+SFPMULI:
+  id: INS-SFPMULI
+  opcode: 0x74
+  mnemonic: sfpmuli
+  operands: [vd, imm16, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    imm16: {lsb: 8, width: 16, kind: imm, accepts: [0, 65535], format: bf16}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 4, 8, 12]}
+  reads: [{lreg: vd}, {lreg: 7, when: "mod1 & 8"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: vd}, {lreg: 7, when: "mod1 & 8"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPMULI.md:30", changes: never}
+  modes:
+    2: "negate VC (the old value of VD)"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:20"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  note: "Mod1 bits 0 and 2 are reserved on Blackhole, though the assembler accepts bit 2"
+  source: "SFPMULI.md:21-63"
+  confidence: documented
+
+SFPADDI:
+  id: INS-SFPADDI
+  opcode: 0x75
+  mnemonic: sfpaddi
+  operands: [vd, imm16, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    imm16: {lsb: 8, width: 16, kind: imm, accepts: [0, 65535], format: bf16}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 4, 8, 12]}
+  reads: [{lreg: vd}, {lreg: 7, when: "mod1 & 8"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: vd}, {lreg: 7, when: "mod1 & 8"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPADDI.md:30", changes: never}
+  modes:
+    2: "negate VC (the old value of VD)"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:16"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  note: "Mod1 bits 0 and 2 are reserved on Blackhole, though the assembler accepts bit 2"
+  source: "SFPADDI.md:21-63"
+  confidence: documented
+
+SFPDIVP2:
+  id: INS-SFPDIVP2
+  opcode: 0x76
+  mnemonic: sfpdivp2
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [-2048, 2047], signed: true}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  reads: [{lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPDIVP2.md:45", changes: never}
+  modes:
+    0: "exponent = low 8 bits of imm12"
+    1: "ADD: exponent += imm12, wrapping"
+  cycles: {latency: 1, source: "VectorUnit.md:42-43"}
+  note: "Only the low 8 bits count; bits 11:8 of imm12 must be copies of bit 7 (SFPDIVP2.md:40-42)"
+  source: "SFPDIVP2.md:27-97"
+  confidence: documented
+
+SFPEXEXP:
+  id: INS-SFPEXEXP
+  opcode: 0x77
+  mnemonic: sfpexexp
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 8, 9, 10, 11]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}, {state: lane_mask, when: "mod1 & 8"}]
+  writes: [{lreg: vd}, {state: lane_mask, when: "mod1 & 10"}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPEXEXP.md:27", changes: "mod1 & 10", changes_source: "SFPEXEXP.md:31-38"}
+  modes:
+    1: "NODEBIAS: keep the exponent biased"
+    2: "SET_CC_SGN_EXP: LaneFlags = result < 0"
+    8: "SET_CC_COMP_EXP: then invert LaneFlags"
+  cycles: {latency: 1, source: "VectorUnit.md:48"}
+  source: "SFPEXEXP.md:19-49"
+  confidence: documented
+
+SFPEXMAN:
+  id: INS-SFPEXMAN
+  opcode: 0x78
+  mnemonic: sfpexman
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPEXMAN.md:27", changes: never}
+  modes:
+    0: "with the hidden bit"
+    1: "PAD9: without it"
+  cycles: {latency: 1, source: "VectorUnit.md:47"}
+  source: "SFPEXMAN.md:19-39"
+  confidence: documented
+
+SFPIADD:
+  id: INS-SFPIADD
+  opcode: 0x79
+  mnemonic: sfpiadd
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [-2048, 2047], accepts_when: "mod1 & 1", signed: true}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 4, 5, 6, 8, 9, 10]}
+  reads: [{lreg: vc}, {lreg: vd, when: "!(mod1 & 1)"}, {state: lane_mask, when: "(mod1 & 12) == 12"}]
+  writes: [{lreg: vd}, {state: lane_mask, when: "(mod1 & 12) != 4"}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPIADD.md:23", changes: "(mod1 & 12) != 4", changes_source: "SFPIADD.md:35-44"}
+  modes:
+    0: "VC + VD"
+    1: "ARG_IMM: VC + imm12"
+    2: "ARG_2SCOMP_LREG_DST: VC - VD"
+    4: "CC_NONE: LaneFlags unchanged; without it LaneFlags = result < 0"
+    8: "CC_GTE0: then invert LaneFlags"
+  cycles: {latency: 1, source: "VectorUnit.md:56"}
+  hazards: [HAZ-004]
+  source: "SFPIADD.md:19-65"
+  confidence: documented
+
+SFPSHFT:
+  id: INS-SFPSHFT
+  opcode: 0x7a
+  mnemonic: sfpshft
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [-2048, 2047], accepts_when: "(mod1 & 1) && mod1 != 3", signed: true}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 5, 7]}
+  reads: [{lreg: vd, when: "(mod1 & 5) != 5"}, {lreg: vc, when: "!(mod1 & 1) || (mod1 & 4)"}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPSHFT.md:38", changes: never}
+  modes:
+    1: "ARG_IMM: amount is imm12, not VC"
+    2: "ARITHMETIC right shift"
+    4: "ARG_IMM_USE_VC: with bit 0, shift VC, not VD"
+  cycles: {latency: 1, source: "VectorUnit.md:88"}
+  hazards: [HAZ-005]
+  note: "mod1 3 (arithmetic shift of VD by an immediate): the assembler accepts it only with imm12 = 0, so this mode needs .ttinsn"
+  source: "SFPSHFT.md:24-75"
+  confidence: documented
+
+SFPSETCC:
+  id: INS-SFPSETCC
+  opcode: 0x7b
+  mnemonic: sfpsetcc
+  operands: [vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [0, 4095], accepts_when: "mod1 == 1"}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+    vd: {lsb: 4, width: 4, kind: reserved, mnemonic: false}
+  reads: [{lreg: vc, when: "!(mod1 & 9)"}, {state: lane_mask}]
+  writes: [{state: lane_mask}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPSETCC.md:38", changes: always, changes_source: "SFPSETCC.md:39-57"}
+  modes:
+    0: LREG_LT0
+    1: "IMM_BIT0: LaneFlags = bit 0 of imm12"
+    2: LREG_NE0
+    4: LREG_GTE0
+    6: LREG_EQ0
+    8: CLEAR
+  cycles: {latency: 1, source: "VectorUnit.md:36, 49, 59"}
+  note: "Lanes that are off stay off. While masking is switched off (UseLaneFlagsForLaneEnable false) it sets LaneFlags to false"
+  source: "SFPSETCC.md:27-72"
+  confidence: documented
+
+SFPMOV:
+  id: INS-SFPMOV
+  opcode: 0x7c
+  mnemonic: sfpmov
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 8]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc, when: "!(mod1 & 8)"}, {state: macro_config, when: "(mod1 & 8) && vc <= 8"}, {state: prng, when: "(mod1 & 8) && vc == 9"}, {state: lane_config, when: "(mod1 & 8) && vc == 15"}]
+  writes: [{lreg: vd}, {state: prng, when: "(mod1 & 8) && vc == 9"}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: "ignores when mod1 == 2, else obeys", source: "SFPMOV.md:32, 39", changes: never}
+  modes:
+    1: "NEGATE: flips the sign bit"
+    2: "ALL_LANES_ENABLED: ignores the lane mask, but only when mod1 is exactly 2"
+    8: "FROM_SPECIAL: VC 0-3 template, 4-7 Sequence, 8 Misc, 9 random number, 15 LaneConfig"
+  cycles: {latency: 1, source: "VectorUnit.md:26, 113, 137-138"}
+  hazards: [HAZ-030]
+  source: "SFPMOV.md:31-70"
+  confidence: documented
+
+SFPABS:
+  id: INS-SFPABS
+  opcode: 0x7d
+  mnemonic: sfpabs
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPABS.md:26", changes: never}
+  modes:
+    0: "two's complement integer"
+    1: FP32
+  cycles: {latency: 1, source: "VectorUnit.md:28, 57"}
+  source: "SFPABS.md:19-59"
+  confidence: documented
+
+SFPAND:
+  id: INS-SFPAND
+  opcode: 0x7e
+  mnemonic: sfpand
+  operands: [vd, vb, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  zero_bits: [16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vb, when: "mod1 & 1"}, {lreg: vd, when: "!(mod1 & 1)"}, {lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPAND.md:42", changes: never}
+  modes:
+    1: "USE_VB: first source is VB; without it VD, and the vb field has no effect"
+  cycles: {latency: 1, source: "VectorUnit.md:83"}
+  hazards: [HAZ-001]
+  source: "SFPAND.md:30-59"
+  confidence: documented
+
+SFPOR:
+  id: INS-SFPOR
+  opcode: 0x7f
+  mnemonic: sfpor
+  operands: [vd, vb, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  zero_bits: [16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vb, when: "mod1 & 1"}, {lreg: vd, when: "!(mod1 & 1)"}, {lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPOR.md:42", changes: never}
+  modes:
+    1: "USE_VB: first source is VB; without it VD, and the vb field has no effect"
+  cycles: {latency: 1, source: "VectorUnit.md:84"}
+  hazards: [HAZ-002]
+  source: "SFPOR.md:30-59"
+  confidence: documented
+
+SFPNOT:
+  id: INS-SFPNOT
+  opcode: 0x80
+  mnemonic: sfpnot
+  operands: [vd, vc]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+  zero_bits: [0, 1, 2, 3, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPNOT.md:22", changes: never}
+  cycles: {latency: 1, source: "VectorUnit.md:86"}
+  source: "SFPNOT.md:19-27"
+  confidence: documented
+
+SFPLZ:
+  id: INS-SFPLZ
+  opcode: 0x81
+  mnemonic: sfplz
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 2, 4, 6, 8, 10, 12, 14]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}, {state: lane_mask, when: "mod1 & 8"}]
+  writes: [{lreg: vd}, {state: lane_mask, when: "mod1 & 10"}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPLZ.md:26", changes: "mod1 & 10", changes_source: "SFPLZ.md:33-40"}
+  modes:
+    2: "CC_NE0: LaneFlags = VC != 0"
+    4: "NOSGN_MASK: ignore the sign bit"
+    8: "CC_COMP: then invert LaneFlags"
+  cycles: {latency: 1, source: "VectorUnit.md:35, 87"}
+  source: "SFPLZ.md:19-51"
+  confidence: documented
+
+SFPSETEXP:
+  id: INS-SFPSETEXP
+  opcode: 0x82
+  mnemonic: sfpsetexp
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [0, 4095], accepts_when: "mod1 == 1"}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2]}
+  reads: [{lreg: vc}, {lreg: vd, when: "!(mod1 & 1)"}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd, when: "mod1 & 1"}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPSETEXP.md:27", changes: never}
+  modes:
+    0: "exponent = bits 7:0 of VD"
+    1: "ARG_IMM: exponent = low 8 bits of imm12"
+    2: "ARG_EXPONENT: exponent = exponent of VD"
+  cycles: {latency: 1, source: "VectorUnit.md:44"}
+  hazards: [HAZ-007]
+  source: "SFPSETEXP.md:19-59"
+  confidence: documented
+
+SFPSETMAN:
+  id: INS-SFPSETMAN
+  opcode: 0x83
+  mnemonic: sfpsetman
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [0, 4095], accepts_when: "mod1 == 1"}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  reads: [{lreg: vc}, {lreg: vd, when: "!(mod1 & 1)"}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd, when: "mod1 & 1"}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPSETMAN.md:27", changes: never}
+  modes:
+    0: "mantissa of VD"
+    1: "ARG_IMM: mantissa = imm12 << 11"
+  cycles: {latency: 1, source: "VectorUnit.md:45"}
+  hazards: [HAZ-008]
+  source: "SFPSETMAN.md:19-55"
+  confidence: documented
+
+SFPMAD:
+  id: INS-SFPMAD
+  opcode: 0x84
+  mnemonic: sfpmad
+  operands: [vd, va, vb, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    va: {lsb: 16, width: 4, kind: lreg, accepts: [0, 15]}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3]}
+  zero_bits: [20, 21, 22, 23]
+  reads: [{lreg: va, when: "!(mod1 & 4)"}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 12"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: va}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 8"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPMAD.md:31", changes: never}
+  modes:
+    1: "negate VA"
+    2: "negate VC"
+    4: "INDIRECT_VA: VA comes from bits 3:0 of L7"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:18"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  source: "SFPMAD.md:24-63"
+  confidence: documented
+
+SFPADD:
+  id: INS-SFPADD
+  opcode: 0x85
+  mnemonic: sfpadd
+  operands: [vd, vb, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    va: {lsb: 16, width: 4, kind: fixed, value: 10}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3]}
+  zero_bits: [20, 21, 22, 23]
+  reads: [{lreg: va, when: "!(mod1 & 4)"}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 12"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: va}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 8"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPMAD.md:31", changes: never}
+  modes:
+    1: "negate VA"
+    2: "negate VC"
+    4: "INDIRECT_VA: VA comes from bits 3:0 of L7"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:17"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  note: "The same operation as SFPMAD with VA = L10 (1.0). The assembler allows no other VA"
+  source: "SFPMAD.md:24-54"
+  confidence: documented
+
+SFPMUL:
+  id: INS-SFPMUL
+  opcode: 0x86
+  mnemonic: sfpmul
+  operands: [vd, va, vb, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    va: {lsb: 16, width: 4, kind: lreg, accepts: [0, 15]}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: fixed, value: 9}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3]}
+  zero_bits: [20, 21, 22, 23]
+  reads: [{lreg: va, when: "!(mod1 & 4)"}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 12"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: va}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 8"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPMAD.md:31", changes: never}
+  modes:
+    1: "negate VA"
+    2: "negate VC"
+    4: "INDIRECT_VA: VA comes from bits 3:0 of L7"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:19"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  note: "The same operation as SFPMAD with VC = L9 (0.0). The assembler allows no other VC"
+  source: "SFPMAD.md:24-54"
+  confidence: documented
+
+SFPPUSHC:
+  id: INS-SFPPUSHC
+  opcode: 0x87
+  mnemonic: sfppushc
+  operands: [mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+    vd: {lsb: 4, width: 4, kind: reserved, mnemonic: false}
+  zero_bits: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{state: lane_mask}, {state: mask_stack}]
+  writes: [{state: mask_stack}, {state: lane_mask, when: "mod1 == 13"}]
+  stall_sees: []
+  sub_unit: simple
+  late_write: false
+  mask: {use: ignores, source: "SFPPUSHC.md:40-102", changes: "mod1 == 13", changes_source: "SFPPUSHC.md:85-89"}
+  modes:
+    0: push
+    1: "replace the top: function 1 of (top, LaneFlags)"
+    2: "replace the top: function 2 of (top, LaneFlags)"
+    3: "replace the top: function 3 of (top, LaneFlags)"
+    4: "replace the top: function 4 of (top, LaneFlags)"
+    5: "replace the top: function 5 of (top, LaneFlags)"
+    6: "replace the top: function 6 of (top, LaneFlags)"
+    7: "replace the top: function 7 of (top, LaneFlags)"
+    8: "replace the top: function 8 of (top, LaneFlags)"
+    9: "replace the top: function 9 of (top, LaneFlags)"
+    10: "replace the top: function 10 of (top, LaneFlags)"
+    11: "replace the top: function 11 of (top, LaneFlags)"
+    12: "replace the top: function 12 of (top, LaneFlags)"
+    13: "invert LaneFlags, then replace the top"
+    14: "top = true"
+    15: "top = false"
+  cycles: {latency: 1, source: "VectorUnit.md:128"}
+  note: "At most 8 entries. mod1 other than 0 needs a stack that is not empty"
+  source: "SFPPUSHC.md:32-123"
+  confidence: documented
+
+SFPPOPC:
+  id: INS-SFPPOPC
+  opcode: 0x88
+  mnemonic: sfppopc
+  operands: [mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+    vd: {lsb: 4, width: 4, kind: reserved, mnemonic: false}
+  zero_bits: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{state: lane_mask}, {state: mask_stack}]
+  writes: [{state: lane_mask}, {state: mask_stack, when: "mod1 == 0"}]
+  stall_sees: []
+  sub_unit: simple
+  late_write: false
+  mask: {use: ignores, source: "SFPPOPC.md:38-97", changes: always, changes_source: "SFPPOPC.md:67-95"}
+  modes:
+    0: pop
+    1: "LaneFlags = function 1 of (LaneFlags, top); stack unchanged"
+    2: "LaneFlags = function 2 of (LaneFlags, top); stack unchanged"
+    3: "LaneFlags = function 3 of (LaneFlags, top); stack unchanged"
+    4: "LaneFlags = function 4 of (LaneFlags, top); stack unchanged"
+    5: "LaneFlags = function 5 of (LaneFlags, top); stack unchanged"
+    6: "LaneFlags = function 6 of (LaneFlags, top); stack unchanged"
+    7: "LaneFlags = function 7 of (LaneFlags, top); stack unchanged"
+    8: "LaneFlags = function 8 of (LaneFlags, top); stack unchanged"
+    9: "LaneFlags = function 9 of (LaneFlags, top); stack unchanged"
+    10: "LaneFlags = function 10 of (LaneFlags, top); stack unchanged"
+    11: "LaneFlags = function 11 of (LaneFlags, top); stack unchanged"
+    12: "LaneFlags = function 12 of (LaneFlags, top); stack unchanged"
+    13: "invert LaneFlags"
+    14: "LaneFlags = true, masking on"
+    15: "LaneFlags = false, masking on"
+  cycles: {latency: 1, source: "VectorUnit.md:130"}
+  source: "SFPPOPC.md:30-118"
+  confidence: documented
+
+SFPSETSGN:
+  id: INS-SFPSETSGN
+  opcode: 0x89
+  mnemonic: sfpsetsgn
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [0, 4095], accepts_when: "mod1 == 1"}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1]}
+  reads: [{lreg: vc}, {lreg: vd, when: "!(mod1 & 1)"}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd, when: "mod1 & 1"}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPSETSGN.md:27", changes: never}
+  modes:
+    0: "sign of VD"
+    1: "ARG_IMM: sign = bit 0 of imm12"
+  cycles: {latency: 1, source: "VectorUnit.md:46"}
+  hazards: [HAZ-009]
+  source: "SFPSETSGN.md:19-53"
+  confidence: documented
+
+SFPENCC:
+  id: INS-SFPENCC
+  opcode: 0x8a
+  mnemonic: sfpencc
+  operands: [imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [0, 4095], accepts_when: "mod1 & 10"}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 8, 9, 10]}
+    vd: {lsb: 4, width: 4, kind: reserved, mnemonic: false}
+  zero_bits: [8, 9, 10, 11]
+  reads: [{state: lane_mask}]
+  writes: [{state: lane_mask}]
+  stall_sees: []
+  sub_unit: simple
+  late_write: false
+  mask: {use: ignores, source: "SFPENCC.md:38-54", changes: always, changes_source: "SFPENCC.md:38-54"}
+  modes:
+    1: "EC: invert UseLaneFlagsForLaneEnable"
+    2: "EI: UseLaneFlagsForLaneEnable = bit 0 of imm12"
+    8: "RI: LaneFlags = bit 1 of imm12; without it LaneFlags = true"
+  cycles: {latency: 1, source: "VectorUnit.md:126"}
+  source: "SFPENCC.md:27-65"
+  confidence: documented
+
+SFPCOMPC:
+  id: INS-SFPCOMPC
+  opcode: 0x8b
+  mnemonic: sfpcompc
+  operands: []
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: reserved, mnemonic: false}
+  zero_bits: [0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{state: lane_mask}, {state: mask_stack}]
+  writes: [{state: lane_mask}]
+  stall_sees: []
+  sub_unit: simple
+  late_write: false
+  mask: {use: ignores, source: "SFPCOMPC.md:33-55", changes: always, changes_source: "SFPCOMPC.md:48-53"}
+  cycles: {latency: 1, source: "VectorUnit.md:129"}
+  note: "LaneFlags = top && !LaneFlags: the else of an if"
+  source: "SFPCOMPC.md:25-56"
+  confidence: documented
+
+SFPTRANSP:
+  id: INS-SFPTRANSP
+  opcode: 0x8c
+  mnemonic: sfptransp
+  operands: []
+  unit: vector
+  block_bits: [8]
+  status: supported
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: [0, 1, 2, 3, 4, 5, 6, 7]}]
+  writes: [{lreg: [0, 1, 2, 3, 4, 5, 6, 7]}]
+  stall_sees: [{lreg: [0, 1, 2, 3, 4, 5, 6, 7]}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPTRANSP.md:53-54", changes: never}
+  cycles: {latency: 1, source: "VectorUnit.md:116"}
+  note: "Fixed registers: transposes L0-L3 and L4-L7. It moves data between lanes: a lane that is on can receive the value of a lane that is off"
+  source: "SFPTRANSP.md:34-59"
+  confidence: documented
+
+SFPXOR:
+  id: INS-SFPXOR
+  opcode: 0x8d
+  mnemonic: sfpxor
+  operands: [vd, vc]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+  zero_bits: [0, 1, 2, 3, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vd}, {lreg: vc}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPXOR.md:23", changes: never}
+  cycles: {latency: 1, source: "VectorUnit.md:85"}
+  source: "SFPXOR.md:19-28"
+  confidence: documented
+
+SFPSTOCHRND:
+  id: INS-SFPSTOCHRND
+  opcode: 0x8e
+  mnemonic: sfpstochrnd
+  llk_name: SFP_STOCH_RND
+  operands: [vd, vb, vc, imm5, mod1, rounding]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm5: {lsb: 16, width: 5, kind: imm, accepts: [0, 31], accepts_when: "mod1 & 8"}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 12, 13]}
+    rounding: {lsb: 21, width: 2, kind: mode}
+  zero_bits: [23]
+  reads: [{lreg: vc}, {lreg: vb, when: "(mod1 & 15) == 4 || (mod1 & 15) == 5"}, {state: prng}]
+  writes: [{lreg: vd}, {state: prng}]
+  stall_sees: [{lreg: vc}, {lreg: vb, when: "!(mod1 & 8)"}]
+  sub_unit: round
+  late_write: false
+  mask: {use: obeys, source: "SFPSTOCHRND.md:106", changes: never}
+  modes:
+    0: FP32_TO_FP16A
+    1: FP32_TO_FP16B
+    2: FP32_TO_UINT8
+    3: FP32_TO_INT8
+    4: INT32_TO_UINT8
+    5: INT32_TO_INT8
+    6: FP32_TO_UINT16
+    7: FP32_TO_INT16
+    8: "UseImm5: shift amount is imm5, only with 4 and 5"
+  cycles: {latency: 1, source: "VectorUnit.md:73-74, 101-103"}
+  hazards: [HAZ-030]
+  note: "rounding: 0 nearest, 1 random, 2 toward zero, 3 reserved. It advances the random number generator in every rounding mode (line 107), but only rounding 1 uses the number. Set VB to 9 when unused, or the stall logic may wait for nothing"
+  source: "SFPSTOCHRND.md:92-302"
+  confidence: documented
+
+SFPNOP:
+  id: INS-SFPNOP
+  opcode: 0x8f
+  mnemonic: sfpnop
+  operands: []
+  unit: vector
+  block_bits: [8]
+  status: supported
+  zero_bits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: []
+  writes: []
+  stall_sees: []
+  sub_unit: [simple, mad, round]
+  late_write: false
+  mask: {use: "does nothing", source: "SFPNOP.md:3", changes: never}
+  cycles: {latency: 1, source: "VectorUnit.md:139"}
+  note: "Never held by the stall logic (VectorUnit.md:164)"
+  source: "SFPNOP.md:29-51"
+  confidence: documented
+
+SFPCAST:
+  id: INS-SFPCAST
+  opcode: 0x90
+  mnemonic: sfpcast
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}, {state: prng, when: "mod1 == 1"}]
+  writes: [{lreg: vd}, {state: prng, when: "mod1 == 1"}]
+  stall_sees: [{lreg: vc}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPCAST.md:62", changes: never}
+  modes:
+    0: "sign-magnitude to FP32, nearest even"
+    1: "RND_STOCH: sign-magnitude to FP32, random rounding"
+    2: INT32_ABS
+    3: "INT32_SM32: two's complement to sign-magnitude and back"
+  cycles: {latency: 1, source: "VectorUnit.md:95-97, 58"}
+  hazards: [HAZ-030]
+  source: "SFPCAST.md:42-127"
+  confidence: documented
+
+SFPCONFIG:
+  id: INS-SFPCONFIG
+  opcode: 0x91
+  mnemonic: sfpconfig
+  operands: [vd, imm16, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: config_dest, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15]}
+    imm16: {lsb: 8, width: 16, kind: imm, accepts: [0, 65535]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15]}
+  reads: [{lreg: 0, when: "!(mod1 & 1) || vd <= 3"}]
+  writes: [{state: macro_config, when: "vd <= 8"}, {lreg_const: vd, when: "vd >= 11 && vd <= 14"}, {state: lane_config, when: "vd == 15"}]
+  stall_sees: []
+  sub_unit: simple
+  late_write: false
+  mask: {use: "obeys the LaneFlags of lanes 0-7 only, for all four rows; ignores ROW_MASK; with mod1 & 8 also skips lanes whose bit (lane & 7) * 2 of imm16 is 0", source: "SFPCONFIG.md:39-47", changes: "vd == 15 (ROW_MASK is part of the lane mask)", changes_source: "SFPCONFIG.md:98-114; VectorUnit.md:228-242"}
+  modes:
+    1: "IMM16_IS_VALUE: value is imm16, not L0"
+    2: "OR into the old value"
+    4: AND
+    6: XOR
+    8: "IMM16_IS_LANE_MASK: imm16 selects lanes, see mask"
+  cycles: {latency: "1 or 2", source: "VectorUnit.md:114, 136"}
+  hazards: [HAZ-006, HAZ-020, HAZ-021, HAZ-022, HAZ-023]
+  note: "vd: 0-3 InstructionTemplate, 4-7 Sequence, 8 Misc, 11-14 constant registers L11-L14, 15 LaneConfig. Reads L0 of lanes 0-7 and copies them to each row. With vd 11-14 and mod1 bit 0 it writes a fixed default (-1.0, 1/512, -0.67487759, -0.34484843)"
+  source: "SFPCONFIG.md:27-125"
+  confidence: documented
+
+SFPSWAP:
+  id: INS-SFPSWAP
+  opcode: 0x92
+  mnemonic: sfpswap
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 11]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8]}
+  zero_bits: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vd}, {lreg: vc}]
+  writes: [{lreg: vd}, {lreg: vc}]
+  stall_sees: []
+  sees_late_result: [{lreg: vd, when: "mod1 == 0"}, {lreg: vc, when: "mod1 == 0"}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPSWAP.md:52", changes: never}
+  effects: ["With LaneConfig ENABLE_DEST_INDEX it also reads and writes L(4 + VC & 3) and L(4 + VD & 3)"]
+  modes:
+    0: "SWAP: unconditional"
+    1: "VEC_MIN_MAX: VD gets the minimum, VC the maximum, in all lanes"
+    2: "rows 0,1 minimum to VD, rows 2,3 maximum"
+    3: "rows 0,2 minimum"
+    4: "rows 0,3 minimum"
+    5: "row 0 minimum"
+    6: "row 1 minimum"
+    7: "row 2 minimum"
+    8: "row 3 minimum"
+  cycles: {latency: 2, source: "VectorUnit.md:25"}
+  hazards: [HAZ-010, HAZ-028]
+  note: "The next vector instruction is held for one cycle by hardware (VectorUnit.md:164)"
+  source: "SFPSWAP.md:30-140"
+  confidence: documented
+
+SFPLOADMACRO:
+  id: INS-SFPLOADMACRO
+  opcode: 0x93
+  mnemonic: sfploadmacro
+  operands: [macro, vd, imm10, mod0, addr_mod]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    macro: {lsb: 22, width: 2, kind: imm}
+    vd: {bits: [20, 21, 0], kind: lreg, accepts: [0, 7]}
+    imm10: {lsb: 0, width: 10, kind: imm, accepts: [-512, 1023], signed: true}
+    mod0: {lsb: 16, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15]}
+    addr_mod: {lsb: 13, width: 3, kind: mode}
+  zero_bits: [10, 11, 12]
+  reads: [{state: dst}, {state: rwc}, {state: macro_config}, {lreg: vd, when: "mod0 == 14 || mod0 == 15"}]
+  writes: [{lreg: vd}, {state: rwc}]
+  scheduled_reads: [{lreg: [0, 1, 2, 3, 4, 5, 6, 7]}, {state: lane_mask}]
+  scheduled_writes: [{lreg: [0, 1, 2, 3, 4, 5, 6, 7]}, {state: dst}, {state: lane_mask}]
+  stall_sees: []
+  sub_unit: load
+  late_write: false
+  mask: {use: "load part ignores when mod0 == 10, else obeys; each scheduled instruction by its own rule", source: "SFPLOAD.md:135; SFPLOADMACRO.md:7", changes: "if a scheduled instruction does", changes_source: "SFPLOADMACRO.md:7"}
+  modes:
+    0: "SRCB: format follows the configuration"
+    1: FP16
+    2: BF16
+    3: FP32
+    4: INT32
+    5: INT8
+    6: UINT16
+    7: HI16
+    8: INT16
+    9: LO16
+    10: "INT32_ALL: ignores the lane mask and moves the stack pointer"
+    11: ZERO
+    12: INT32_SM
+    13: INT8_COMP
+    14: LO16_ONLY
+    15: HI16_ONLY
+  cycles: {latency: 1, source: "VectorUnit.md:112"}
+  hazards: [HAZ-020, HAZ-021, HAZ-022, HAZ-023, HAZ-024, HAZ-025, HAZ-026, HAZ-027, HAZ-028, HAZ-029, HAZ-041, HAZ-043]
+  note: "VD is bit 0 (high) and bits 21:20 (low). In the assembler bit 0 also counts as bit 0 of the offset operand, so the offset must be even for L0-L3 and odd for L4-L7. Loads like SFPLOAD, then runs up to four instructions from Sequence[macro] later. What those read and write depends on the configuration; scheduled_reads and scheduled_writes give the outer limit"
+  source: "SFPLOADMACRO.md:64-156"
+  confidence: documented
+
+SFPSHFT2:
+  id: INS-SFPSHFT2
+  opcode: 0x94
+  mnemonic: sfpshft2
+  operands: [vd, vc, imm12, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm12: {lsb: 12, width: 12, kind: imm, accepts: [0, 0], signed: true}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6]}
+  aliases:
+    vb: {lsb: 12, width: 4, kind: lreg, when: "mod1 != 6 : register field; mod1 == 6 : low four bits of imm12"}
+  reads: [{lreg: [1, 2, 3], when: "mod1 <= 2"}, {lreg: 0, when: "mod1 == 1"}, {lreg: vc, when: "mod1 >= 2 && mod1 != 6"}, {lreg: vb, when: "mod1 == 5 || mod1 >= 7"}, {lreg: vb, when: "mod1 == 6"}]
+  writes: [{lreg: [0, 1, 2, 3], when: "mod1 <= 2"}, {lreg: vd, when: "mod1 >= 3"}]
+  stall_sees: [{lreg: [1, 2, 3], when: "mod1 == 0"}, {lreg: [0, 1, 2, 3], when: "mod1 == 1"}, {lreg: vc, when: "mod1 == 5"}, {lreg: vd, when: "mod1 == 5 || mod1 == 6"}]
+  sees_late_result: [{lreg: [1, 2, 3], when: "mod1 == 2"}]
+  sub_unit: round
+  late_write: false
+  mask: {use: obeys, source: "SFPSHFT2.md:78, 94, 113, 131, 151, 161, 180", changes: never}
+  modes:
+    0: "COPY4: L0..L2 = L1..L3, L3 = 0"
+    1: "SUBVEC_CHAINED_COPY4: as 0, L3 = L0 of eight lanes later"
+    2: "SUBVEC_SHFLROR1_AND_COPY4: as 0, L3 = VC rotated right one lane"
+    3: "SUBVEC_SHFLROR1: VD = VC rotated right one lane"
+    4: "SUBVEC_SHFLSHR1: VD = VC shifted right one lane"
+    5: "SHFT_LREG: VD = VB shifted by VC"
+    6: "SHFT_IMM: only when scheduled by SFPLOADMACRO (non-contractual when issued directly)"
+  cycles: {latency: "2 with mod1 2, 3, 4; else 1", source: "VectorUnit.md:89, 117-120"}
+  hazards: [HAZ-011, HAZ-012, HAZ-013, HAZ-029]
+  note: "The assembler accepts only imm12 = 0, so mode 5 with VB other than L0 needs .ttinsn"
+  source: "SFPSHFT2.md:68-214"
+  confidence: documented
+
+SFPLUTFP32:
+  id: INS-SFPLUTFP32
+  opcode: 0x95
+  mnemonic: sfplutfp32
+  operands: [vd, mod1]
+  unit: vector
+  block_bits: [8]
+  status: "non-contractual unless mod1 is 2 or 6 and vd < 8"
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 2, 3, 4, 6, 7, 10, 14]}
+    mod1_mirror: {lsb: 16, width: 4, kind: mode, mnemonic: false}
+  zero_bits: [8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23]
+  reads: [{lreg: [0, 1, 2, 3]}, {lreg: [4, 5, 6], when: "(mod1 & 10) != 10"}, {lreg: 7, when: "mod1 & 8"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: [0, 1, 2, 3, 4, 5, 6]}, {lreg: 7, when: "mod1_mirror & 8"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPLUTFP32.md:46", changes: never}
+  modes:
+    0: FP32_3ENTRY_TABLE
+    2: FP16_6ENTRY_TABLE1
+    3: FP16_6ENTRY_TABLE2
+    4: "SGN_RETAIN: result takes the sign of L3"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+    10: "FP16_3ENTRY_TABLE; contains bit 3, so INDIRECT_VD too"
+  cycles: {latency: 2, source: "VectorUnit.md:22-24"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016, HAZ-017]
+  note: "The stall logic reads mod1_mirror, not mod1. The late write it expects is VD, or all of L0-L7 with bit 3 of mod1_mirror. The mnemonic cannot write mod1_mirror: use .ttinsn"
+  source: "SFPLUTFP32.md:29-124"
+  confidence: documented
+
+SFPLE:
+  id: INS-SFPLE
+  opcode: 0x96
+  mnemonic: sfple
+  operands: [vd, vc, imm4, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 11]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm4: {lsb: 12, width: 4, kind: imm, accepts: [0, 0]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+  zero_bits: [16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vd}, {lreg: vc}, {state: mask_stack, when: "mod1 & 2"}]
+  writes: [{lreg: vd, when: "mod1 & 8"}, {state: lane_mask, when: "mod1 & 1"}, {state: mask_stack, when: "mod1 & 2"}]
+  stall_sees: [{lreg: vc}, {lreg: vd}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: "obeys, but the stack part (mod1 & 2) ignores it", source: "SFPLE.md:47, 55", changes: "mod1 & 1", changes_source: "SFPLE.md:51-53"}
+  modes:
+    1: "SET_CC: LaneFlags = result"
+    2: "MUTATE_STACK: combine the result with the top of the stack, in every lane, whatever the lane mask"
+    4: "MUTATE_OR: with bit 1, OR; else AND"
+    8: "SET_VD: VD = -1 or 0"
+  cycles: {latency: 1, source: "VectorUnit.md:32"}
+  note: "VD <= VC, sign-magnitude order, which orders FP32 too"
+  source: "SFPLE.md:32-108"
+  confidence: documented
+
+SFPGT:
+  id: INS-SFPGT
+  opcode: 0x97
+  mnemonic: sfpgt
+  operands: [vd, vc, imm4, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 11]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    imm4: {lsb: 12, width: 4, kind: imm, accepts: [0, 0]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+  zero_bits: [16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vd}, {lreg: vc}, {state: mask_stack, when: "mod1 & 2"}]
+  writes: [{lreg: vd, when: "mod1 & 8"}, {state: lane_mask, when: "mod1 & 1"}, {state: mask_stack, when: "mod1 & 2"}]
+  stall_sees: [{lreg: vc}, {lreg: vd}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: "obeys, but the stack part (mod1 & 2) ignores it", source: "SFPGT.md:45, 53", changes: "mod1 & 1", changes_source: "SFPGT.md:49-51"}
+  modes:
+    1: "SET_CC: LaneFlags = result"
+    2: "MUTATE_STACK: combine the result with the top of the stack, in every lane, whatever the lane mask"
+    4: "MUTATE_OR: with bit 1, OR; else AND"
+    8: "SET_VD: VD = -1 or 0"
+  cycles: {latency: 1, source: "VectorUnit.md:31"}
+  note: "VD > VC, sign-magnitude order, which orders FP32 too"
+  source: "SFPGT.md:32-106"
+  confidence: documented
+
+SFPMUL24:
+  id: INS-SFPMUL24
+  opcode: 0x98
+  mnemonic: sfpmul24
+  operands: [vd, va, vb, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    va: {lsb: 16, width: 4, kind: lreg, accepts: [0, 15]}
+    vb: {lsb: 12, width: 4, kind: lreg, accepts: [0, 15]}
+    vc: {lsb: 8, width: 4, kind: fixed, value: 9}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 4, 5, 8, 9, 12, 13]}
+  zero_bits: [20, 21, 22, 23]
+  reads: [{lreg: va, when: "!(mod1 & 4)"}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 12"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  writes: [{lreg: vd, when: "!(mod1 & 8)"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 8"}]
+  stall_sees: [{lreg: va}, {lreg: vb}, {lreg: vc}, {lreg: 7, when: "mod1 & 8"}, {lreg: [0, 1, 2, 3, 4, 5, 6, 7], when: "mod1 & 4"}]
+  sub_unit: mad
+  late_write: true
+  mask: {use: obeys, source: "SFPMUL24.md:31", changes: never}
+  modes:
+    1: "UPPER: bits 45:23 of the product, else bits 22:0"
+    4: "INDIRECT_VA: VA comes from bits 3:0 of L7"
+    8: "INDIRECT_VD: VD comes from bits 3:0 of L7"
+  cycles: {latency: 2, source: "VectorUnit.md:55"}
+  hazards: [HAZ-001, HAZ-002, HAZ-003, HAZ-004, HAZ-005, HAZ-006, HAZ-007, HAZ-008, HAZ-009, HAZ-010, HAZ-011, HAZ-012, HAZ-013, HAZ-014, HAZ-015, HAZ-016]
+  note: "VC must have a zero exponent, so L9"
+  source: "SFPMUL24.md:24-89"
+  confidence: documented
+
+SFPARECIP:
+  id: INS-SFPARECIP
+  opcode: 0x99
+  mnemonic: sfparecip
+  operands: [vd, vc, mod1]
+  unit: vector
+  block_bits: [8]
+  status: supported
+  fields:
+    vd: {lsb: 4, width: 4, kind: lreg, accepts: [0, 7]}
+    vc: {lsb: 8, width: 4, kind: lreg, accepts: [0, 15]}
+    mod1: {lsb: 0, width: 4, kind: mode, accepts_only: [0, 1, 2]}
+    vb: {lsb: 12, width: 4, kind: lreg, mnemonic: false}
+  zero_bits: [16, 17, 18, 19, 20, 21, 22, 23]
+  reads: [{lreg: vc}, {lreg: vb, when: "mod1 == 1"}]
+  writes: [{lreg: vd}]
+  stall_sees: [{lreg: vc}, {lreg: vd, when: "mod1 == 1"}]
+  sub_unit: simple
+  late_write: false
+  mask: {use: obeys, source: "SFPARECIP.md:27", changes: never}
+  modes:
+    0: RECIP
+    1: "COND_RECIP: reciprocal where VB is negative, else VC"
+    2: EXP
+  cycles: {latency: 1, source: "VectorUnit.md:29"}
+  hazards: [HAZ-003]
+  note: "The mnemonic cannot write vb, so COND_RECIP with VB other than L0 needs .ttinsn"
+  source: "SFPARECIP.md:24-134"
+  confidence: documented
+
+WRCFG:
+  id: INS-WRCFG
+  opcode: 0xb0
+  mnemonic: ttwrcfg
+  operands: [GprAddress, wr128b, CfgReg]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    GprAddress: {lsb: 16, width: 8, kind: gpr}
+    wr128b: {lsb: 15, width: 1, kind: mode}
+    CfgReg: {lsb: 0, width: 15, kind: imm}
+  reads: [{gpr: GprAddress, when: "!wr128b"}, {gpr: GprAddress, count: 4, aligned: true, when: wr128b}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: 2, source: "ConfigurationUnit.md:29"}
+  hazards: [HAZ-030, HAZ-080, HAZ-084, HAZ-089]
+  note: "GprAddress: only bits 5:0 name a GPR"
+  source: "WRCFG.md:21-43"
+  confidence: documented
+
+RDCFG:
+  id: INS-RDCFG
+  opcode: 0xb1
+  mnemonic: ttrdcfg
+  operands: [GprAddress, CfgReg]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    GprAddress: {lsb: 16, width: 8, kind: gpr}
+    CfgReg: {lsb: 0, width: 16, kind: imm}
+  reads: [{state: config}, {state: thread_config}]
+  writes: [{gpr: GprAddress}]
+  cycles: {latency: "2 or more", source: "ConfigurationUnit.md:32"}
+  hazards: [HAZ-083, HAZ-085]
+  note: "GprAddress: only bits 5:0 name a GPR"
+  source: "RDCFG.md:21-39"
+  confidence: documented
+
+SETC16:
+  id: INS-SETC16
+  opcode: 0xb2
+  mnemonic: ttsetc16
+  operands: [setc16_reg, setc16_value]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    setc16_reg: {lsb: 16, width: 8, kind: imm}
+    setc16_value: {lsb: 0, width: 16, kind: imm}
+  reads: []
+  writes: [{state: thread_config}]
+  cycles: {latency: 1, source: "ConfigurationUnit.md:27"}
+  restrictions: ["Setting CFG_STATE_ID to 1 is unsupported (SETC16.md:5)"]
+  hazards: [HAZ-069, HAZ-088, HAZ-089]
+  source: "SETC16.md:23-55"
+  confidence: documented
+
+RMWCIB0:
+  id: INS-RMWCIB0
+  opcode: 0xb3
+  mnemonic: ttrmwcib0
+  operands: [Mask, Data, CfgRegAddr]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    Mask: {lsb: 16, width: 8, kind: imm}
+    Data: {lsb: 8, width: 8, kind: imm}
+    CfgRegAddr: {lsb: 0, width: 8, kind: imm}
+  reads: [{state: config}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: 1, source: "ConfigurationUnit.md:31"}
+  note: "Changes byte 0 of the word: new = (old & ~Mask) | (Data & Mask)"
+  source: "RMWCIB.md:35-53"
+  confidence: documented
+
+RMWCIB1:
+  id: INS-RMWCIB1
+  opcode: 0xb4
+  mnemonic: ttrmwcib1
+  operands: [Mask, Data, CfgRegAddr]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    Mask: {lsb: 16, width: 8, kind: imm}
+    Data: {lsb: 8, width: 8, kind: imm}
+    CfgRegAddr: {lsb: 0, width: 8, kind: imm}
+  reads: [{state: config}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: 1, source: "ConfigurationUnit.md:31"}
+  note: "Changes byte 1 of the word: new = (old & ~Mask) | (Data & Mask)"
+  source: "RMWCIB.md:35-53"
+  confidence: documented
+
+RMWCIB2:
+  id: INS-RMWCIB2
+  opcode: 0xb5
+  mnemonic: ttrmwcib2
+  operands: [Mask, Data, CfgRegAddr]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    Mask: {lsb: 16, width: 8, kind: imm}
+    Data: {lsb: 8, width: 8, kind: imm}
+    CfgRegAddr: {lsb: 0, width: 8, kind: imm}
+  reads: [{state: config}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: 1, source: "ConfigurationUnit.md:31"}
+  note: "Changes byte 2 of the word: new = (old & ~Mask) | (Data & Mask)"
+  source: "RMWCIB.md:35-53"
+  confidence: documented
+
+RMWCIB3:
+  id: INS-RMWCIB3
+  opcode: 0xb6
+  mnemonic: ttrmwcib3
+  operands: [Mask, Data, CfgRegAddr]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    Mask: {lsb: 16, width: 8, kind: imm}
+    Data: {lsb: 8, width: 8, kind: imm}
+    CfgRegAddr: {lsb: 0, width: 8, kind: imm}
+  reads: [{state: config}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: 1, source: "ConfigurationUnit.md:31"}
+  note: "Changes byte 3 of the word: new = (old & ~Mask) | (Data & Mask)"
+  source: "RMWCIB.md:35-53"
+  confidence: documented
+
+STREAMWRCFG:
+  id: INS-STREAMWRCFG
+  opcode: 0xb7
+  mnemonic: ttstreamwrcfg
+  operands: [stream_id_sel, StreamRegAddr, CfgReg]
+  unit: config
+  block_bits: [7]
+  status: "unsupported: no known use (STREAMWRCFG.md:24)"
+  fields:
+    stream_id_sel: {lsb: 21, width: 3, kind: imm}
+    StreamRegAddr: {lsb: 11, width: 10, kind: imm}
+    CfgReg: {lsb: 0, width: 11, kind: imm}
+  reads: [{state: noc_stream}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: "5 or more", source: "ConfigurationUnit.md:28"}
+  hazards: [HAZ-082, HAZ-089]
+  source: "STREAMWRCFG.md:23-30"
+  confidence: documented
+
+CFGSHIFTMASK:
+  id: INS-CFGSHIFTMASK
+  opcode: 0xb8
+  mnemonic: ttcfgshiftmask
+  operands: [disable_mask_on_old_val, operation, mask_width, right_cshift_amt, scratch_sel, CfgReg]
+  unit: config
+  block_bits: [7]
+  status: supported
+  fields:
+    disable_mask_on_old_val: {lsb: 23, width: 1, kind: mode}
+    operation: {lsb: 20, width: 3, kind: imm}
+    mask_width: {lsb: 15, width: 5, kind: imm}
+    right_cshift_amt: {lsb: 10, width: 5, kind: imm}
+    scratch_sel: {lsb: 8, width: 2, kind: imm}
+    CfgReg: {lsb: 0, width: 8, kind: imm}
+  reads: [{state: config}, {state: thread_config}]
+  writes: [{state: config}]
+  cycles: {latency: 2, source: "ConfigurationUnit.md:30"}
+  restrictions: ["Only disable_mask_on_old_val 1, operation 3 (add), mask_width 31, right_cshift_amt 0 are contractual (CFGSHIFTMASK.md:43-45)"]
+  hazards: [HAZ-081]
+  source: "CFGSHIFTMASK.md:37-68"
+  confidence: documented
+
+MOP:
+  id: INS-MOP
+  opcode: 0x01
+  mnemonic: ttmop
+  operands: [mop_type, loop_count, zmask_lo16_or_loop_count]
+  unit: "MOP expander"
+  block_bits: []
+  status: supported
+  fields:
+    mop_type: {lsb: 23, width: 1, kind: mode}
+    loop_count: {lsb: 16, width: 7, kind: imm}
+    zmask_lo16_or_loop_count: {lsb: 0, width: 16, kind: imm}
+  reads: [{state: mop_config}]
+  writes: []
+  effects: ["Expands to the instructions in the MOP configuration; reads and writes what those do"]
+  modes:
+    0: "template 0: masked loop, count loop_count + 1"
+    1: "template 1 (mop_type): double loop, counts from the configuration"
+  restrictions: ["An expansion that is empty never ends (MOPExpander.md)"]
+  hazards: [HAZ-103]
+  source: "MOP.md:27-29"
+  confidence: documented
+
+MOP_CFG:
+  id: INS-MOP_CFG
+  opcode: 0x03
+  mnemonic: ttmopcfg
+  operands: [zmask_hi16]
+  unit: "MOP expander"
+  block_bits: []
+  status: supported
+  fields:
+    zmask_hi16: {lsb: 0, width: 24, kind: imm}
+  reads: []
+  writes: [{state: mop_config}]
+  effects: ["Sets the high half of the template 0 mask"]
+  source: "MOP_CFG.md:27-29"
+  confidence: documented
+
+REPLAY:
+  id: INS-REPLAY
+  opcode: 0x04
+  mnemonic: ttreplay
+  operands: [start_idx, len, execute_while_loading, load_mode]
+  unit: "replay expander"
+  block_bits: []
+  status: supported
+  fields:
+    start_idx: {lsb: 14, width: 10, kind: imm}
+    len: {lsb: 4, width: 10, kind: imm}
+    execute_while_loading: {lsb: 1, width: 3, kind: imm}
+    load_mode: {lsb: 0, width: 1, kind: mode}
+  reads: [{state: replay_buffer, when: "!(load_mode & 1)"}]
+  writes: [{state: replay_buffer, when: "load_mode & 1"}]
+  effects: ["Issues len recorded instructions; reads and writes what those do"]
+  modes:
+    load_mode: "bit 0: record the next len instructions"
+    "execute_while_loading & 1": "bit 1: with load_mode, also issue them"
+  restrictions: ["start_idx + len is at most 32 and len is not 0 (REPLAY.md:57-72)", "execute_while_loading needs load_mode (REPLAY.md:53)", "A recorded instruction may not be REPLAY (REPLAY.md:76-78)", "start_idx uses bits 18:14, len bits 9:4; the other bits of those fields must be 0 (REPLAY.md:53)"]
+  source: "REPLAY.md:31-171"
+  confidence: documented
+
+RESOURCEDECL:
+  id: INS-RESOURCEDECL
+  opcode: 0x05
+  mnemonic: ttresourcedecl
+  operands: [linger_time, resources, op_class]
+  unit: "Auto TTSync"
+  block_bits: []
+  status: "non-contractual: no known use (RESOURCEDECL.md:5)"
+  fields:
+    linger_time: {lsb: 13, width: 11, kind: imm}
+    resources: {lsb: 4, width: 9, kind: imm}
+    op_class: {lsb: 0, width: 4, kind: imm}
+  reads: []
+  writes: [{state: ttsync}]
+  source: "RESOURCEDECL.md:25-37"
+  confidence: documented

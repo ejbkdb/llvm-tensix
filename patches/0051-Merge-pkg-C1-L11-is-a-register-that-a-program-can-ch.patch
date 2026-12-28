@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 02:02:49 -0700
+Subject: [PATCH] Merge pkg/C1: L11 is a register that a program can change, not the constant -1.0 (FND-058)
+
+- [C1] L11 is a register that a program can change, not the constant -1.0 (FND-058)
+- [C1] Test 0.0 - 1.0 with L11 changed, the form that T1 found (FND-058)
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp b/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
+index b5adac2a8268..865ba5adf05f 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixCombine.cpp
+@@ -134,11 +134,9 @@ static std::optional<uint32_t> getConstantBits(Value *V) {
+       return 0;
+     case 10:
+       return 0x3f800000; // 1.0
+-    // A program can write L11. Tenstorrent's compiler takes it to hold -1.0,
+-    // and so do these rules.
+-    // Spec: MRG-005
+-    case 11:
+-      return 0xbf800000;
++    // L11 to L14 are not constants. L11 holds -1.0 unless a program writes it,
++    // which can be in another function. Tenstorrent's compiler trusts it.
++    // Spec: MRG-005, FND-058
+     default:
+       return std::nullopt;
+     }
+@@ -166,7 +164,17 @@ static std::optional<uint32_t> getConstantBits(Value *V) {
+ 
+ static bool isZero(Value *V) { return getConstantBits(V) == 0u; }
+ static bool isOne(Value *V) { return getConstantBits(V) == 0x3f800000u; }
+-static bool isMinusOne(Value *V) { return getConstantBits(V) == 0xbf800000u; }
++
++/// Also -(1.0), the shortest way to write it without L11: a product or a sum
++/// takes the sign, and else it is one instruction like a load.
++/// Spec: MRG-005, MRG-007, FND-058
++static bool isMinusOne(Value *V) {
++  if (getConstantBits(V) == 0xbf800000u)
++    return true;
++  IntrinsicInst *Neg = getCall(V, Intrinsic::riscv_tt_sfpmov);
++  return Neg && isNegation(*Neg) && isa<PoisonValue>(Neg->getArgOperand(0)) &&
++         isOne(Neg->getArgOperand(1));
++}
+ 
+ /// Whether \p V is what product or sum \p II keeps in lanes that are off, as
+ /// in r = 1.0f; v_if (...) { r = r * y; }. Tenstorrent's compiler then does not
+@@ -397,7 +405,7 @@ Combiner::Next Combiner::finish(ArrayRef<IntrinsicInst *> Chain, Value *New) {
+     for (Value *Op : I->args()) {
+       if (isa<BitCastInst>(Op))
+         Operands.emplace_back(Op);
+-      if (getConstantBits(Op))
++      if (getConstantBits(Op) || isMinusOne(Op))
+         Operands.emplace_back(strip(Op));
+     }
+   IRBuilder<> B(Last);
+@@ -524,10 +532,10 @@ bool Combiner::visitNegation(IntrinsicInst &II, Next &N) {
+     N = replaceByConstant(II, 9);
+     return true;
+   }
+-  // -(1.0) and -(-1.0)
+-  // Spec: MRG-005
+-  if (isOne(X) || isMinusOne(X)) {
+-    N = replaceByConstant(II, isOne(X) ? 11 : 10);
++  // -(-1.0). No register is sure to hold -(1.0), so that stays.
++  // Spec: MRG-005, FND-058
++  if (isMinusOne(X)) {
++    N = replaceByConstant(II, 10);
+     return true;
+   }
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+index 84f6825c9dd0..e0bdb7abb4a0 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixConditions.cpp
+@@ -797,15 +797,17 @@ void ConditionLowering::compareByDifference(const Node &N, bool Negate,
+     TestValue(X);
+     return;
+   }
+-  // x - y in one step with one rounding: y * -1.0 + x.
++  // x - y in one step with one rounding: -y * 1.0 + x. Tenstorrent's compiler
++  // multiplies y by L11, but a program can change that one.
++  // Spec: FND-058
+   Type *FloatTy = FixedVectorType::get(B.getFloatTy(), 32);
+   Value *Y = IsScalar ? loadScalar(Arg(0), Arg(2), Mode & 0x38,
+                                    /*IsSigned=*/false)
+                       : Arg(1);
+   Value *D = emit(Intrinsic::riscv_tt_sfpmad,
+                   {PoisonValue::get(FloatTy), B.CreateBitCast(Y, FloatTy),
+-                   B.CreateBitCast(getConstantRegister(11), FloatTy),
+-                   B.CreateBitCast(X, FloatTy), B.getInt32(0)});
++                   B.CreateBitCast(getConstantRegister(10), FloatTy),
++                   B.CreateBitCast(X, FloatTy), B.getInt32(1)});
+   TestValue(B.CreateBitCast(D, VectorTy));
+ }
+ 

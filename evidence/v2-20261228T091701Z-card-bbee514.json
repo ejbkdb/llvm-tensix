@@ -1,0 +1,41 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v2/run.py --cc work/out/HW/v2-gate-notrun-3/clang++ --mode llvm --part lanes --card --seed 3 --not-run only",
+ "seed": null,
+ "started": "2026-12-28T09:17:01Z",
+ "seconds": 7.2,
+ "counts": {},
+ "failures": [
+  "the check ended before it reported a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "bbee51473de601a2b94e392bd0a4561055893b73",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T091701Z-card-bbee514.log",
+  "sha256": "ba0be984918abf524c76a72b0e63fdd3e680caca5876be41a515cd8e16fe7384",
+  "bytes": 657
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

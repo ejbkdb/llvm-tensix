@@ -1,0 +1,57 @@
+{
+ "format": 2,
+ "check": "b1.inline",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/B1/inline.py --cc work/llvm/MAIN/build/bin/clang++ --seed 914401",
+ "seed": 914401,
+ "started": "2026-12-28T16:47:57Z",
+ "seconds": 2.0,
+ "counts": {
+  "statements": 65,
+  "texts": 195,
+  "same": 177,
+  "same_li_2048": 6,
+  "refused_by_both": 12
+ },
+ "failures": [],
+ "ids": [
+  "BLT-ttinsn"
+ ],
+ "repo": {
+  "commit": "694835845291264349a119123cd05cc2ef7686ea",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "b1.inline-20261228T164757Z-none-6948358.log",
+  "sha256": "ce59f46cebc556cac330360548fb70f3ba38091f27f5cfc9ed25b31c0c9e5c13",
+  "bytes": 673
+ },
+ "missing": {}
+}

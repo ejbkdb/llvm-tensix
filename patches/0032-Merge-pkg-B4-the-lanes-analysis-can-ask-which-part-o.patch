@@ -1,0 +1,149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 20:59:25 -0700
+Subject: [PATCH] Merge pkg/B4: the lanes analysis can ask which part of the chip an address belongs to
+
+- [B4] [RISCV] Let other passes ask which part of the chip an address belongs to on Tensix
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensix.h b/llvm/lib/Target/RISCV/RISCVTensix.h
+index 6b0fd42a5c7f..facbd226e391 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensix.h
++++ b/llvm/lib/Target/RISCV/RISCVTensix.h
+@@ -16,20 +16,25 @@
+ 
+ #include "MCTargetDesc/RISCVMCTargetDesc.h"
+ #include "llvm/ADT/ArrayRef.h"
++#include "llvm/ADT/SmallPtrSet.h"
+ #include "llvm/ADT/StringRef.h"
+ #include "llvm/ADT/StringTable.h"
+ #include "llvm/CodeGen/MachineBasicBlock.h"
+ #include "llvm/CodeGen/TargetRegisterInfo.h"
+ #include "llvm/IR/Intrinsics.h"
++#include <optional>
++#include <utility>
+ 
+ namespace llvm {
+ 
++class DataLayout;
+ class DebugLoc;
+ class Instruction;
+ class IntrinsicInst;
+ class RISCVInstrInfo;
+ class ScheduleDAGInstrs;
+ struct MachineSchedContext;
++class Value;
+ 
+ namespace RISCVTensix {
+ 
+@@ -143,6 +148,17 @@ Intrinsic::ID getIntrinsicWithoutCC(const IntrinsicInst &II);
+ /// list of WeakVH.
+ bool mergeMulAdd(Instruction &I);
+ 
++/// Which part of the chip an address belongs to. A store to the instruction
++/// buffer gives the coprocessor an instruction.
++/// Spec: ADR-015
++enum class AddressKind { Unknown, Elsewhere, Buffer, Config, Sync };
++
++/// The part, and for the configuration which word of it, if that is known.
++using AddressWord = std::pair<AddressKind, std::optional<unsigned>>;
++AddressWord classifyAddress(uint32_t Address);
++AddressWord classifyAddress(const Value *Pointer, const DataLayout &DL,
++                            SmallPtrSetImpl<const Value *> &Seen);
++
+ /// The scheduler before register allocation for a function with vectors, or
+ /// null for the usual one.
+ ScheduleDAGInstrs *createMachineScheduler(MachineSchedContext *C);
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index dcef3823c224..00c17d91af0f 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -744,11 +744,8 @@ private:
+   };
+   Value getValue(const MachineInstr &User, Register Reg,
+                  unsigned Depth = 0) const;
+-  enum class Address { Unknown, Elsewhere, Buffer, Config, Sync };
+-  using AddressWord = std::pair<Address, std::optional<unsigned>>;
+-  static AddressWord classify(uint32_t A);
+-  AddressWord classify(const llvm::Value *V,
+-                       SmallPtrSetImpl<const llvm::Value *> &Seen) const;
++  using Address = RISCVTensix::AddressKind;
++  using AddressWord = RISCVTensix::AddressWord;
+   AddressWord classify(const MachineInstr &MI) const;
+   uint32_t encode(const MachineInstr &MI);
+   void addEvent(SmallVectorImpl<Step> &S, Event E);
+@@ -893,7 +890,8 @@ Hazards::Value Hazards::getValue(const MachineInstr &User, Register Reg,
+ 
+ // Which part of the chip an address belongs to, and which word of the
+ // configuration it is.
+-Hazards::AddressWord Hazards::classify(uint32_t A) {
++RISCVTensix::AddressWord RISCVTensix::classifyAddress(uint32_t A) {
++  using Address = AddressKind;
+   if (A >= 0xffe40000 && A < 0xffe50000)
+     return {Address::Buffer, std::nullopt};
+   if (A >= 0xffef0000 && A < 0xffef0000 + 8 * ConfigWords)
+@@ -904,15 +902,16 @@ Hazards::AddressWord Hazards::classify(uint32_t A) {
+   return {Address::Elsewhere, std::nullopt};
+ }
+ 
+-Hazards::AddressWord
+-Hazards::classify(const llvm::Value *V,
+-                  SmallPtrSetImpl<const llvm::Value *> &Seen) const {
++RISCVTensix::AddressWord
++RISCVTensix::classifyAddress(const llvm::Value *V, const DataLayout &DL,
++                             SmallPtrSetImpl<const llvm::Value *> &Seen) {
++  using Address = AddressKind;
+   const AddressWord Unknown = {Address::Unknown, std::nullopt};
+   int64_t Offset = 0;
+   bool OffsetKnown = true;
+   while (const auto *GEP = dyn_cast<GEPOperator>(V)) {
+     APInt O(32, 0);
+-    if (GEP->accumulateConstantOffset(MF.getDataLayout(), O))
++    if (GEP->accumulateConstantOffset(DL, O))
+       Offset += O.getSExtValue();
+     else
+       OffsetKnown = false;
+@@ -925,7 +924,7 @@ Hazards::classify(const llvm::Value *V,
+   if (isa<AllocaInst>(V))
+     return {Address::Elsewhere, std::nullopt};
+   if (isa<ConstantPointerNull>(V))
+-    return OffsetKnown ? classify(uint32_t(Offset)) : Unknown;
++    return OffsetKnown ? classifyAddress(uint32_t(Offset)) : Unknown;
+   if (Operator::getOpcode(V) == Instruction::IntToPtr) {
+     const llvm::Value *I = cast<Operator>(V)->getOperand(0);
+     const auto *C = dyn_cast<ConstantInt>(I);
+@@ -936,7 +935,7 @@ Hazards::classify(const llvm::Value *V,
+     }
+     if (!C)
+       return Unknown;
+-    AddressWord R = classify(uint32_t(C->getZExtValue() + Offset));
++    AddressWord R = classifyAddress(uint32_t(C->getZExtValue() + Offset));
+     if (OffsetKnown)
+       return R;
+     // An index into one of the regions that matter stays inside it. A small
+@@ -962,7 +961,7 @@ Hazards::classify(const llvm::Value *V,
+       OffsetKnown = false;
+       continue;
+     }
+-    AddressWord A = classify(C, Seen);
++    AddressWord A = classifyAddress(C, DL, Seen);
+     if (All && All->first != A.first)
+       return Unknown;
+     if (!All)
+@@ -990,7 +989,7 @@ Hazards::AddressWord Hazards::classify(const MachineInstr &MI) const {
+       return {Address::Elsewhere, std::nullopt};
+     if (const llvm::Value *V = MMO.getValue()) {
+       SmallPtrSet<const llvm::Value *, 8> Seen;
+-      R = classify(V, Seen);
++      R = RISCVTensix::classifyAddress(V, MF.getDataLayout(), Seen);
+       if (R.first == Address::Config && R.second)
+         *R.second = (*R.second + MMO.getOffset() / 4) % ConfigWords;
+     }
+@@ -1005,7 +1004,7 @@ Hazards::AddressWord Hazards::classify(const MachineInstr &MI) const {
+   KnownBits A = getValue(MI, Base).Bits;
+   if (!A.isConstant())
+     return R;
+-  return classify(
++  return RISCVTensix::classifyAddress(
+       uint32_t(A.getConstant().getZExtValue() + MI.getOperand(2).getImm()));
+ }
+ 

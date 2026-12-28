@@ -1,0 +1,49 @@
+{
+ "format": 1,
+ "check": "generated",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/generated.py --found setman_constant",
+ "seed": 1,
+ "started": "2026-12-27T22:15:32Z",
+ "seconds": 1.8,
+ "counts": {
+  "test wrong": 1,
+  "same": 1
+ },
+ "failures": [],
+ "ids": [
+  "FND-035"
+ ],
+ "repo": {
+  "commit": "20a80b888d2e2f832d462b9f1d084e723b8a6f8b",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "generated-20261227T221532Z-card-20a80b8.log",
+  "sha256": "5b522bfed4d28341cd367382b663bae170426d0c683d907c11a3510a77023822",
+  "bytes": 233
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

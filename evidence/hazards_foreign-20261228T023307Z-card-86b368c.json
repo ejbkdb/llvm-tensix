@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "check": "hazards_foreign",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/foreign.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T02:33:07Z",
+ "seconds": 44.8,
+ "counts": {
+  "right_gcc": 20,
+  "right_gcc+nop": 1,
+  "right_llvm": 0,
+  "right_llvm-nop": 20,
+  "runs_each": 20,
+  "sfpnop_in_llvms_unpack_program": 1
+ },
+ "failures": [
+  "llvm: 0 of 20 right, should be right",
+  "llvm: the unpack program has 1 SFPNOP"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "86b368c32023263de282d0b454dbd8df013cbb5a",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "85e6ca596",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-85e6ca596/bin/clang++",
+   "sha256": "291d5081582c8dc8785727d4e5ea26e700cdd9f9bb7b882b959d0c9746dccc1a",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_foreign-20261228T023307Z-card-86b368c.log",
+  "sha256": "de682b4e95c4328e3d0402d19a87d5f677c6a52e6f8239d286cab3470e590228",
+  "bytes": 315
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

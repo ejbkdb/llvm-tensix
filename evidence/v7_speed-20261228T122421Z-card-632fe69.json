@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v7_speed",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v7 --kind v7-speed-warm --check v7_speed --first 1800 --image tt-model/inkling2-mini-tt-p150:9703f11f4bcc -v <home>/huggingface:/hf:ro -v /dev/shm:/dev/shm -- python3 -B checks/v8/job.py --config work/out/HW/v7/gcc/server.json --out work/out/HW/v7/gcc-speed-20261228T122421Z.jsonl --rounds 4 --speed 1,16",
+ "seed": null,
+ "started": "2026-12-28T12:24:21Z",
+ "seconds": 1788.4,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 73
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "632fe699526d2db1a94911ee31e476c57876f4ff",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:9703f11f4bccf5d3dea53225486b76b7ad9468c6d0ca94882c103a0b6278d8d2",
+ "notes": "The job: python3 -B checks/v8/job.py --config work/out/HW/v7/gcc/server.json --out work/out/HW/v7/gcc-speed-20261228T122421Z.jsonl --rounds 4 --speed 1,16\nThe host before it: 128 GB of memory free, load 104.54 147.24 134.10\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v7_speed-20261228T122421Z-card-632fe69.log",
+  "sha256": "2dbb38182b95d76409143e0f98c5a919845d899c56bd1dd31a13e03e112cbdd8",
+  "bytes": 139583
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

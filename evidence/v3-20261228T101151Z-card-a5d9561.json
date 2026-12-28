@@ -1,0 +1,99 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py work/out/HW/builtins --cc /opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++ --seed 912101 --card",
+ "seed": 912101,
+ "started": "2026-12-28T10:11:51Z",
+ "seconds": 1.8,
+ "counts": {
+  "programs": 52,
+  "agree": 42
+ },
+ "failures": [
+  "sfpcast_0 (seed 912101): 9 lanes differ, first dst_reg[21] lane 3: GCC ce820d2f (-1.09095e+09), under test ce820d2e (-1.09095e+09)",
+  "sfpcast_lv_0 (seed 912101): 11 lanes differ, first dst_reg[21] lane 2: GCC ce7f5ee0 (-1.0711e+09), under test ce7f5ee1 (-1.0711e+09)",
+  "sfpencc_0: GCC: does not build: /tmp/cc5QSCjW.s:11: Error: immediate operand with mod=0 not 0 /tmp/cc5QSCjW.s:11: Error: illegal operands `sfpencc 3,0', extension `xtttensixqsr' required /tmp/cc5QSCjW.s:13: Error: immediate operand with mod=1 not 0; under test: does not build: /tmp/cc1xeZBj.s:11: Error: immediate operand with mod=0 not 0 /tmp/cc1xeZBj.s:11: Error: illegal operands `sfpencc 3,0', extension `xtttensixqsr' required /tmp/cc1xeZBj.s:13: Error: immediate operand with mod=1 not 0",
+  "sfplz_0: GCC: lanes left disabled: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]",
+  "sfplz_0: under test: lanes left disabled: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]",
+  "sfplz_lv_0: GCC: lanes left disabled: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]",
+  "sfplz_lv_0: under test: lanes left disabled: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]",
+  "sfpshft2_subvec_shfl1_1: GCC: does not build: /tmp/ccVB0zZU.s:12: Error: only registers L0...L7 permitted /tmp/ccVB0zZU.s:12: Error: illegal operands `sfpshft2 L8,L0,0,3', extension `xtttensixqsr' required; under test: does not build: /tmp/ccDphDzv.s:12: Error: only registers L0...L7 permitted /tmp/ccDphDzv.s:12: Error: illegal operands `sfpshft2 L8,L0,0,3', extension `xtttensixqsr' required",
+  "sfpstochrnd_0 (seed 912101): 15 lanes differ, first dst_reg[20] lane 6: GCC 5578e000 (1.71026e+13), under test 55790000 (1.71111e+13)",
+  "sfpstochrnd_descale_v_0 (seed 912101): 1 lanes differ, first dst_reg[21] lane 16: GCC 00000000 (0), under test 80000000 (-0)",
+  "sfpstochrnd_descale_v_lv_0 (seed 912101): 1 lanes differ, first dst_reg[21] lane 15: GCC 80000000 (-0), under test 00000000 (0)",
+  "sfpstochrnd_lv_0 (seed 912101): 14 lanes differ, first dst_reg[20] lane 0: GCC 3ebec000 (0.372559), under test 3ebea000 (0.372314)"
+ ],
+ "ids": [
+  "BLT-sfparecip",
+  "BLT-sfparecip_lv",
+  "BLT-sfpdivp2",
+  "BLT-sfpdivp2_lv",
+  "BLT-sfpexexp",
+  "BLT-sfpexexp_lv",
+  "BLT-sfpgt",
+  "BLT-sfpgt_lv",
+  "BLT-sfple",
+  "BLT-sfple_lv",
+  "BLT-sfpload",
+  "BLT-sfpload_lv",
+  "BLT-sfplut",
+  "BLT-sfplutfp32_3r",
+  "BLT-sfplutfp32_6r",
+  "BLT-sfplz",
+  "BLT-sfpreadconfig",
+  "BLT-sfpreadconfig_lv",
+  "BLT-sfpselect4",
+  "BLT-sfpsetman_i",
+  "BLT-sfpsetman_i_lv",
+  "BLT-sfpshft2_copy4",
+  "BLT-sfpshft2_subvec_copy4",
+  "BLT-sfpshft2_subvec_shfl1_copy4",
+  "BLT-sfpstochrnd_descale_i",
+  "BLT-sfpstochrnd_descale_i_lv",
+  "BLT-sfpstore",
+  "BLT-sfpswap",
+  "BLT-sfpwriteconfig_i",
+  "BLT-sfpwriteconfig_v",
+  "BLT-ttreplay"
+ ],
+ "repo": {
+  "commit": "a5d95613b803a5e69a2d60da4ccfdb76496fba7c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 50
+   }
+  },
+  "test": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 50
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T101151Z-card-a5d9561.log",
+  "sha256": "babf7ded236eeb636216a85ad4997343bca330fdf7e41966530b4cdb2af8974f",
+  "bytes": 7244
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

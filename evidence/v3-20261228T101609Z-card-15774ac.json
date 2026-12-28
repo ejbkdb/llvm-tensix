@@ -1,0 +1,110 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/v3/run.py work/out/HW/builtins --cc work/out/HW/bi-gate-7fb4-4/clang++ --seed 4 --card",
+ "seed": 4,
+ "started": "2026-12-28T10:16:09Z",
+ "seconds": 2.6,
+ "counts": {
+  "programs": 52,
+  "agree": 31
+ },
+ "failures": [
+  "sfparecip_lv_0 (seed 4): 15 lanes differ, first dst_reg[21] lane 3: GCC 3eac0000 (0.335938), under test 403e648a (2.97489)",
+  "sfpcast_0 (seed 4): 11 lanes differ, first dst_reg[21] lane 0: GCC cd9e7914 (-3.32342e+08), under test cd9e7913 (-3.32342e+08)",
+  "sfpcast_lv_0 (seed 4): 10 lanes differ, first dst_reg[21] lane 1: GCC 4e7ee3cb (1.06909e+09), under test 4e7ee3cc (1.06909e+09)",
+  "sfpencc_0: GCC: does not build: /tmp/cctoOLUr.s:11: Error: immediate operand with mod=0 not 0 /tmp/cctoOLUr.s:11: Error: illegal operands `sfpencc 3,0', extension `xtttensixqsr' required /tmp/cctoOLUr.s:13: Error: immediate operand with mod=1 not 0; under test: ok",
+  "sfpgt_0: under test: lanes left disabled: [0, 3, 5, 6, 7, 8, 9, 10, 12, 15, 17, 18, 21, 25, 30]",
+  "sfpgt_0 (seed 4): 89 lanes differ, first dst_reg[24] lane 0: GCC 00000000 (0), under test 3dbc404b (0.0919195)",
+  "sfpgt_lv_0: under test: lanes left disabled: [3, 9, 10, 11, 15, 21, 22, 25, 28, 29, 30]",
+  "sfpgt_lv_0 (seed 4): 82 lanes differ, first dst_reg[24] lane 1: GCC 00000000 (0), under test 40170cca (2.36016)",
+  "sfple_0: under test: lanes left disabled: [2, 5, 6, 10, 11, 12, 15, 17, 19, 21, 24, 30, 31]",
+  "sfple_0 (seed 4): 78 lanes differ, first dst_reg[24] lane 2: GCC 00000000 (0), under test f949d7ba (-6.55017e+34)",
+  "sfple_lv_0: under test: lanes left disabled: [3, 4, 11, 12, 13, 17, 19, 21, 22, 26, 27, 30]",
+  "sfple_lv_0 (seed 4): 83 lanes differ, first dst_reg[24] lane 2: GCC 00000000 (0), under test 3f0700c4 (0.527355)",
+  "sfplz_0: GCC: ok; under test: does not build: work/out/HW/builtins/sfplz_0.cc:15:22: error: a comparison that turns lanes off stands outside of a v_if 1 error generated.",
+  "sfplz_1 (seed 4): 31 lanes differ, first dst_reg[1] lane 0: GCC ff800000 (-inf), under test 0000000b (1.54143e-44)",
+  "sfplz_lv_0: GCC: ok; under test: does not build: work/out/HW/builtins/sfplz_lv_0.cc:16:22: error: a comparison that turns lanes off stands outside of a v_if 1 error generated.",
+  "sfpsetman_i_0 (seed 4): 28 lanes differ, first dst_reg[20] lane 0: GCC c1002800 (-8.00977), under test c1000005 (-8)",
+  "sfpsetman_i_4 (seed 4): 27 lanes differ, first dst_reg[1] lane 0: GCC be000800 (-0.125031), under test be000001 (-0.125)",
+  "sfpsetman_i_5 (seed 4): 30 lanes differ, first dst_reg[1] lane 0: GCC 277ff800 (3.55228e-15), under test 27000fff (1.77722e-15)",
+  "sfpsetman_i_lv_0 (seed 4): 31 lanes differ, first dst_reg[20] lane 0: GCC c1002800 (-8.00977), under test c1000005 (-8)",
+  "sfpshft2_subvec_shfl1_1: GCC: does not build: /tmp/ccgdOzdS.s:12: Error: only registers L0...L7 permitted /tmp/ccgdOzdS.s:12: Error: illegal operands `sfpshft2 L8,L0,0,3', extension `xtttensixqsr' required; under test: ok",
+  "sfpstochrnd_0 (seed 4): 14 lanes differ, first dst_reg[20] lane 1: GCC 40262000 (2.5957), under test 40260000 (2.59375)",
+  "sfpstochrnd_descale_v_0 (seed 4): 1 lanes differ, first dst_reg[21] lane 8: GCC 00000000 (0), under test 80000000 (-0)",
+  "sfpstochrnd_descale_v_lv_0 (seed 4): 3 lanes differ, first dst_reg[21] lane 9: GCC 00000000 (0), under test 80000000 (-0)",
+  "sfpstochrnd_lv_0 (seed 4): 23 lanes differ, first dst_reg[20] lane 2: GCC 3e9ae000 (0.30249), under test 3e9b0000 (0.302734)",
+  "sfpwriteconfig_i_3: under test: lanes left disabled: [8, 9, 10, 11, 12, 13, 14, 15]"
+ ],
+ "ids": [
+  "BLT-sfparecip",
+  "BLT-sfpdivp2",
+  "BLT-sfpdivp2_lv",
+  "BLT-sfpexexp",
+  "BLT-sfpexexp_lv",
+  "BLT-sfpload",
+  "BLT-sfpload_lv",
+  "BLT-sfplut",
+  "BLT-sfplutfp32_3r",
+  "BLT-sfplutfp32_6r",
+  "BLT-sfpreadconfig",
+  "BLT-sfpreadconfig_lv",
+  "BLT-sfpselect4",
+  "BLT-sfpsetman_i",
+  "BLT-sfpshft2_copy4",
+  "BLT-sfpshft2_subvec_copy4",
+  "BLT-sfpshft2_subvec_shfl1_copy4",
+  "BLT-sfpstochrnd_descale_i",
+  "BLT-sfpstochrnd_descale_i_lv",
+  "BLT-sfpstore",
+  "BLT-sfpswap",
+  "BLT-sfpwriteconfig_i",
+  "BLT-sfpwriteconfig_v",
+  "BLT-ttreplay"
+ ],
+ "repo": {
+  "commit": "15774acbee5c1f0b3d9e40d348af2f9d069eadd9",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "7fb40750f28abc46dc65bd2aabc229e5557a729c",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 50
+   }
+  },
+  "test": {
+   "program": "work/out/HW/bi-gate-7fb4-4/clang++",
+   "sha256": "f5b49e60af20a9b61c3bcd3543cf41ec80d5d3269a632272aeb3cef70789cf56",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 50
+   },
+   "stands_before": "work/out/HW/clang-tensix-7fb40750f/bin/clang-24"
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T101609Z-card-15774ac.log",
+  "sha256": "f2798c45cd23cfe653be4eae4bc871a0fc2d6019ea128b5973051b1988f851b9",
+  "bytes": 7071
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

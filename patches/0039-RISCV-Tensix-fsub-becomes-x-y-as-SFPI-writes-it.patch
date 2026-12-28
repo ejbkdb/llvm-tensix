@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 22:25:20 -0700
+Subject: [PATCH] [RISCV][Tensix] fsub becomes x + (-y), as SFPI writes it
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+index ffa11e587241..862822c2f0e0 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+@@ -217,7 +217,12 @@ Value *Pinner::visitBinaryOperator(BinaryOperator &I) {
+   case Instruction::FAdd:
+     return Float(Intrinsic::riscv_tt_sfpadd, 0);
+   case Instruction::FSub:
+-    return Float(Intrinsic::riscv_tt_sfpadd, 2);
++    // As SFPI writes it. The merge rules depend on it: x + -y has another
++    // operand first than x - y, and so another product can go into a
++    // multiply-add.
++    // Spec: MRG-016, MRG-107
++    Y = B.CreateBitCast(unary(Intrinsic::riscv_tt_sfpmov, Y, 1), FloatTy);
++    return Float(Intrinsic::riscv_tt_sfpadd, 0);
+   case Instruction::FMul:
+     return Float(Intrinsic::riscv_tt_sfpmul, 0);
+   case Instruction::Add:

@@ -1,0 +1,65 @@
+{
+ "format": 1,
+ "check": "drawn_prepare",
+ "result": "pass",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/hw/own_waits/drawn.py prepare work/out/HW/drawn/mask-305 --cc work/out/HW/clang-b6a/bin/clang++ --kind mask --count 2000 --seed 305",
+ "seed": 305,
+ "started": "2026-12-28T01:32:18Z",
+ "seconds": 193.6,
+ "counts": {
+  "programs": 2000,
+  "refused_by_llvm": 451,
+  "refused_by_gcc_only": 14,
+  "ran": 1549,
+  "programs_with_wrong_lanes": 0,
+  "defined_words": 3166306,
+  "programs_with_a_missing_wait": 0,
+  "left_for_the_card": 1549
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "f2956137ba67c668ab1fb71b183e8cf73bf1ec84",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "72df6accc76d966d1baafd0bd9915b7fd223cd88",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1680
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-b6a/bin/clang++",
+   "sha256": "562fe22c5032c9d0a9f6623ff5e24c46a62c501043db9e280b84e31f042a51f7",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1549
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "drawn_prepare-20261228T013218Z-simulator-f295613.log",
+  "sha256": "06eed10d617b28ea076875ff238ae533cd10fe40afb0555d110036fb64760f31",
+  "bytes": 268
+ },
+ "missing": {
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "ids": "the check named no IDs"
+ }
+}

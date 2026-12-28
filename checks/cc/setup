@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Make a toolchain folder that looks like Tenstorrent's `sfpi` folder but chooses the compiler per kernel.
+#   setup <out> <sfpi> <compiler> <rules> [tt-metal tree]
+#   sfpi       Tenstorrent's folder: the reference compiler, its binutils and headers
+#   compiler   the compiler under test: a clang++, or a riscv-tt-elf-g++ to test the checks themselves
+#   rules      `ref` (all kernels by the reference), `test` (all kernels by the compiler under test) or a rules file
+#   tree       needed to link tt-metal kernels: rebuilds its helper objects with the compiler under test
+# Mount or link <out> in place of `sfpi`. The paths of <sfpi>, <compiler> and <out> must be the same where it is used.
+# Header patches: sfpi-patches/<SFPI version>.patch is applied to the headers when the compiler is clang.
+# Run it in our container, not in Inkling's image: that has no `patch` program. The result works there.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+[ $# -ge 4 ] || { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+OUT=$1 SFPI=$(realpath "$2") CC=$(command -v "$3") || { echo "cc/setup: no compiler $3" >&2; exit 2; }
+CC=$(cd "$(dirname "$CC")" && pwd)/${CC##*/}   # a full path, but links stay: clang++ and clang are one file with two names
+RULES=$4 TREE=${5:-}
+[ ! -e "$OUT" ] || { echo "cc/setup: $OUT exists" >&2; exit 2; }
+mkdir -p "$OUT/compiler/bin"
+OUT=$(realpath "$OUT")
+for f in "$SFPI"/compiler/*; do [ "${f##*/}" = bin ] || ln -s "$f" "$OUT/compiler/"; done
+for f in "$SFPI"/compiler/bin/*; do ln -s "$f" "$OUT/compiler/bin/"; done
+rm "$OUT/compiler/bin/riscv-tt-elf-g++"
+cp "$HERE/riscv-tt-elf-g++" "$OUT/compiler/bin/"
+for f in "$SFPI"/*; do case "${f##*/}" in compiler|include) ;; *) ln -s "$f" "$OUT/" ;; esac; done
+cp -r "$SFPI/include" "$OUT/include"
+
+case "$RULES" in
+  ref)  printf '* * ref\n' > "$OUT/rules" ;;
+  test) printf '@firmware * ref\n@query * ref\n@pch * both\n* * test\n' > "$OUT/rules" ;;
+  *)    cp "$RULES" "$OUT/rules" ;;
+esac
+
+ARGS="" LARGS="" LAST=""
+if "$CC" --version | grep -q clang; then
+  rm "$OUT/compiler/bin/riscv-tt-elf-objdump"      # why it needs a stand-in too is said in the file
+  cp "$HERE/riscv-tt-elf-objdump" "$OUT/compiler/bin/"
+  G="$SFPI/compiler"; V="$("$G/bin/riscv-tt-elf-g++" -dumpfullversion)"
+  ARGS="--target=riscv32-unknown-elf --gcc-install-dir=$G/lib/gcc/riscv-tt-elf/$V --sysroot=$G/riscv-tt-elf"; LARGS="-fuse-ld=lld"
+  # clang does this by itself for -mcpu=tt-bh and tt-bh-tensix, but tt-lab builds one program with -march alone (FND-052).
+  ARGS="$ARGS -fno-struct-path-tbaa"
+  ver="$("$G/bin/riscv-tt-elf-g++" --version | sed -nE '1s/.*sfpi:([0-9.]+).*/\1/p')"
+  P="$HERE/../../sfpi-patches/$ver.patch"
+  [ ! -f "$P" ] || patch -s -d "$OUT/include" -p1 < "$P"
+  if [ -n "$TREE" ]; then
+    "$HERE/../../tools/link/clang-headers.sh" "$TREE" "$OUT/headers"
+    [ ! -d "$OUT/headers" ] || ARGS="$ARGS -I$OUT/headers"
+  fi
+  # tt-metal builds with -Wall -Werror. Clang warns in places where GCC has nothing to say, so its warnings stay visible but do not stop the build.
+  # A narrowing conversion in braces is an error in clang and only a warning in GCC, if the value is no constant. The code is the same either way.
+  # CC_LAST_ARGS adds to it: tt-lab's build stops if the compiler prints anything at all, so its warnings are switched off with -w.
+  LAST="-Wno-error -Wno-c++11-narrowing -Wno-c++11-narrowing-const-reference ${CC_LAST_ARGS:-}"
+else
+  # GCC on both sides: a precompiled header serves both.
+  sed -i 's/ both$/ ref/' "$OUT/rules"
+fi
+cat > "$OUT/cc.conf" <<CONF
+REF='$SFPI/compiler/bin/riscv-tt-elf-g++'
+TEST='$CC'
+TEST_ARGS='$ARGS'
+TEST_LINK_ARGS='$LARGS'
+TEST_LAST_ARGS='$LAST'
+HELPERS='$OUT/helpers'
+LOG='${CC_LOG:-}'
+CONF
+if [ -n "$TREE" ] && grep -Eq ' (test|both)$' "$OUT/rules"; then "$HERE/helpers.sh" "$OUT" "$TREE"; fi

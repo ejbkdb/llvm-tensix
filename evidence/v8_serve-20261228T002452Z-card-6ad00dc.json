@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v8_serve",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v8 --check v8_serve --first 600 --image tt-lab-build:latest -v <home>/hub:/hub:ro -- python3 -B checks/v8/job.py --config work/out/HW/v8/gcc/server.json --out work/out/HW/v8/gcc-20261228T002452Z.jsonl --rounds 2",
+ "seed": null,
+ "started": "2026-12-28T00:24:52Z",
+ "seconds": 570.6,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 101
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "6ad00dc271f63709873e6b75450d3cbe6e4b7fd1",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:e5a70a19e89fe8126f67c9238ddc697abdd493dcc329f5daabe075f433248d2e",
+ "notes": "The job: python3 -B checks/v8/job.py --config work/out/HW/v8/gcc/server.json --out work/out/HW/v8/gcc-20261228T002452Z.jsonl --rounds 2\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v8_serve-20261228T002452Z-card-6ad00dc.log",
+  "sha256": "9dbf3163b3c16a5b562a5d3c7ed3ea9b38a9e7977322cb396f0413157d5922e4",
+  "bytes": 18976
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

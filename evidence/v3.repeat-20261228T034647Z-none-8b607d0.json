@@ -1,0 +1,72 @@
+{
+ "format": 1,
+ "check": "v3.repeat",
+ "result": "pass",
+ "target": "none",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/test_repeat.py --cc ../../out/T1/clang-tensix-bb30de700/bin/clang++ --count 2000 --times 10 --profiles arith,cond,ir,ircond --seed 48",
+ "seed": 48,
+ "started": "2026-12-28T03:46:47Z",
+ "seconds": 752.4,
+ "counts": {
+  "builds of each": 10,
+  "arith, GCC: programs": 500,
+  "arith, GCC: always refused": 27,
+  "arith, GCC: an object or an error": 0,
+  "arith, GCC: two objects": 0,
+  "arith, under test: programs": 500,
+  "arith, under test: always refused": 5,
+  "arith, under test: an object or an error": 0,
+  "arith, under test: two objects": 0,
+  "cond, GCC: programs": 500,
+  "cond, GCC: always refused": 89,
+  "cond, GCC: an object or an error": 0,
+  "cond, GCC: two objects": 0,
+  "cond, under test: programs": 500,
+  "cond, under test: always refused": 57,
+  "cond, under test: an object or an error": 0,
+  "cond, under test: two objects": 0,
+  "ir, GCC: programs": 500,
+  "ir, GCC: always refused": 35,
+  "ir, GCC: an object or an error": 0,
+  "ir, GCC: two objects": 0,
+  "ir, under test: programs": 500,
+  "ir, under test: always refused": 9,
+  "ir, under test: an object or an error": 0,
+  "ir, under test: two objects": 0,
+  "ircond, GCC: programs": 500,
+  "ircond, GCC: always refused": 68,
+  "ircond, GCC: an object or an error": 0,
+  "ircond, GCC: two objects": 0,
+  "ircond, under test: programs": 500,
+  "ircond, under test: always refused": 47,
+  "ircond, under test: an object or an error": 0,
+  "ircond, under test: two objects": 0
+ },
+ "failures": [],
+ "ids": [
+  "FND-048"
+ ],
+ "repo": {
+  "commit": "8b607d0448dac6fbfe7d6e5d543713550b42ea34",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2096f8f78efdfdc0ee2b9fd9565bfd86c1f1b259",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "v3.repeat-20261228T034647Z-none-8b607d0.log",
+  "sha256": "6ae05fddb28bc545930fa189ccc974269df9962b986c144b8ef8b2266561b52b",
+  "bytes": 1634
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "format": 1,
+ "check": "v7_kernels",
+ "result": "pass",
+ "target": "none",
+ "package": null,
+ "command": "python3 -B checks/v7/kernels.py <home>/tt-metal-cache15570547042316605318 ../../out/HW/v7/gcc/cache/tt-metal-cache15570547042316605318",
+ "seed": null,
+ "started": "2026-12-28T00:53:11Z",
+ "seconds": 1.3,
+ "counts": {
+  "files": 8400,
+  "loaded_sections": 25200,
+  "files_that_differ": 0
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "5c1c4348224823c2afaef5168d2566f3efcfbab7",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": null,
+ "log": {
+  "name": "v7_kernels-20261228T005311Z-none-5c1c434.log",
+  "sha256": "6e8b8e4a5fed2252026c4951db602033528fc4816e2e96400d4d027d57b83002",
+  "bytes": 83
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "image": "a container cannot read its own image ID and TTLLVM_IMAGE_ID is not set",
+  "compilers": "the check did not say which compilers it used",
+  "package": "PKG is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

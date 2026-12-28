@@ -1,0 +1,153 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 18:14:52 -0700
+Subject: [PATCH] [RISCV][Tensix] Copy constant registers before SFPSTORE, and copy to L0 only in front of SFPCONFIG
+
+---
+diff --git a/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp b/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
+index d10a585b9a2d..39218f9de84e 100644
+--- a/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
++++ b/llvm/lib/Target/RISCV/AsmParser/RISCVAsmParser.cpp
+@@ -509,6 +509,12 @@ public:
+   }
+   bool isStackAdj() const { return Kind == KindTy::StackAdj; }
+ 
++  /// What SFPSTORE stores, and in a macro what it stands for.
++  bool isTTStoreSource() const {
++    return Kind == KindTy::Register &&
++           getRISCVMCRegisterClass(RISCV::SFPRCRegClassID).contains(Reg);
++  }
++
+   bool isGPR() const {
+     return Kind == KindTy::Register &&
+            getRISCVMCRegisterClass(RISCV::GPRRegClassID).contains(Reg);
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+index 9ee89bfe5dc1..72cc5ccc1dfb 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.cpp
+@@ -31695,8 +31695,10 @@ bool RISCVTargetLowering::isIntDivCheap(EVT VT, AttributeList Attr) const {
+ }
+ 
+ void RISCVTargetLowering::finalizeLowering(MachineFunction &MF) const {
+-  if (Subtarget.hasVendorXTTTensixBH())
++  if (Subtarget.hasVendorXTTTensixBH()) {
+     addTensixStateOperands(MF);
++    copyToFixedTensixRegister(MF);
++  }
+   MF.getFrameInfo().computeMaxCallFrameSize(MF);
+   TargetLoweringBase::finalizeLowering(MF);
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVISelLowering.h b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+index 0718c2f242d4..5be0391b4b2a 100644
+--- a/llvm/lib/Target/RISCV/RISCVISelLowering.h
++++ b/llvm/lib/Target/RISCV/RISCVISelLowering.h
+@@ -514,6 +514,7 @@ private:
+   void addTensixRegisterClasses();
+   SDValue lowerTensixOperation(SDValue Op, SelectionDAG &DAG) const;
+   void addTensixStateOperands(MachineFunction &MF) const;
++  void copyToFixedTensixRegister(MachineFunction &MF) const;
+   bool isTensixVector(EVT VT) const;
+   bool canMergeStoresTo(unsigned AS, EVT MemVT,
+                         const MachineFunction &MF) const override;
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+index 5afd7046cffe..fe0422ea2220 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensix.td
+@@ -46,6 +46,19 @@ class TTImm<int width, int lo, int hi, bit signed = 0> : Operand<i32> {
+ }
+ class TTUImm<int width> : TTImm<width, 0, !sub(!shl(1, width), 1)>;
+ 
++// What SFPSTORE stores. The assembler takes every register. With L12 to L15 the
++// instruction does not store: it becomes part of a macro. The compiler never
++// means that, so it has L0 to L11 to choose from.
++// Spec: INS-SFPSTORE
++def TTStoreSourceAsmOperand : AsmOperandClass {
++  let Name = "TTStoreSource";
++  let RenderMethod = "addRegOperands";
++  let DiagnosticString = "register must be L0 to L15";
++}
++def TTStoreSource : RegisterOperand<SFPRD> {
++  let ParserMatchClass = TTStoreSourceAsmOperand;
++}
++
+ class TTModeAsmOperand<bits<16> modes> : AsmOperandClass {
+   let Name = "TTMode" # !cast<int>(modes);
+   let PredicateMethod = "isTTMode<" # !cast<int>(modes) # ">";
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td
+index 7aec2f7479f1..567e8ced9c9e 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfoXTTensixGen.td
+@@ -1168,7 +1168,7 @@ def SFPLOADI : TTInst<0x71, (outs),
+ 
+ // Spec: INS-SFPSTORE
+ def SFPSTORE : TTInst<0x72, (outs),
+-    (ins SFPRC:$vd, TTImm<13, -4096, 8191>:$imm13, TTMode<0xcfff>:$mod0, TTUImm<3>:$addr_mod),
++    (ins TTStoreSource:$vd, TTImm<13, -4096, 8191>:$imm13, TTMode<0xcfff>:$mod0, TTUImm<3>:$addr_mod),
+     "sfpstore", "$vd, $imm13, $mod0, $addr_mod"> {
+   bits<4> vd;
+   bits<13> imm13;
+@@ -2656,7 +2656,7 @@ def PseudoSFPLOADI_RT : TTPseudoRT<(outs SFPR:$vd, GPR:$tmp),
+ def : TTRuntime<PseudoSFPLOADI_RT, SFPLOADI_CG, 0, 16>;
+ 
+ def PseudoSFPSTORE_RT : TTPseudoRT<(outs GPR:$tmp),
+-    (ins GPR:$ptr, GPR:$field, SFPRC:$vd, TTMode<0xcfff>:$mod0, TTUImm<3>:$addr_mod)> {
++    (ins GPR:$ptr, GPR:$field, TTStoreSource:$vd, TTMode<0xcfff>:$mod0, TTUImm<3>:$addr_mod)> {
+   let Constraints = "@earlyclobber $tmp";
+   let Uses = [LANEMASK, SFPCFG];
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+index a07ddccfb7f9..758ace3febb0 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixISelLowering.cpp
+@@ -12,12 +12,15 @@
+ //===----------------------------------------------------------------------===//
+ 
+ #include "RISCVISelLowering.h"
++#include "RISCVInstrInfo.h"
+ #include "RISCVRegisterInfo.h"
+ #include "RISCVSelectionDAGInfo.h"
+ #include "RISCVSubtarget.h"
+ #include "RISCVTensix.h"
+ #include "llvm/CodeGen/MachineFunction.h"
+ #include "llvm/CodeGen/MachineInstrBuilder.h"
++#include "llvm/CodeGen/MachineRegisterInfo.h"
++#include "llvm/CodeGen/TargetInstrInfo.h"
+ #include "llvm/IR/DiagnosticInfo.h"
+ 
+ using namespace llvm;
+@@ -92,6 +95,35 @@ RISCVTargetLowering::getTensixLibcallPreservedMask(MachineFunction &MF,
+   return New;
+ }
+ 
++// SFPCONFIG reads L0 only. Selection gives such a value the class with this one
++// register for its whole life, so two of them that are live at the same time
++// could not be compiled. Copy it to L0 directly in front of the instruction
++// instead. If the value can be in L0 anyway, the allocator puts it there and the
++// copy is gone.
++// Spec: INS-SFPCONFIG
++void RISCVTargetLowering::copyToFixedTensixRegister(MachineFunction &MF) const {
++  MachineRegisterInfo &MRI = MF.getRegInfo();
++  const TargetInstrInfo &TII = *Subtarget.getInstrInfo();
++  for (MachineBasicBlock &MBB : MF)
++    for (MachineInstr &MI : MBB)
++      for (MachineOperand &MO : MI.explicit_uses()) {
++        if (!MO.isReg() || !MO.getReg().isVirtual() ||
++            TII.getRegClass(MI.getDesc(), MO.getOperandNo()) !=
++                &RISCV::SFPRL0RegClass)
++          continue;
++        Register Reg = MO.getReg();
++        BuildMI(MBB, MI, MI.getDebugLoc(), TII.get(TargetOpcode::COPY),
++                RISCV::L0)
++            .addReg(Reg);
++        MO.setReg(RISCV::L0);
++        MO.setIsKill();
++        if (MRI.getRegClass(Reg) == &RISCV::SFPRL0RegClass)
++          MRI.setRegClass(Reg, &RISCV::SFPRRegClass);
++        // It can live on behind its last use of before.
++        MRI.clearKillFlags(Reg);
++      }
++}
++
+ // Inline assembly can hold any Tensix instruction, and so can a function that
+ // is called. A physical register that nothing in the function defines counts as
+ // a constant in LLVM, and what depends on it only may be moved out of a loop.

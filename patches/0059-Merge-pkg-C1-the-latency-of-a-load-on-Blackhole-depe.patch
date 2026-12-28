@@ -1,0 +1,226 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 04:22:19 -0700
+Subject: [PATCH] Merge pkg/C1: the latency of a load on Blackhole depends on what it can reach
+
+- [C1] [RISCV] The latency of a load on Blackhole depends on what it can reach
+---
+diff --git a/llvm/lib/Target/RISCV/CMakeLists.txt b/llvm/lib/Target/RISCV/CMakeLists.txt
+index 3a86b3a82da9..24eb0be04a72 100644
+--- a/llvm/lib/Target/RISCV/CMakeLists.txt
++++ b/llvm/lib/Target/RISCV/CMakeLists.txt
+@@ -88,6 +88,7 @@ add_llvm_target(RISCVCodeGen
+   RISCVTensixISelDAGToDAG.cpp
+   RISCVTensixISelLowering.cpp
+   RISCVTensixLanes.cpp
++  RISCVTensixLoadLatency.cpp
+   RISCVTensixLoadReuse.cpp
+   RISCVTensixMaskCleanup.cpp
+   RISCVTensixMulAdd.cpp
+diff --git a/llvm/lib/Target/RISCV/RISCVSubtarget.cpp b/llvm/lib/Target/RISCV/RISCVSubtarget.cpp
+index 9a145ec74e9b..c048b878861f 100644
+--- a/llvm/lib/Target/RISCV/RISCVSubtarget.cpp
++++ b/llvm/lib/Target/RISCV/RISCVSubtarget.cpp
+@@ -18,9 +18,11 @@
+ #include "RISCVFrameLowering.h"
+ #include "RISCVSelectionDAGInfo.h"
+ #include "RISCVTargetMachine.h"
++#include "RISCVTensix.h"
+ #include "llvm/ADT/Statistic.h"
+ #include "llvm/CodeGen/MachineFrameInfo.h"
+ #include "llvm/CodeGen/MachineTraceMetrics.h"
++#include "llvm/CodeGen/ScheduleDAG.h"
+ #include "llvm/MC/MCSchedule.h"
+ #include "llvm/MC/TargetRegistry.h"
+ #include "llvm/Option/LibraryOptions.h"
+@@ -303,3 +305,14 @@ bool RISCVSubtarget::useMIPSLoadStorePairs() const {
+ bool RISCVSubtarget::useMIPSCCMovInsn() const {
+   return CLOpts.mips_ccmov && HasVendorXMIPSCMov;
+ }
++
++void RISCVSubtarget::adjustSchedDependency(SUnit *Def, int DefOpIdx, SUnit *Use,
++                                           int UseOpIdx, SDep &Dep,
++                                           const TargetSchedModel *) const {
++  // Spec: PAS-cpu_2
++  if (Dep.getKind() == SDep::Data && Def->isInstr() &&
++      getCPU().starts_with("tt-bh"))
++    if (std::optional<unsigned> L =
++            RISCVTensix::getLoadLatency(*Def->getInstr()))
++      Dep.setLatency(*L);
++}
+diff --git a/llvm/lib/Target/RISCV/RISCVSubtarget.h b/llvm/lib/Target/RISCV/RISCVSubtarget.h
+index 67edac22a643..458b2a9df414 100644
+--- a/llvm/lib/Target/RISCV/RISCVSubtarget.h
++++ b/llvm/lib/Target/RISCV/RISCVSubtarget.h
+@@ -492,6 +492,10 @@ public:
+   void overrideSchedPolicy(MachineSchedPolicy &Policy,
+                            const SchedRegion &Region) const override;
+ 
++  void adjustSchedDependency(SUnit *Def, int DefOpIdx, SUnit *Use, int UseOpIdx,
++                             SDep &Dep,
++                             const TargetSchedModel *SchedModel) const override;
++
+   void overridePostRASchedPolicy(MachineSchedPolicy &Policy,
+                                  const SchedRegion &Region) const override;
+ };
+diff --git a/llvm/lib/Target/RISCV/RISCVTensix.h b/llvm/lib/Target/RISCV/RISCVTensix.h
+index 89fb33cb4696..e39f7e1f60ea 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensix.h
++++ b/llvm/lib/Target/RISCV/RISCVTensix.h
+@@ -33,6 +33,7 @@ class DebugLoc;
+ class Instruction;
+ class IntrinsicInst;
+ class MCInstrInfo;
++class MachineInstr;
+ class RISCVInstrInfo;
+ class ScheduleDAGInstrs;
+ struct MachineSchedContext;
+@@ -195,6 +196,11 @@ AddressWord classifyAddress(const Value *Pointer, const DataLayout &DL,
+ /// Spec: ADR-015
+ bool pushesWithoutState(const StoreInst &Store, const MCInstrInfo &MII);
+ 
++/// How many cycles after \p MI its result can be used without a wait, if it is a
++/// scalar load or an atomic instruction. RISCVTensixLoadLatency.cpp.
++/// Spec: PAS-cpu_2
++std::optional<unsigned> getLoadLatency(const MachineInstr &MI);
++
+ /// The scheduler before register allocation for a function with vectors, or
+ /// null for the usual one.
+ ScheduleDAGInstrs *createMachineScheduler(MachineSchedContext *C);
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLoadLatency.cpp b/llvm/lib/Target/RISCV/RISCVTensixLoadLatency.cpp
+new file mode 100644
+index 000000000000..c550d33e4130
+--- /dev/null
++++ b/llvm/lib/Target/RISCV/RISCVTensixLoadLatency.cpp
+@@ -0,0 +1,131 @@
++//===-- RISCVTensixLoadLatency.cpp - Blackhole: how long a load takes -----===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// How long a load takes depends on the memory that its address belongs to. The
++// scheduling model has one number for each instruction and gives the one of the
++// core's own memory, two cycles. The memory that the cores of a tile share, L1,
++// needs at least eight, and most loads of a data movement kernel go there. With
++// two, the scheduler puts the use directly behind the load, and the core waits
++// where it could have calculated something else.
++//
++// What a load can reach is read from its memory operands. The stack, constants
++// and global variables are in the core's own memory, because tt-metal's linker
++// script puts them there. An address that is written as a number is looked up
++// in the chip's address map. Every other pointer counts as one to L1.
++//
++// This changes only how far a use should stand behind its load. The order of
++// loads and stores comes from other edges of the scheduler's graph, which stay
++// as they are. So do volatile accesses.
++//
++// Leaves out: the 64 bytes of cache in front of L1. A load that hits takes two
++// cycles too, but which one does is not known here. A distance that was not
++// needed costs no cycle, only a register for longer.
++//
++// Spec: PAS-cpu_2
++//
++//===----------------------------------------------------------------------===//
++
++#include "RISCVTensix.h"
++#include "llvm/ADT/STLExtras.h"
++#include "llvm/Analysis/ValueTracking.h"
++#include "llvm/CodeGen/MachineFunction.h"
++#include "llvm/CodeGen/MachineInstr.h"
++#include "llvm/IR/GlobalVariable.h"
++#include "llvm/IR/Instructions.h"
++#include "llvm/IR/Operator.h"
++
++using namespace llvm;
++
++// The least number of cycles from the instruction document. An access that has
++// to wait for another one takes longer.
++static constexpr unsigned LocalLatency = 2;
++static constexpr unsigned L1Latency = 8;
++static constexpr unsigned AtomicLatency = 12;
++
++/// The latency of the part of the address map that \p Address belongs to.
++static unsigned getAddressLatency(uint32_t Address) {
++  static constexpr struct {
++    uint32_t First, Last;
++    unsigned Latency;
++  } Map[] = {
++      {0xffb00000, 0xffb01fff, LocalLatency}, // The core's own memory
++      {0xffb11000, 0xffb11fff, 4},            // TDMA-RISC
++      {0xffb12000, 0xffb13fff, 7},            // Tile control, interrupts
++      {0xffb20000, 0xffb7ffff, 7},            // NoC 0, NoC 1, NoC overlay
++      {0xffe00000, 0xffe00fff, 4},            // Registers of the scalar unit
++      {0xffe80000, 0xffeaffff, 3},            // PCBufs, TTSync, semaphores
++      {0xffec0000, 0xffec3fff, 3},            // Mailboxes
++      {0xffef0000, 0xffefffff, 4}, // Configuration of the coprocessor
++  };
++  for (const auto &Part : Map)
++    if (Address >= Part.First && Address <= Part.Last)
++      return Part.Latency;
++  // L1, the slow way to the memory of another core, and parts for which the
++  // document has no number.
++  return L1Latency;
++}
++
++/// The latency of a load from \p Object, which getUnderlyingObjects() found.
++static unsigned getObjectLatency(const Value *Object) {
++  if (isa<AllocaInst>(Object))
++    return LocalLatency;
++  // A section that the program names can be anywhere.
++  if (const auto *GV = dyn_cast<GlobalVariable>(Object))
++    return GV->hasSection() ? L1Latency : LocalLatency;
++  if (Operator::getOpcode(Object) != Instruction::IntToPtr)
++    return L1Latency;
++  // An address in the program's text, or an index into a part of the map that
++  // starts there. A small number is an offset from an address that is not
++  // known.
++  const Value *Address = cast<Operator>(Object)->getOperand(0);
++  if (Operator::getOpcode(Address) == Instruction::Add ||
++      Operator::getOpcode(Address) == Instruction::Or)
++    Address = cast<Operator>(Address)->getOperand(1);
++  const auto *C = dyn_cast<ConstantInt>(Address);
++  return C ? getAddressLatency(C->getZExtValue()) : L1Latency;
++}
++
++static unsigned getMemoryLatency(const MachineMemOperand &MO) {
++  // The stack, or a table that the compiler has made.
++  if (MO.getPseudoValue())
++    return LocalLatency;
++  const Value *Pointer = MO.getValue();
++  if (!Pointer)
++    return L1Latency;
++  SmallVector<const Value *, 4> Objects;
++  getUnderlyingObjects(Pointer, Objects);
++  unsigned Latency = 0;
++  for (const Value *Object : Objects)
++    Latency = std::max(Latency, getObjectLatency(Object));
++  return Latency;
++}
++
++std::optional<unsigned> RISCVTensix::getLoadLatency(const MachineInstr &MI) {
++  switch (MI.getOpcode()) {
++  case RISCV::LB:
++  case RISCV::LBU:
++  case RISCV::LH:
++  case RISCV::LHU:
++  case RISCV::LW:
++    break;
++  default:
++    // Atomic instructions work in L1 only. Vector instructions and assembly
++    // have their own rules.
++    if (MI.mayLoad() && MI.mayStore() &&
++        any_of(MI.memoperands(),
++               [](const MachineMemOperand *MO) { return MO->isAtomic(); }))
++      return AtomicLatency;
++    return std::nullopt;
++  }
++  if (MI.memoperands_empty())
++    return L1Latency;
++  unsigned Latency = 0;
++  for (const MachineMemOperand *MO : MI.memoperands())
++    Latency = std::max(Latency, getMemoryLatency(*MO));
++  return Latency;
++}

@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "same_lines",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/same_lines/run.py --card --tries 2000000 --only b084_8,b084_2,p083,p084",
+ "seed": 1,
+ "started": "2026-12-28T15:58:57Z",
+ "seconds": 46.7,
+ "counts": {
+  "pairs": 2,
+  "pairs_never_wrong": 2,
+  "cases": 32,
+  "cases_wrong": 0,
+  "planted_pairs": 4,
+  "planted_pairs_seen_wrong": 4,
+  "asked": 0,
+  "asked_wrong": 0,
+  "pairs_that_cannot_be_seen": 0,
+  "tries_for_each_case": 4000000
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-083",
+  "HAZ-084"
+ ],
+ "repo": {
+  "commit": "553ac56f39ce1d6ed1f2a559e2ee6efdcd6fa489",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 12
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "never wrong: HAZ-084 0x4500013c 0xb01e0019, HAZ-084 0x45ffff38 0xb01c0019. Bits on the card: word 0x19 holds 0xffff, cfg_defines.h names 0xffff; word 0x4c holds 0xffffffff, cfg_defines.h names 0xffffffff; word 0x4d holds 0xffffffff, cfg_defines.h names 0xffffffff",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "same_lines-20261228T155857Z-card-553ac56.log",
+  "sha256": "f234d0e721f135d6b5d08be4d58e0922c167f69f478b6f18984292ad13c69091",
+  "bytes": 7159
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

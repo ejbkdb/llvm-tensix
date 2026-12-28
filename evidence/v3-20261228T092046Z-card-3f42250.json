@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name rowmask-1 --kind v3 --check v3 -- checks/v3/run.py checks/hw/rowmask --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --expect checks/hw/rowmask/expect.py --seed 1",
+ "seed": null,
+ "started": "2026-12-28T09:20:46Z",
+ "seconds": 2.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL no_sfpencc (seed 1): 8 lanes differ, first dst_reg[32] lane 0: GCC 406d0822 (3.70362), under test 406d0823 (3.70362)",
+  "FAIL no_sfpencc: GCC: 8 lanes are not what the program means, first dst_reg[32] lane 0: got 406d0822 (3.70362), want 406d0823 (3.70362)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/v3/run.py checks/hw/rowmask --card --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --expect checks/hw/rowmask/expect.py --seed 1\nThe host before it: 126 GB of memory free, load 73.32 85.22 108.76\nIts summary: V3: 2 of 3 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 FAIL in 1 s (0 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T092046Z-card-3f42250.log",
+  "sha256": "ec53dbe4fb1fe571cfdd6b0245ae63940c93da92a943d68ffc61bf81d7d752cd",
+  "bytes": 867
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

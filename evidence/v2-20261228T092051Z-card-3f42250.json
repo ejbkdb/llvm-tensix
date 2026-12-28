@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "v2",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v2-notrun-2 --kind v2 --check v2 -v work/ref/gcc-src/gcc/testsuite:/ref/gcc-tests:ro -- bash -c 'checks/hw/gate.sh work/out/HW/v2-gate-e797-notrun-2 work/out/HW/clang-tensix-e79706929/bin/clang++ objects:HAZ-030 && exec checks/v2/run.py --cc work/out/HW/v2-gate-e797-notrun-2/clang++ --mode llvm --part lanes --card --seed 2 --not-run only'",
+ "seed": null,
+ "started": "2026-12-28T09:20:51Z",
+ "seconds": 3.6,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 0
+ },
+ "failures": [
+  "exit code 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/v2-gate-e797-notrun-2 work/out/HW/clang-tensix-e79706929/bin/clang++ objects:HAZ-030 && exec checks/v2/run.py --cc work/out/HW/v2-gate-e797-notrun-2/clang++ --mode llvm --part lanes --card --seed 2 --not-run only\nThe host before it: 126 GB of memory free, load 73.32 85.22 108.76\nIts summary: V2: accept: 115 of 116 tests as they say: 106 to accept, 10 to reject. 1 accepted by decision: attr-1 | V2 FAIL: the V3 runner stopped: | V3 FAIL: no programs in /tmp/v2-o87zu0d_/programs\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v2-20261228T092051Z-card-3f42250.log",
+  "sha256": "3ad1cb8e7215fcedb0105ccd140ef4bf9d15a02f28c832b5ff2b85ad92f9e8f2",
+  "bytes": 406
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

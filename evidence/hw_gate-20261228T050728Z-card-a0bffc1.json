@@ -1,0 +1,58 @@
+{
+ "format": 2,
+ "check": "hw_gate",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/gated.py --cc work/out/HW/clang-b2-7a7ab88a8/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-7a7-reader-loop-150 --target card --notes 'only the reader from LLVM, the rest from GCC. Options: -riscv-tt-inlinehint-loop-threshold=150. Load of the host at the start: 102.56' -- checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels 'k22*' --procs ncrisc",
+ "seed": null,
+ "started": "2026-12-28T05:07:28Z",
+ "seconds": 283.1,
+ "counts": {
+  "programs": 3,
+  "certain_findings": 0,
+  "possible_findings": 0,
+  "programs_of_gcc": 14,
+  "certain_findings_in_gccs": 0,
+  "possible_findings_in_gccs": 106
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a0bffc158a6a6ce0ec3c5dd0d2623e81bab8afd7",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "7a7ab88a82644fa25b378dee4e55292be38ce3eb",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-b2-7a7ab88a8/bin/clang++",
+   "sha256": "45dfe3cfc461f94b41a8b186d9ef17101fa3606162c08cd3e265d112e3fc1cac",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The check: checks/v6/run.py --tbd /tbd --runs 3 --mode resident --kernels k22* --procs ncrisc. only the reader from LLVM, the rest from GCC. Options: -riscv-tt-inlinehint-loop-threshold=150. Load of the host at the start: 102.56",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hw_gate-20261228T050728Z-card-a0bffc1.log",
+  "sha256": "eb2d8c5ebfcc162141ff983d32c655bb244896361551746d4ba108d46c3e68ab",
+  "bytes": 10061
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "format": 1,
+ "check": "v3",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/run.py checks/K1/multiply --expect checks/K1/multiply/expect.py --cc work/llvm/MAIN/build/bin/clang++ --seed 1798419722",
+ "seed": 1798419722,
+ "started": "2026-12-28T01:02:03Z",
+ "seconds": 1.0,
+ "counts": {
+  "programs": 1,
+  "agree": 1
+ },
+ "failures": [],
+ "ids": [
+  "BLT-sfpload",
+  "BLT-sfpmul",
+  "BLT-sfpstore",
+  "INS-SFPLOAD",
+  "INS-SFPMUL",
+  "INS-SFPSTORE"
+ ],
+ "repo": {
+  "commit": "429c7a79d8fed5859f9f543edce86fc549b5c521",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "72df6accc76d966d1baafd0bd9915b7fd223cd88",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "562fe22c5032c9d0a9f6623ff5e24c46a62c501043db9e280b84e31f042a51f7",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3-20261228T010203Z-simulator-429c7a7.log",
+  "sha256": "a8726a1ad66c42f8fbaac2d1902398c619aa2e0cc1df5a69eff5ba9018abd862",
+  "bytes": 163
+ },
+ "missing": {}
+}

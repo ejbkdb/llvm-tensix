@@ -1,0 +1,67 @@
+{
+ "format": 2,
+ "check": "s2.merge_values",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/S2/merge_values.py",
+ "seed": "1",
+ "started": "2026-12-28T16:48:18Z",
+ "seconds": 44.3,
+ "counts": {
+  "rules": 16,
+  "as the spec says": 16,
+  "inputs": 21856
+ },
+ "failures": [],
+ "ids": [
+  "MRG-006",
+  "MRG-007",
+  "MRG-011",
+  "MRG-012",
+  "MRG-013",
+  "MRG-014",
+  "MRG-015",
+  "MRG-016",
+  "MRG-017",
+  "MRG-018",
+  "MRG-019",
+  "MRG-020",
+  "MRG-021",
+  "MRG-022",
+  "MRG-023",
+  "MRG-106"
+ ],
+ "repo": {
+  "commit": "694835845291264349a119123cd05cc2ef7686ea",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 686
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "s2.merge_values-20261228T164818Z-simulator-6948358.log",
+  "sha256": "3e91113752b7936d8051580d1d742a42cb1a62cd08a60831dc0432e83ecbd034",
+  "bytes": 93
+ },
+ "missing": {}
+}

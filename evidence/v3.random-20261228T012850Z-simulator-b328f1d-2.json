@@ -1,0 +1,44 @@
+{
+ "format": 1,
+ "check": "v3.random",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/gen/run.py --ir --cc work/llvm/MAIN/build/bin/clang++ --count 1500 --seed 771202",
+ "seed": null,
+ "started": "2026-12-28T01:28:50Z",
+ "seconds": 90.8,
+ "counts": {},
+ "failures": [
+  "the check ended before it reported a result"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "b328f1dd6fc6b98771d73186a5b9253b9b3de575",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "878431ed95333508b8dc9f4a724b7be66eeed297",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.random-20261228T012850Z-simulator-b328f1d-2.log",
+  "sha256": "46a02cb434466a137497824fab0a4562d790f466ca542e4bc421bc07d6d6c6df",
+  "bytes": 3614
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

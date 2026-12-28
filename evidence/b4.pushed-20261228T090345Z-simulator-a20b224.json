@@ -1,0 +1,56 @@
+{
+ "format": 2,
+ "check": "b4.pushed",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/B4/pushed.py --cc work/llvm/MAIN/build/bin/clang++ --count 2000 --seed 911205",
+ "seed": 911205,
+ "started": "2026-12-28T09:03:45Z",
+ "seconds": 136.6,
+ "counts": {
+  "programs": 2004,
+  "passed": 1638,
+  "refused for registers": 357,
+  "refused by GCC": 9,
+  "wrong with GCC": 366
+ },
+ "failures": [],
+ "ids": [
+  "MSK-001",
+  "MSK-002",
+  "MSK-062"
+ ],
+ "repo": {
+  "commit": "a20b224c69309cabf9af4007bbaabead4cbd22ef",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "e79706929f1b668a5b8df7c69b8c6592824f4e45",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "1496deda715b23c04795e2386cf3013155d8e843090fca690554b856e84f2764",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1647
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "b4.pushed-20261228T090345Z-simulator-a20b224.log",
+  "sha256": "a4fbf4b4c27a8506f7f1c659b23a20b1f2e2e4c15ed52c8fe611bb4047a9d82f",
+  "bytes": 903
+ },
+ "missing": {}
+}

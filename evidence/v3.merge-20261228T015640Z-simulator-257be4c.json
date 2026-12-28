@@ -1,0 +1,49 @@
+{
+ "format": 1,
+ "check": "v3.merge",
+ "result": "pass",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/test_merge.py --count 1500 --seed 3 --late ../../out/T1/tmp/late.py",
+ "seed": 3,
+ "started": "2026-12-28T01:56:40Z",
+ "seconds": 146.7,
+ "counts": {
+  "cases": 9,
+  "random programs per kind": 1500
+ },
+ "failures": [],
+ "ids": [
+  "MRG-003",
+  "MRG-007",
+  "MRG-017",
+  "MRG-020",
+  "MRG-023"
+ ],
+ "repo": {
+  "commit": "257be4c6e5cdda51ede576366f0303ac4d6cd191",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2096f8f78efdfdc0ee2b9fd9565bfd86c1f1b259",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.merge-20261228T015640Z-simulator-257be4c.log",
+  "sha256": "54b4f5a8ad260f9984f611f83c2a94468512537b4d6d377673348aa16d654beb",
+  "bytes": 1555
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used"
+ }
+}

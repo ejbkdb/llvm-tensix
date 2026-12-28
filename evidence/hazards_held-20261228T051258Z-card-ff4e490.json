@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "hazards_held",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name held --check hazards_held --kind nop --first 900 -- checks/hw/hazards/held.py --card",
+ "seed": null,
+ "started": "2026-12-28T05:12:58Z",
+ "seconds": 5.5,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 6
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "ff4e49037b1451e0b7f9771d46f3208bc56b8810",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/hazards/held.py --card\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_held-20261228T051258Z-card-ff4e490.log",
+  "sha256": "5620abe96312120d028e32ebfbda21999d764cfc0ef285eac1c2592ed56386cd",
+  "bytes": 4894
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

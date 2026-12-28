@@ -1,0 +1,50 @@
+{
+ "format": 2,
+ "check": "s1.test_judge",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/hazards/test_judge.py",
+ "seed": null,
+ "started": "2026-12-28T18:28:52Z",
+ "seconds": 49.6,
+ "counts": {
+  "cases": 69
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-011",
+  "HAZ-047",
+  "HAZ-059"
+ ],
+ "repo": {
+  "commit": "a73faafdd879e765c855b2d2e3b53395f3e1a5bb",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "Shows whose a missing wait is taken to be, not that the hazard is real.",
+ "log": {
+  "name": "s1.test_judge-20261228T182852Z-none-a73faaf.log",
+  "sha256": "a56d2add22f13e2d7867dd7d4874a9a2530dadd905f883641cbbceec6312c2d0",
+  "bytes": 3520
+ },
+ "missing": {
+  "compilers.reference.named_in_binaries": "the check read no compiler name from a binary",
+  "seed": "the check gave no seed"
+ }
+}

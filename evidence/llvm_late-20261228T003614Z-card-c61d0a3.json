@@ -1,0 +1,65 @@
+{
+ "format": 1,
+ "check": "llvm_late",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/late/run.py --card --cc work/out/HW/clang-k1/bin/clang++ --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T00:36:14Z",
+ "seconds": 1.9,
+ "counts": {
+  "words": 448,
+  "wrong_without_the_wait": 0,
+  "wrong_with_it": 0,
+  "not_as_late_py_says": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009"
+ ],
+ "repo": {
+  "commit": "c61d0a3de18b3c1e9a09d2c651ee3d2c06846216",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "2096f8f78efdfdc0ee2b9fd9565bfd86c1f1b259",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-k1/bin/clang++",
+   "sha256": "3df7cb1feed7d0eeb85f15f688baed43587ce109f6f1a9666ccdba0d5073339a",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "llvm_late-20261228T003614Z-card-c61d0a3.log",
+  "sha256": "b441d83e14434d4a379ec233d3df116f17a78817ee1afb3f1b48e67fbbde613e",
+  "bytes": 932
+ },
+ "missing": {
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "llvm.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

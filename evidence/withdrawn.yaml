@@ -1,0 +1,450 @@
+# Runs that no longer count. Their files stay unchanged. How this works: README.md, "Withdrawing a run".
+- file: v1-20261227T213306Z-none-898d3f4.json
+  date: 2026-12-27
+  reason: >
+    It names INS-SFP_STOCH_RND, an ID that does not exist. The entry is INS-SFPSTOCHRND. V1 took the name from Tenstorrent's
+    table instead of from spec/instructions.yaml. The comparison itself is not in doubt, only the ID it was recorded under.
+  replaced_by: null
+- file: v3.planted-20261227T221138Z-simulator-69655b4.json
+  date: 2026-12-27
+  reason: >
+    It counts too many planted faults as found. Programs that differ from their meaning only through GCC's merging of multiplies and adds were
+    counted as found faults. T1 counted again for the same run: 1,225 of 1,280 found, not 1,273 of 1,325.
+  replaced_by: null
+- file: v1-20261228T000601Z-none-475f96a.json
+  date: 2026-12-27
+  reason: >
+    It does not say which compiler was tested. V1 only assembled, and an assembled file does not name its compiler. V1 now also compiles one
+    variable and reads the name from there. The comparison itself is not in doubt.
+  replaced_by: null
+- file: v1-20261228T000955Z-none-afd1f67.json
+  date: 2026-12-27
+  reason: >
+    It does not say which compiler was tested. V1 only assembled, and an assembled file does not name its compiler. V1 now also compiles one
+    variable and reads the name from there. The comparison itself is not in doubt.
+  replaced_by: null
+- file: hazards_lasting-20261228T001415Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001418Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001420Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001423Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001426Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001429Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001431Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001434Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001437Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001443Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001445Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001448Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001454Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001502Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001505Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001508Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001511Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001514Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001516Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001519Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It shows nothing about HAZ-067. The test found no lane in which a difference could show (can_show 0), so neither the case with
+    the wait nor the one without it was tried. checks/hw/hazards/lasting.py took that for "went wrong" and printed PASS for the
+    cases without the wait. This record says fail, which is right. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001522Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001527Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001613Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001803Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T001849Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T002040Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T002126Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T002133Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T002219Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: hazards_lasting-20261228T002305Z-card-bada325.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but nothing went wrong: the log shows a pass. The script counted only faults and not what it had looked at, so
+    all counts were 0, and the evidence library rightly refuses a pass without a count. The script now counts the right values it
+    saw. Found by HW.
+  replaced_by: null
+- file: v3.random-20261228T012850Z-simulator-b328f1d.json
+  date: 2026-12-27
+  reason: >
+    The command asks for conditions, but the programs had none: run.py ignored --conditions together with --ir. The results are right for
+    programs without conditions. Such a call is an error now. Found by B3.
+- file: hazards_vector-20261228T011653Z-card-5750e37.json
+  date: 2026-12-27
+  reason: >
+    It says pass for HAZ-066, but it never looked at SrcA. The unpack's output address was 0 and not 4 * 16, so the rows of SrcA that were
+    read were not the ones written. Only the result in Dst could show a loss. The check now fails if one of several results shows nothing. Found by HW.
+  replaced_by: null
+- file: hazards_vector-20261228T013129Z-card-936cfc0.json
+  date: 2026-12-27
+  reason: >
+    It ran on a damaged core. The run before it, HAZ-066, left the banks of SrcA out of step, and the health program that followed failed. So neither
+    its pass for HAZ-040, 043 and 044 nor its one wrong try for HAZ-043 counts. Repeated after a reset. Found by HW.
+  replaced_by: null
+- file: drawn_prepare-20261228T014025Z-simulator-ecb4496.json
+  date: 2026-12-27
+  reason: >
+    It says fail, but the compiler is right. The reference was GCC with its joining into multiply-add switched off, and this compiler joins as GCC's default does
+    (ADR-016). Against GCC's default the same 1,000 programs are equal in every word. Found by HW.
+  replaced_by: null
+- file: v5-20261228T015658Z-none-68e1a22.json
+  date: 2026-12-27
+  reason: >
+    The loader step stopped before tt-metal's loader packs a kernel, and packing is what refuses absolute addresses. Three dispatch kernels in each of the two model sets
+    have them, in jump tables, so the real loader refuses 6 of these programs. Building and linking stay shown by the log. Found by HW on the card.
+  replaced_by: null
+- file: v5-20261228T021356Z-none-166d588.json
+  date: 2026-12-27
+  reason: >
+    The same incomplete loader step as in v5-20261228T015658Z.
+  replaced_by: null
+- file: v5-20261228T023048Z-none-6ea24df.json
+  date: 2026-12-27
+  reason: >
+    The same incomplete loader step as in v5-20261228T015658Z. Found by D1.
+  replaced_by: null
+- file: hazards_increment-20261228T051214Z-card-9975ba7.json
+  date: 2026-12-27
+  reason: >
+    It names HAZ-013. The pair, SFPMAD and then the SFPSHFT2 that rotates a row, is HAZ-011. The result is not in doubt. Found by HW, and by the integrator.
+  replaced_by: gcc_increment-20261228T051957Z-card-cab9b81.json
+- file: hazards_increment-20261228T050442Z-simulator-9975ba7.json
+  date: 2026-12-27
+  reason: >
+    The same wrong ID. The failure was the script's own: dst_reg += -1 does not take the counter back, because INCRWC reads the operand without a sign.
+  replaced_by: null
+- file: v6-20261228T074047Z-card-56f98ec.json
+  date: 2026-12-28
+  reason: >
+    No program ran. checks/v6/run.py ended after 2 seconds with a syntax error: a backslash inside an f-string, which the container's Python 3.10 refuses. It says
+    nothing about the compiler. Repaired in 1625354. Found by HW.
+  replaced_by: v6-20261228T074114Z-card-1625354.json
+- file: hw_gate-20261228T074048Z-card-56f98ec.json
+  date: 2026-12-28
+  reason: >
+    The gate's record of the same start. No program was built, so none was judged. Found by HW.
+  replaced_by: hw_gate-20261228T074116Z-card-1625354.json
+- file: v2-20261228T085132Z-none-c27b0ae.json
+  date: 2026-12-28
+  reason: >
+    No test ran. The integrator started the check in a container that does not see GCC's tests, so it stopped with "0 tests found". It says nothing about the compiler.
+  replaced_by: v2-20261228T085426Z-none-c27b0ae.json
+- file: v2-20261228T085132Z-none-c27b0ae-2.json
+  date: 2026-12-28
+  reason: >
+    No test ran. The integrator started the check in a container that does not see GCC's tests, so it stopped with "0 tests found". It says nothing about the compiler.
+  replaced_by: v2-20261228T085426Z-none-c27b0ae-2.json
+- file: v2-20261228T091635Z-card-bbee514.json
+  date: 2026-12-28
+  reason: >
+    V2 ended with a TypeError before it reported a result. The gate refused some objects for HAZ-030, because V2's frame waits by the clock after it writes the seed and the checker cannot follow that. Repeated by HW with that row left out.
+  replaced_by: null
+- file: v2-20261228T091636Z-card-bbee514.json
+  date: 2026-12-28
+  reason: >
+    V2 ended with a TypeError before it reported a result. The gate refused some objects for HAZ-030, because V2's frame waits by the clock after it writes the seed and the checker cannot follow that. Repeated by HW with that row left out.
+  replaced_by: null
+- file: v2-20261228T091648Z-card-bbee514.json
+  date: 2026-12-28
+  reason: >
+    V2 ended with a TypeError before it reported a result. The gate refused some objects for HAZ-030, because V2's frame waits by the clock after it writes the seed and the checker cannot follow that. Repeated by HW with that row left out.
+  replaced_by: null
+- file: v2-20261228T091648Z-card-bbee514-2.json
+  date: 2026-12-28
+  reason: >
+    V2 ended with a TypeError before it reported a result. The gate refused some objects for HAZ-030, because V2's frame waits by the clock after it writes the seed and the checker cannot follow that. Repeated by HW with that row left out.
+  replaced_by: null
+- file: v2-20261228T091701Z-card-bbee514.json
+  date: 2026-12-28
+  reason: >
+    V2 ended with a TypeError before it reported a result. The gate refused some objects for HAZ-030, because V2's frame waits by the clock after it writes the seed and the checker cannot follow that. Repeated by HW with that row left out.
+  replaced_by: null
+- file: v2-20261228T091701Z-card-bbee514-2.json
+  date: 2026-12-28
+  reason: >
+    V2 ended with a TypeError before it reported a result. The gate refused some objects for HAZ-030, because V2's frame waits by the clock after it writes the seed and the checker cannot follow that. Repeated by HW with that row left out.
+  replaced_by: null
+- file: v2-20261228T092038Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092039Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092040Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092041Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092049Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092050Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092051Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092052Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092101Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092101Z-card-3f42250-2.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092103Z-card-3f42250.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v2-20261228T092103Z-card-3f42250-2.json
+  date: 2026-12-28
+  reason: >
+    A checker's verdict was missing for every object: the job did not name llvm-symbolizer, and none lies beside the compiler. So the gate refused all of them and no program ran. Repeated by HW with it.
+  replaced_by: null
+- file: v4a-20261228T101613Z-card-15774ac.json
+  date: 2026-12-28
+  reason: >
+    Stopped by HW after three minutes. The build ran out of the container's memory: 41 workers of pytest died in 13 files, and their tests count as failed. Runs again with fewer links and judged programs at a time.
+  replaced_by: null
+- file: v3-20261228T102559Z-card-9a3bdab.json
+  date: 2026-12-28
+  reason: >
+    The expectation was wrong: it did not know that a store as F32 makes a denormal zero (SFPSTORE.md), so lanes of alone.cc and program.cc with a denormal counted as faults. Both compilers gave the 0 that the chip gives.
+  replaced_by: v3-20261228T102933Z-card-2b339a3.json
+- file: v3-20261228T102600Z-card-9a3bdab.json
+  date: 2026-12-28
+  reason: >
+    The expectation was wrong: it did not know that a store as F32 makes a denormal zero (SFPSTORE.md), so lanes of alone.cc and program.cc with a denormal counted as faults. Both compilers gave the 0 that the chip gives.
+  replaced_by: v3-20261228T102934Z-card-2b339a3.json
+- file: v3-20261228T102603Z-card-9a3bdab.json
+  date: 2026-12-28
+  reason: >
+    The expectation was wrong: it did not know that a store as F32 makes a denormal zero (SFPSTORE.md), so lanes of alone.cc and program.cc with a denormal counted as faults. Both compilers gave the 0 that the chip gives.
+  replaced_by: v3-20261228T102936Z-card-2b339a3.json
+- file: v3-20261228T102603Z-card-9a3bdab-2.json
+  date: 2026-12-28
+  reason: >
+    The expectation was wrong: it did not know that a store as F32 makes a denormal zero (SFPSTORE.md), so lanes of alone.cc and program.cc with a denormal counted as faults. Both compilers gave the 0 that the chip gives.
+  replaced_by: v3-20261228T102937Z-card-2b339a3.json
+- file: v3-20261228T102605Z-card-9a3bdab.json
+  date: 2026-12-28
+  reason: >
+    The expectation was wrong: it did not know that a store as F32 makes a denormal zero (SFPSTORE.md), so lanes of alone.cc and program.cc with a denormal counted as faults. Both compilers gave the 0 that the chip gives.
+  replaced_by: v3-20261228T102939Z-card-2b339a3.json
+- file: v3-20261228T102606Z-card-9a3bdab.json
+  date: 2026-12-28
+  reason: >
+    The expectation was wrong: it did not know that a store as F32 makes a denormal zero (SFPSTORE.md), so lanes of alone.cc and program.cc with a denormal counted as faults. Both compilers gave the 0 that the chip gives.
+  replaced_by: v3-20261228T102940Z-card-2b339a3.json
+- file: v4a-20261228T102942Z-card-2b339a3.json
+  date: 2026-12-28
+  reason: >
+    Stopped by HW after two minutes: the gate took so long for each program that the card would have waited for hours. Repeated with a gate that reads only the one program of GCC that it needs.
+  replaced_by: v4a-20261228T103241Z-card-144a222.json
+- file: hw_v4a_ran-20261228T114032Z-card-2c1d203.json
+  date: 2026-12-28
+  reason: >
+    The count said 252 refused. 4 of these do not link: their math program is too large, and the harness showed only the refusal of another program. Counted again with four numbers.
+  replaced_by: hw_v4a_ran-20261228T121628Z-card-b4ed3e9.json
+- file: v7_speed-20261228T122421Z-card-632fe69.json
+  date: 2026-12-28
+  reason: >
+    Its speed is not usable. The container had 32 processors' worth of time and saw 256, so the kernel stopped the server for parts of each 100 ms. With 16 users it was up to five times too slow.
+  replaced_by: v7_speed-20261228T134035Z-card-d2e743a.json
+- file: v7_speed-20261228T125422Z-card-632fe69.json
+  date: 2026-12-28
+  reason: >
+    The same as v7_speed-20261228T122421Z. Here it was counted: stopped in about 98 % of the periods while 16 users asked.
+  replaced_by: v7_speed-20261228T134035Z-card-d2e743a.json

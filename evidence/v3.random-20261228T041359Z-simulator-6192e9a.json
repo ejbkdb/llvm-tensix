@@ -1,0 +1,120 @@
+{
+ "format": 2,
+ "check": "v3.random",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/gen/run.py --cc work/llvm/MAIN/build/bin/clang++ --ir --live 7 --count 3000 --seed 771703 --shrink 0",
+ "seed": 771703,
+ "started": "2026-12-28T04:13:59Z",
+ "seconds": 58.7,
+ "counts": {
+  "programs": 3000,
+  "passed": 2996,
+  "inputs per program": 4,
+  "explained by merging": 292,
+  "refused by GCC or not in the simulator": 176,
+  "mask model agrees": 2996,
+  "with a condition": 0,
+  "greatest depth of conditions": 0,
+  "with an operation under a condition": 0,
+  "with a float multiply or add under a condition": 0,
+  "with a product of two constants in a sum": 299,
+  "with vFloat x = a * b; x = x + c": 1606
+ },
+ "failures": [
+  "ir_l7_d6_e35c3b9ad745: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l7_d6_1536b8992d15: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l7_d6_63b67d840e40: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l7_d6_3699700e311a: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th"
+ ],
+ "ids": [
+  "BLT-sfpabs",
+  "BLT-sfpadd",
+  "BLT-sfpand",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcast",
+  "BLT-sfpiadd_v",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfplz",
+  "BLT-sfpmov",
+  "BLT-sfpmul",
+  "BLT-sfpnot",
+  "BLT-sfpor",
+  "BLT-sfpshft_i",
+  "BLT-sfpstore",
+  "BLT-sfpxor",
+  "INS-SFPABS",
+  "INS-SFPADD",
+  "INS-SFPADDI",
+  "INS-SFPAND",
+  "INS-SFPCAST",
+  "INS-SFPIADD",
+  "INS-SFPLOAD",
+  "INS-SFPLOADI",
+  "INS-SFPLZ",
+  "INS-SFPMAD",
+  "INS-SFPMOV",
+  "INS-SFPMUL",
+  "INS-SFPMULI",
+  "INS-SFPNOP",
+  "INS-SFPNOT",
+  "INS-SFPOR",
+  "INS-SFPSHFT",
+  "INS-SFPSTORE",
+  "INS-SFPXOR",
+  "MRG-003",
+  "MRG-006",
+  "MRG-007",
+  "MRG-012",
+  "MRG-014",
+  "MRG-015",
+  "MRG-016",
+  "MRG-017",
+  "MRG-019",
+  "MRG-020",
+  "MRG-023",
+  "MSK-040",
+  "MSK-047"
+ ],
+ "repo": {
+  "commit": "6192e9a0eadb90f7797d57dfae4af0a04700b20a",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "a4755ced3a13305f65f2149e5de7f85250db55c9",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3083
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "e4e0e193468a3b569cdad9837eb5229e5db5017d7b41eca365b6255e3c5862b1",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 3223
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.random-20261228T041359Z-simulator-6192e9a.log",
+  "sha256": "86f64c7ff1770976d94b04285772f9ad383a1342bd419e85f9d502b54229e10a",
+  "bytes": 5338
+ },
+ "missing": {}
+}

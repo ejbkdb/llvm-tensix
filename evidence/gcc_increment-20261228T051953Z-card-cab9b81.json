@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "gcc_increment",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name increment-gcc --kind v3 --check gcc_increment --first 300 -- checks/hw/increment/run.py --card",
+ "seed": null,
+ "started": "2026-12-28T05:19:53Z",
+ "seconds": 12.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 9
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "cab9b8119906380dfd4215c646ffc8270618a0a0",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/increment/run.py --card\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "gcc_increment-20261228T051953Z-card-cab9b81.log",
+  "sha256": "e4e9f8e4c0f6cb81423381e1cdabbe0a5b2801135134c88511bc41379159a57e",
+  "bytes": 4223
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

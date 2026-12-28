@@ -1,0 +1,104 @@
+# Programs of V2's lanes part that GCC's own build cannot run on the simulator. Written by `run.py --not-run update`.
+# <program: test, function, number of the call> <kind> <what the simulator said>
+#   simulator  the simulator lacks an instruction mode. The hardware tester runs these: `run.py --part lanes --not-run only --card`
+#   undefined  not a valid program by itself: it breaks a rule of the chip, or records and replays instructions that are not there
+sfpi_arecip_14595_bh___ZN5expon3barEv__0 simulator tensix_sfparecip: instr_mod1=2
+sfpi_arecip_14595_bh___ZN5expon3barEv__1 simulator tensix_sfparecip: instr_mod1=2
+sfpi_arecip_14595_bh___ZN5expon3fooEv__0 simulator tensix_sfparecip: instr_mod1=2
+sfpi_arecip_14595_bh___ZN5expon3fooEv__1 simulator tensix_sfparecip: instr_mod1=2
+sfpi_arecip_14595_bh___ZN8negrecip3barEv__0 simulator tensix_sfparecip: instr_mod1=1
+sfpi_arecip_14595_bh___ZN8negrecip3barEv__1 simulator tensix_sfparecip: instr_mod1=1
+sfpi_arecip_14595_bh___ZN8negrecip3fooEv__0 simulator tensix_sfparecip: instr_mod1=1
+sfpi_arecip_14595_bh___ZN8negrecip3fooEv__1 simulator tensix_sfparecip: instr_mod1=1
+sfpi_cast_14599_1___Z4condv__0 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_cast_14599_1___Z4condv__1 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_cast_14599_1___Z7i2f_rnsv__0 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_cast_14599_1___Z7i2f_rnsv__1 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_conv_bh___Z3onev__0 simulator tensix_sfp_stoch_rnd: stochastic rounding is explicitly out of scope
+sfpi_conv_bh___Z3onev__1 simulator tensix_sfp_stoch_rnd: stochastic rounding is explicitly out of scope
+sfpi_conv_bh___Z5threev__0 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_conv_bh___Z5threev__1 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_conv_bh___Z9availablev__0 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_conv_bh___Z9availablev__1 simulator tensix_sfpcast: stochastic rounding is explicitly out of scope
+sfpi_dstreg_bh___Z4fourv__0 simulator tensix_sfpload: instr_mod0=8
+sfpi_dstreg_bh___Z4fourv__1 simulator tensix_sfpload: instr_mod0=8
+sfpi_layout_46394_bh___Z3onev__0 simulator tensix_sfpload: instr_mod0=9
+sfpi_layout_46394_bh___Z3onev__1 simulator tensix_sfpload: instr_mod0=9
+sfpi_layout_46394_bh___Z3twov__0 simulator tensix_sfpload: instr_mod0=9
+sfpi_layout_46394_bh___Z3twov__1 simulator tensix_sfpload: instr_mod0=9
+sfpi_load_store_26284_bh_1___Z8load_immILj8191EEvv__0 undefined tensix_decode_sfpload: invalid opcode bits set in inst=0x7033ffff
+sfpi_load_store_26284_bh_1___Z8load_immILj8191EEvv__1 undefined tensix_decode_sfpload: invalid opcode bits set in inst=0x7033ffff
+sfpi_load_store_26284_bh_1___Z9store_immILj8191EEvv__0 undefined tensix_decode_sfpstore: invalid opcode bits set in inst=0x7233ffff
+sfpi_load_store_26284_bh_1___Z9store_immILj8191EEvv__1 undefined tensix_decode_sfpstore: invalid opcode bits set in inst=0x7233ffff
+sfpi_lut_51346_bh___Z11LUT2_FP16_3v__0 simulator tensix_sfplutfp32: instr_mod1=14
+sfpi_lut_51346_bh___Z11LUT2_FP16_3v__1 simulator tensix_sfplutfp32: instr_mod1=14
+sfpi_lut_51346_bh___Z12LUT2_FP16_6bv__0 simulator tensix_sfplutfp32: instr_mod1=7
+sfpi_lut_51346_bh___Z12LUT2_FP16_6bv__1 simulator tensix_sfplutfp32: instr_mod1=7
+sfpi_lut_51346_bh___Z8LUT_SIGNv__0 simulator tensix_sfplut: instr_mod0=0
+sfpi_lut_51346_bh___Z8LUT_SIGNv__1 simulator tensix_sfplut: instr_mod0=0
+sfpi_lut_51346_bh___Z9LUT2_FP32v__0 simulator tensix_sfplutfp32: instr_mod1=4
+sfpi_lut_51346_bh___Z9LUT2_FP32v__1 simulator tensix_sfplutfp32: instr_mod1=4
+sfpi_min_max_48396_bh___Z9min_max_1v__0 simulator tensix_sfpswap: instr_mod1=5
+sfpi_min_max_48396_bh___Z9min_max_1v__1 simulator tensix_sfpswap: instr_mod1=5
+sfpi_min_max_48396_bh___Z9min_max_2v__0 simulator tensix_sfpswap: instr_mod1=5
+sfpi_min_max_48396_bh___Z9min_max_2v__1 simulator tensix_sfpswap: instr_mod1=5
+sfpi_min_max_57257_bh___Z9min_max_1v__0 simulator tensix_sfpswap: instr_mod1=5
+sfpi_min_max_57257_bh___Z9min_max_1v__1 simulator tensix_sfpswap: instr_mod1=5
+sfpi_replay_22101_bh___Z6recordv__0 undefined replay_expander: nested REPLAY instruction loaded inside a REPLAY buffer: inst=0x4050043
+sfpi_replay_22101_bh___Z6recordv__1 undefined replay_expander: nested REPLAY instruction loaded inside a REPLAY buffer: inst=0x4050043
+sfpi_replay_22101_bh___Z6replayv__0 undefined tensix_execute_inst: opcode=0x0
+sfpi_replay_22101_bh___Z6replayv__1 undefined tensix_execute_inst: opcode=0x0
+sfpi_replay_29538___Z6recordj__0 undefined replay_expander: len=0
+sfpi_replay_29538___Z6recordj__1 undefined replay_expander: nested REPLAY instruction loaded inside a REPLAY buffer: inst=0x4050013
+sfpi_replay_29538___Z6recordj__2 undefined replay_expander: start_idx=16 len=63 wraps
+sfpi_replay_29538___Z6recordj__3 undefined replay_expander: start_idx=16 len=55 wraps
+sfpi_replay_29538___Z6recordj__4 undefined replay_expander: nested REPLAY instruction loaded inside a REPLAY buffer: inst=0x40500e3
+sfpi_replay_29538___Z6recordj__5 undefined replay_expander: start_idx=16 len=42 wraps
+sfpi_replay_29538___Z6replayj__0 undefined replay_expander: len=0 (64 entries)
+sfpi_replay_29538___Z6replayj__1 undefined tensix_execute_inst: opcode=0x0
+sfpi_replay_29538___Z6replayj__2 undefined replay_expander: start_idx=16 len=63 wraps
+sfpi_replay_29538___Z6replayj__3 undefined replay_expander: start_idx=16 len=61 wraps
+sfpi_replay_29538___Z6replayj__4 undefined replay_expander: start_idx=16 len=28 wraps
+sfpi_replay_29538___Z6replayj__5 undefined replay_expander: start_idx=16 len=59 wraps
+sfpi_setman_bh___Z3foov__0 simulator tensix_sfpsetman: imm12_math=4095
+sfpi_setman_bh___Z3foov__1 simulator tensix_sfpsetman: imm12_math=4095
+tensix_dyn_bh___Z3fooj__0 simulator tensix_sfpshft2: instr_mod1=1
+tensix_dyn_bh___Z3fooj__1 simulator tensix_sfpshft2: instr_mod1=1
+tensix_dyn_bh___Z3fooj__2 simulator tensix_sfpshft2: instr_mod1=1
+tensix_dyn_bh___Z8stochrndj__0 simulator tensix_sfp_stoch_rnd: instr_mod1=12
+tensix_dyn_bh___Z8stochrndj__1 simulator tensix_sfp_stoch_rnd: instr_mod1=12
+tensix_dyn_bh___Z8stochrndj__2 simulator tensix_sfp_stoch_rnd: instr_mod1=12
+tensix_gtle_bh___ZN2le3barEv__0 simulator tensix_sfple: instr_mod1=9
+tensix_gtle_bh___ZN2le3barEv__1 simulator tensix_sfple: instr_mod1=9
+tensix_imm_combine_bh___Z3twov__0 simulator tensix_sfpsetman: imm12_math=4
+tensix_imm_combine_bh___Z3twov__1 simulator tensix_sfpsetman: imm12_math=4
+tensix_imm_combine_bh___Z4zerov__0 simulator tensix_sfpsetman: imm12_math=4
+tensix_imm_combine_bh___Z4zerov__1 simulator tensix_sfpsetman: imm12_math=4
+tensix_lut_35315_bh___Z3onev__0 simulator tensix_sfplut: instr_mod0=0
+tensix_lut_35315_bh___Z3onev__1 simulator tensix_sfplut: instr_mod0=0
+tensix_lut_35315_bh___Z4fourv__0 simulator tensix_sfplutfp32: instr_mod1=10
+tensix_lut_35315_bh___Z4fourv__1 simulator tensix_sfplutfp32: instr_mod1=10
+tensix_lut_35315_bh___Z5threev__0 simulator tensix_sfplutfp32: instr_mod1=10
+tensix_lut_35315_bh___Z5threev__1 simulator tensix_sfplutfp32: instr_mod1=10
+tensix_schedule_14591_bh___ZN3nop10mad_configEv__0 simulator tensix_sfpconfig: config_dest=0: l_regs[0]: lane[1] mismatch with lane[0]
+tensix_schedule_14591_bh___ZN3nop10mad_configEv__1 simulator tensix_sfpconfig: config_dest=0: l_regs[0]: lane[1] mismatch with lane[0]
+tensix_setexpmansgn_bh___ZN6setman5set_iEv__0 simulator tensix_sfpsetman: imm12_math=12
+tensix_setexpmansgn_bh___ZN6setman5set_iEv__1 simulator tensix_sfpsetman: imm12_math=12
+tensix_shft2_26462_bh___Z11subvec_copyv__0 simulator tensix_sfpshft2: instr_mod1=1
+tensix_shft2_26462_bh___Z11subvec_copyv__1 simulator tensix_sfpshft2: instr_mod1=1
+tensix_shft2_26462_bh___Z16subvec_shfl_copyv__0 simulator tensix_sfpshft2: instr_mod1=2
+tensix_shft2_26462_bh___Z16subvec_shfl_copyv__1 simulator tensix_sfpshft2: instr_mod1=2
+tensix_shft2_26462_bh___Z4copyv__0 simulator tensix_sfpshft2: instr_mod1=0
+tensix_shft2_26462_bh___Z4copyv__1 simulator tensix_sfpshft2: instr_mod1=0
+tensix_stochrnd_bh___Z3barv__0 simulator tensix_sfp_stoch_rnd: stochastic rounding is explicitly out of scope
+tensix_stochrnd_bh___Z3barv__1 simulator tensix_sfp_stoch_rnd: stochastic rounding is explicitly out of scope
+tensix_stochrnd_bh___Z3foov__0 simulator tensix_sfp_stoch_rnd: stochastic rounding is explicitly out of scope
+tensix_stochrnd_bh___Z3foov__1 simulator tensix_sfp_stoch_rnd: stochastic rounding is explicitly out of scope
+tensix_synth_1_bh___Z3onev__1 simulator tensix_sfpload: dest_reg_addr=5
+tensix_synth_1_bh___Z3twov__0 simulator tensix_sfpload: dest_reg_addr=7
+tensix_ttinsn_bh___Z3fooj__0 undefined tensix_decode_mova2d: invalid opcode bits set in inst=0x12345678
+tensix_ttinsn_bh___Z3fooj__1 undefined tensix_decode_mova2d: invalid opcode bits set in inst=0x12345678
+tensix_ttinsn_bh___Z3fooj__2 undefined tensix_decode_mova2d: invalid opcode bits set in inst=0x12345678
+tensix_ttinsn_bh___Z3fooj__3 undefined tensix_decode_mova2d: invalid opcode bits set in inst=0x12345678
+tensix_ttinsn_bh___Z3fooj__4 undefined tensix_decode_mova2d: invalid opcode bits set in inst=0x12345678
+tensix_ttinsn_bh___Z3fooj__5 undefined tensix_decode_mova2d: invalid opcode bits set in inst=0x12345678

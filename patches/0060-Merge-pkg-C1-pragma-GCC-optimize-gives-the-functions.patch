@@ -1,0 +1,402 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 05:47:00 -0700
+Subject: [PATCH] Merge pkg/C1: #pragma GCC optimize gives the functions behind it a level, and unrolling asks for it
+
+- [C1] [clang] #pragma GCC optimize gives the functions behind it a level
+- [C1] [RISCV] A function with a lower level of its own is unrolled as at that level
+- [C1] The test of the level of a function parses: combine/unroll-level.ll passes
+- [C1] [RISCV] At -O3 a loop with Tensix instructions is unrolled only while the function stays small
+- [C1] Revert "At -O3 a loop with Tensix instructions is unrolled only while the function stays small"
+---
+diff --git a/clang/docs/ReleaseNotes.md b/clang/docs/ReleaseNotes.md
+index da939d01c361..bcd479f10f32 100644
+--- a/clang/docs/ReleaseNotes.md
++++ b/clang/docs/ReleaseNotes.md
+@@ -593,6 +593,8 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
+ 
+ - Added GCC's `optimize` attribute. It accepts optimization levels, such as
+   `__attribute__((optimize("Os")))`, and ignores other options with a warning.
++  `#pragma GCC optimize`, `push_options`, `pop_options` and `reset_options` do
++  the same for the functions behind them.
+ 
+ - Clang now supports `[[gnu::structural_type]]`
+   (and `__attribute__((structural_type))`), which exempt a class from the C++20
+diff --git a/clang/include/clang/Basic/Attr.td b/clang/include/clang/Basic/Attr.td
+index cd2b97f639af..3a63276c54bb 100644
+--- a/clang/include/clang/Basic/Attr.td
++++ b/clang/include/clang/Basic/Attr.td
+@@ -3096,6 +3096,15 @@ def Optimize : InheritableAttr {
+           Result = K;
+       return Result;
+     }
++    /// Returns the number of the last level for speed, or 0 if it has none.
++    static unsigned getSpeed(const Expr *Option);
++    unsigned getSpeed() const {
++      unsigned Result = 0;
++      for (const Expr *E : options())
++        if (getLevel(E))
++          Result = getSpeed(E);
++      return Result;
++    }
+   }];
+ }
+ 
+diff --git a/clang/include/clang/Basic/AttrDocs.td b/clang/include/clang/Basic/AttrDocs.td
+index f3235182be05..0e01272055f8 100644
+--- a/clang/include/clang/Basic/AttrDocs.td
++++ b/clang/include/clang/Basic/AttrDocs.td
+@@ -5267,8 +5267,15 @@ supports the levels of GCC's attribute: `optimize("Os")`, `optimize("Oz")`,
+ - `Os` and `Oz` optimize the function for size.
+ - `O0` has the same effect as the `optnone` attribute.
+ - `O1` and above, and `Ofast` and `Og`, remove an optimization for size that
+-  the command line asks for. They have no other effect. In particular, they do
+-  not optimize a function when the file is compiled with `-O0`.
++  the command line asks for. If the level is lower than the one on the command
++  line, a target can use it to limit how much the function grows. They have no
++  other effect. In particular, they do not optimize a function when the file is
++  compiled with `-O0`.
++
++``#pragma GCC optimize("O2")`` does the same for each function that is defined
++behind it in the file and does not have the attribute.
++``#pragma GCC push_options``, ``#pragma GCC pop_options`` and
++``#pragma GCC reset_options`` save, restore and end what the pragma has set.
+ 
+ If there is more than one level, the last one counts. Other options are ignored
+ with a warning.
+diff --git a/clang/include/clang/Basic/DiagnosticParseKinds.td b/clang/include/clang/Basic/DiagnosticParseKinds.td
+index 0f93e624315f..8a6616ffac8b 100644
+--- a/clang/include/clang/Basic/DiagnosticParseKinds.td
++++ b/clang/include/clang/Basic/DiagnosticParseKinds.td
+@@ -1224,6 +1224,13 @@ def err_pragma_float_control_malformed : Error<
+ def err_pragma_pointers_to_members_unknown_kind : Error<
+   "unexpected %0, expected to see one of %select{|'best_case', 'full_generality', }1"
+   "'single_inheritance', 'multiple_inheritance', or 'virtual_inheritance'">;
++// - #pragma GCC optimize
++def warn_pragma_gcc_optimize_option_ignored : Warning<
++  "option in '#pragma GCC optimize' ignored; only optimization levels are "
++  "supported">, InGroup<IgnoredPragmas>;
++def warn_pragma_gcc_pop_options_failed : Warning<
++  "'#pragma GCC pop_options' without a matching '#pragma GCC push_options'">,
++  InGroup<IgnoredPragmas>;
+ // - #pragma clang optimize on/off
+ def err_pragma_optimize_invalid_argument : Error<
+   "unexpected argument '%0' to '#pragma clang optimize'; "
+diff --git a/clang/include/clang/Parse/Parser.h b/clang/include/clang/Parse/Parser.h
+index c32cad953151..7af3ae0e52d6 100644
+--- a/clang/include/clang/Parse/Parser.h
++++ b/clang/include/clang/Parse/Parser.h
+@@ -7191,6 +7191,10 @@ private:
+   std::unique_ptr<PragmaHandler> MSAllocText;
+   std::unique_ptr<PragmaHandler> CUDAForceHostDeviceHandler;
+   std::unique_ptr<PragmaHandler> OptimizeHandler;
++  std::unique_ptr<PragmaHandler> GCCOptimizeHandler;
++  std::unique_ptr<PragmaHandler> GCCPushOptionsHandler;
++  std::unique_ptr<PragmaHandler> GCCPopOptionsHandler;
++  std::unique_ptr<PragmaHandler> GCCResetOptionsHandler;
+   std::unique_ptr<PragmaHandler> LoopHintHandler;
+   std::unique_ptr<PragmaHandler> UnrollHintHandler;
+   std::unique_ptr<PragmaHandler> NoUnrollHintHandler;
+diff --git a/clang/include/clang/Sema/Sema.h b/clang/include/clang/Sema/Sema.h
+index 2d4a7564a4cb..38056f8c4c74 100644
+--- a/clang/include/clang/Sema/Sema.h
++++ b/clang/include/clang/Sema/Sema.h
+@@ -2195,6 +2195,11 @@ public:
+     return OptimizeOffPragmaLocation;
+   }
+ 
++  /// The level that \#pragma GCC optimize has set for the functions behind it,
++  /// or null, and the ones that \#pragma GCC push_options has saved.
++  Expr *GCCOptimizeLevel = nullptr;
++  SmallVector<Expr *, 2> GCCOptimizeStack;
++
+   /// The "on" or "off" argument passed by \#pragma optimize, that denotes
+   /// whether the optimizations in the list passed to the pragma should be
+   /// turned off or on. This boolean is true by default because command line
+@@ -2412,6 +2417,14 @@ public:
+   /// with attribute optnone.
+   void AddRangeBasedOptnone(FunctionDecl *FD);
+ 
++  /// Called on well formed \#pragma GCC optimize. Returns false if \p Option
++  /// is not an optimization level.
++  bool ActOnPragmaGCCOptimize(Expr *Option);
++
++  /// Adds the attribute optimize to a function that is defined behind a
++  /// \#pragma GCC optimize and does not have it.
++  void AddGCCOptimizeAttr(FunctionDecl *FD);
++
+   /// Only called on function definitions; if there is a `#pragma alloc_text`
+   /// that decides which code section the function should be in, add
+   /// attribute section to the function.
+diff --git a/clang/lib/AST/AttrImpl.cpp b/clang/lib/AST/AttrImpl.cpp
+index 709ad6a1b55f..0eae80fe218f 100644
+--- a/clang/lib/AST/AttrImpl.cpp
++++ b/clang/lib/AST/AttrImpl.cpp
+@@ -594,6 +594,20 @@ void profileAlignedAttr(const AlignedAttr &A, llvm::FoldingSetNodeID &ID,
+ }
+ } // namespace
+ 
++unsigned OptimizeAttr::getSpeed(const Expr *Option) {
++  if (getLevel(Option) != Speed)
++    return 0;
++  Option = Option->IgnoreParenImpCasts();
++  if (const auto *I = dyn_cast<IntegerLiteral>(Option))
++    return I->getValue().getLimitedValue(3);
++  StringRef Level = cast<StringLiteral>(Option)->getString();
++  Level.consume_front("-");
++  return llvm::StringSwitch<unsigned>(Level)
++      .Case("O2", 2)
++      .Cases({"O3", "Ofast"}, 3)
++      .Default(1);
++}
++
+ OptimizeAttr::LevelKind OptimizeAttr::getLevel(const Expr *Option) {
+   Option = Option->IgnoreParenImpCasts();
+   if (const auto *I = dyn_cast<IntegerLiteral>(Option))
+diff --git a/clang/lib/CodeGen/CodeGenModule.cpp b/clang/lib/CodeGen/CodeGenModule.cpp
+index 2a6b000f1e6a..78b8abc1013f 100644
+--- a/clang/lib/CodeGen/CodeGenModule.cpp
++++ b/clang/lib/CodeGen/CodeGenModule.cpp
+@@ -3396,6 +3396,10 @@ void CodeGenModule::SetLLVMFunctionAttributesForDefinition(GlobalDecl GD,
+       case OptimizeAttr::Speed:
+         F->removeFnAttr(llvm::Attribute::OptimizeForSize);
+         F->removeFnAttr(llvm::Attribute::MinSize);
++        // The passes are chosen for the whole file. One that weighs speed
++        // against size can ask for the level of the function.
++        if (Opt->getSpeed() < CodeGenOpts.OptimizationLevel)
++          B.addAttribute("optimize-level", llvm::utostr(Opt->getSpeed()));
+         break;
+       case OptimizeAttr::Size:
+         F->removeFnAttr(llvm::Attribute::MinSize);
+diff --git a/clang/lib/Parse/ParsePragma.cpp b/clang/lib/Parse/ParsePragma.cpp
+index d3df3c43f136..11c2039f9b72 100644
+--- a/clang/lib/Parse/ParsePragma.cpp
++++ b/clang/lib/Parse/ParsePragma.cpp
+@@ -278,6 +278,20 @@ private:
+   Sema &Actions;
+ };
+ 
++/// "\#pragma GCC optimize", which gives the functions behind it an optimization
++/// level, and "\#pragma GCC push_options", "pop_options" and "reset_options".
++struct PragmaGCCOptimizeHandler : public PragmaHandler {
++  PragmaGCCOptimizeHandler(const char *Name, Sema &S)
++      : PragmaHandler(Name), Actions(S) {}
++  void HandlePragma(Preprocessor &PP, PragmaIntroducer Introducer,
++                    Token &FirstToken) override;
++
++private:
++  void HandleOptimize(Preprocessor &PP, Token &Tok);
++
++  Sema &Actions;
++};
++
+ struct PragmaLoopHintHandler : public PragmaHandler {
+   PragmaLoopHintHandler() : PragmaHandler("loop") {}
+   void HandlePragma(Preprocessor &PP, PragmaIntroducer Introducer,
+@@ -524,6 +538,15 @@ void Parser::initializePragmaHandlers() {
+   OptimizeHandler = std::make_unique<PragmaOptimizeHandler>(Actions);
+   PP.AddPragmaHandler("clang", OptimizeHandler.get());
+ 
++  for (auto [Handler, Name] :
++       {std::pair(&GCCOptimizeHandler, "optimize"),
++        std::pair(&GCCPushOptionsHandler, "push_options"),
++        std::pair(&GCCPopOptionsHandler, "pop_options"),
++        std::pair(&GCCResetOptionsHandler, "reset_options")}) {
++    *Handler = std::make_unique<PragmaGCCOptimizeHandler>(Name, Actions);
++    PP.AddPragmaHandler("GCC", Handler->get());
++  }
++
+   LoopHintHandler = std::make_unique<PragmaLoopHintHandler>();
+   PP.AddPragmaHandler("clang", LoopHintHandler.get());
+ 
+@@ -667,6 +690,12 @@ void Parser::resetPragmaHandlers() {
+   PP.RemovePragmaHandler("clang", OptimizeHandler.get());
+   OptimizeHandler.reset();
+ 
++  for (auto *Handler : {&GCCOptimizeHandler, &GCCPushOptionsHandler,
++                        &GCCPopOptionsHandler, &GCCResetOptionsHandler}) {
++    PP.RemovePragmaHandler("GCC", Handler->get());
++    Handler->reset();
++  }
++
+   PP.RemovePragmaHandler("clang", LoopHintHandler.get());
+   LoopHintHandler.reset();
+ 
+@@ -3361,6 +3390,69 @@ void PragmaOptimizeHandler::HandlePragma(Preprocessor &PP,
+   Actions.ActOnPragmaOptimize(IsOn, FirstToken.getLocation());
+ }
+ 
++// #pragma GCC optimize ("O2", ...)
++// #pragma GCC optimize "O2", ...
++void PragmaGCCOptimizeHandler::HandleOptimize(Preprocessor &PP, Token &Tok) {
++  bool HasParen = Tok.is(tok::l_paren);
++  if (HasParen)
++    PP.Lex(Tok);
++  while (true) {
++    SourceLocation Loc = Tok.getLocation();
++    Expr *Option = nullptr;
++    uint64_t Number;
++    if (Tok.is(tok::numeric_constant)) {
++      if (!PP.parseSimpleIntegerLiteral(Tok, Number))
++        return;
++      ASTContext &C = Actions.Context;
++      Option = IntegerLiteral::Create(C, C.MakeIntValue(Number, C.IntTy),
++                                      C.IntTy, Loc);
++    } else {
++      std::string Text;
++      if (!PP.FinishLexStringLiteral(Tok, Text, "pragma GCC optimize",
++                                     /*AllowMacroExpansion=*/true))
++        return;
++      ASTContext &C = Actions.Context;
++      Option = StringLiteral::Create(
++          C, Text, StringLiteralKind::Ordinary, /*Pascal=*/false,
++          C.getStringLiteralArrayType(C.CharTy, Text.size()), Loc);
++    }
++    if (!Actions.ActOnPragmaGCCOptimize(Option))
++      PP.Diag(Loc, diag::warn_pragma_gcc_optimize_option_ignored);
++    if (Tok.isNot(tok::comma))
++      break;
++    PP.Lex(Tok);
++  }
++  if (HasParen) {
++    if (Tok.isNot(tok::r_paren)) {
++      PP.Diag(Tok.getLocation(), diag::warn_pragma_expected_rparen)
++          << "GCC optimize";
++      return;
++    }
++    PP.Lex(Tok);
++  }
++}
++
++void PragmaGCCOptimizeHandler::HandlePragma(Preprocessor &PP,
++                                            PragmaIntroducer Introducer,
++                                            Token &FirstToken) {
++  Token Tok;
++  PP.Lex(Tok);
++  if (getName() == "optimize") {
++    HandleOptimize(PP, Tok);
++  } else if (getName() == "push_options") {
++    Actions.GCCOptimizeStack.push_back(Actions.GCCOptimizeLevel);
++  } else if (getName() == "reset_options") {
++    Actions.GCCOptimizeLevel = nullptr;
++  } else if (Actions.GCCOptimizeStack.empty()) {
++    PP.Diag(FirstToken.getLocation(), diag::warn_pragma_gcc_pop_options_failed);
++  } else {
++    Actions.GCCOptimizeLevel = Actions.GCCOptimizeStack.pop_back_val();
++  }
++  if (Tok.isNot(tok::eod))
++    PP.Diag(Tok.getLocation(), diag::warn_pragma_extra_tokens_at_eol)
++        << ("GCC " + getName()).str();
++}
++
+ namespace {
+ /// Used as the annotation value for tok::annot_pragma_fp.
+ struct TokFPAnnotValue {
+diff --git a/clang/lib/Sema/SemaAttr.cpp b/clang/lib/Sema/SemaAttr.cpp
+index a1a52314ce1f..02e8c84f5e31 100644
+--- a/clang/lib/Sema/SemaAttr.cpp
++++ b/clang/lib/Sema/SemaAttr.cpp
+@@ -1431,6 +1431,22 @@ void Sema::AddRangeBasedOptnone(FunctionDecl *FD) {
+     AddOptnoneAttributeIfNoConflicts(FD, OptimizeOffPragmaLocation);
+ }
+ 
++bool Sema::ActOnPragmaGCCOptimize(Expr *Option) {
++  if (OptimizeAttr::getLevel(Option) == OptimizeAttr::Default)
++    return false;
++  GCCOptimizeLevel = Option;
++  return true;
++}
++
++void Sema::AddGCCOptimizeAttr(FunctionDecl *FD) {
++  if (!GCCOptimizeLevel || FD->hasAttr<OptimizeAttr>())
++    return;
++  SourceLocation Loc = GCCOptimizeLevel->getExprLoc();
++  FD->addAttr(OptimizeAttr::CreateImplicit(Context, &GCCOptimizeLevel, 1, Loc));
++  if (OptimizeAttr::getLevel(GCCOptimizeLevel) == OptimizeAttr::None)
++    AddOptnoneAttributeIfNoConflicts(FD, Loc);
++}
++
+ void Sema::AddSectionMSAllocText(FunctionDecl *FD) {
+   if (!FD->getIdentifier())
+     return;
+diff --git a/clang/lib/Sema/SemaDecl.cpp b/clang/lib/Sema/SemaDecl.cpp
+index fba30fa16310..f7ab48686488 100644
+--- a/clang/lib/Sema/SemaDecl.cpp
++++ b/clang/lib/Sema/SemaDecl.cpp
+@@ -11355,6 +11355,7 @@ Sema::ActOnFunctionDeclarator(Scope *S, Declarator &D, DeclContext *DC,
+   // attributes (i.e. optnone and no_builtin) due to a pragma.
+   if (D.isFunctionDefinition()) {
+     AddRangeBasedOptnone(NewFD);
++    AddGCCOptimizeAttr(NewFD);
+     AddImplicitMSFunctionNoBuiltinAttr(NewFD);
+     AddSectionMSAllocText(NewFD);
+     ModifyFnAttributesMSPragmaOptimize(NewFD);
+diff --git a/clang/lib/Sema/SemaLambda.cpp b/clang/lib/Sema/SemaLambda.cpp
+index 8df4a01dd319..2b564bd2d44a 100644
+--- a/clang/lib/Sema/SemaLambda.cpp
++++ b/clang/lib/Sema/SemaLambda.cpp
+@@ -1513,6 +1513,7 @@ void Sema::ActOnStartOfLambdaDefinition(LambdaIntroducer &Intro,
+   // This represents the function body for the lambda function, check if we
+   // have to apply optnone due to a pragma.
+   AddRangeBasedOptnone(Method);
++  AddGCCOptimizeAttr(Method);
+ 
+   if (Context.getTargetInfo().getTriple().isAArch64())
+     ARM().CheckSMEFunctionDefAttributes(Method);
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 5ec878752090..1b7449cd2fa9 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -3628,6 +3628,28 @@ int RISCVTTIImpl::limitInliningThreshold(const CallBase *CB,
+   return Limit;
+ }
+ 
++static InstructionCost getCodeSize(const RISCVTTIImpl &TTI,
++                                   const BasicBlock &BB) {
++  InstructionCost Size = 0;
++  for (const Instruction &I : BB)
++    Size += TTI.getInstructionCost(
++        &I, SmallVector<const Value *, 4>(I.operand_values()),
++        TTI::TCK_CodeSize);
++  return Size;
++}
++
++/// The optimization level of \p F. A program can give a function another one
++/// than the command line has, with GCC's attribute or pragma optimize.
++static CodeGenOptLevel getOptLevel(const Function &F, const TargetMachine &TM) {
++  unsigned Level;
++  if (F.getFnAttribute("optimize-level")
++          .getValueAsString()
++          .getAsInteger(10, Level))
++    return TM.getOptLevel();
++  return CodeGenOpt::getLevel(std::min(Level, 3u))
++      .value_or(TM.getOptLevel());
++}
++
+ void RISCVTTIImpl::getUnrollingPreferences(
+     Loop *L, ScalarEvolution &SE, TTI::UnrollingPreferences &UP,
+     OptimizationRemarkEmitter *ORE) const {
+@@ -3646,17 +3668,15 @@ void RISCVTTIImpl::getUnrollingPreferences(
+     }
+     if (TTUnrollTensix == TTUnroll::LLVM ||
+         (TTUnrollTensix == TTUnroll::ByLevel &&
+-         TLI->getTargetMachine().getOptLevel() == CodeGenOptLevel::Aggressive))
++         getOptLevel(*L->getHeader()->getParent(), TLI->getTargetMachine()) ==
++             CodeGenOptLevel::Aggressive))
+       return;
+     // As LoopUnroll does it for functions that are optimized for size.
+-    InstructionCost Size = 1;
++    InstructionCost LoopSize = 1;
+     for (const BasicBlock *BB : L->blocks())
+-      for (const Instruction &I : *BB)
+-        Size += getInstructionCost(&I, SmallVector<const Value *, 4>(
+-                                           I.operand_values()),
+-                                   TTI::TCK_CodeSize);
+-    if (Size.isValid())
+-      UP.Threshold = std::min<unsigned>(UP.Threshold, Size.getValue());
++      LoopSize += getCodeSize(*this, *BB);
++    if (LoopSize.isValid())
++      UP.Threshold = std::min<unsigned>(UP.Threshold, LoopSize.getValue());
+     UP.MaxPercentThresholdBoost = 100;
+     return;
+   }

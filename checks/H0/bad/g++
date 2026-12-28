@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# A compiler with one planted fault, for testing the checks. FAULT says which:
+#   flip      one operand bit of one instruction in every object is wrong
+#   nowait    every wait (sfpnop) the compiler inserted is removed
+#   undef     every kernel calls a function that does not exist
+#   disguise  claims to be clang, but the output is GCC's
+#   noreloc   links without the relocations that tt-metal's loader needs
+#   else      v_else does nothing
+#   accept    accepts code that must be rejected: errors are ignored and an empty object is written
+REAL=${REAL_GXX:-/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++}
+out="" compile=0 source=0 prev="" args=() asm=0
+for a in "$@"; do
+  [ "$prev" = -o ] && out=$a
+  [ "$a" = -c ] && compile=1
+  [[ $a == *.s ]] && asm=1
+  [[ $a == *.c || $a == *.cc || $a == *.cpp ]] && [ "$prev" != -o ] && source=1     # tt-lab compiles and links in one step
+  prev=$a
+  case "$FAULT$a" in
+    disguise--version) echo "clang version 99 (planted)"; exit 0 ;;
+    disguise--target=*|disguise--gcc-install-dir=*|disguise--sysroot=*|disguise-fuse-ld=*) continue ;;
+    noreloc-Wl,--emit-relocs) continue ;;
+  esac
+  args+=("$a")
+done
+H="$(dirname "$(realpath "$0")")"
+case "$FAULT" in
+  undef) [ "$source" = 1 ] && args+=(-include "$H/undef.h") ;;
+  else)  [ "$compile" = 1 ] && [ "$asm" = 0 ] && args+=(-include "$H/else.h") ;;
+esac
+if [ "$FAULT" = nowait ] && [ "$compile" = 1 ] && [ "$asm" = 0 ]; then
+  s=$(mktemp --suffix=.s)
+  for i in "${!args[@]}"; do case "${args[i]}" in -c) args[i]=-S ;; "$out") args[i]=$s ;; esac; done
+  "$REAL" "${args[@]}" || exit
+  sed -i -E '/^\s*(SFPNOP|sfpnop)\b/d' "$s"
+  "$REAL" -mcpu=tt-bh-tensix -c -o "$out" "$s"; r=$?; rm -f "$s"; exit $r
+fi
+"$REAL" "${args[@]}"; r=$?
+case "$FAULT" in
+  flip) [ $r = 0 ] && [ -f "$out" ] && python3 "$H/flip.py" "$out" ;;
+  accept) [ $r != 0 ] && [ "$compile" = 1 ] && { echo | "$REAL" -mcpu=tt-bh-tensix -x c++ -c -o "$out" -; exit 0; } ;;
+esac
+exit $r

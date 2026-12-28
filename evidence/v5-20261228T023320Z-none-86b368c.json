@@ -1,0 +1,53 @@
+{
+ "format": 1,
+ "check": "v5",
+ "result": "fail",
+ "target": "none",
+ "package": "HW",
+ "command": "python3 checks/v5/run.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --only 'cq_*' --quick --keep work/out/HW/v5cq",
+ "seed": null,
+ "started": "2026-12-28T02:33:20Z",
+ "seconds": 3.9,
+ "counts": {
+  "inkling": 6,
+  "qwen": 6,
+  "ttlab": 0
+ },
+ "failures": [
+  "ttlab: make.py: make.py: error: the following arguments are required: outputs",
+  "ttlab: firmware without a checked image: []"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "86b368c32023263de282d0b454dbd8df013cbb5a",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-85e6ca596/bin/clang++",
+   "sha256": "291d5081582c8dc8785727d4e5ea26e700cdd9f9bb7b882b959d0c9746dccc1a",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 12
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 6 programs, 6 selected, 6 built, 0 exact duplicates; qwen: 6 programs, 6 selected, 6 built, 0 exact duplicates; recursive_tbd: 0 programs built; size: 77656 bytes, GCC 110184 (0.705); compilers: 12 by clang version 24.0.0git; ttlab: 0 of 0 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T023320Z-none-86b368c.log",
+  "sha256": "2d505ea5cf501c9f887dc10d75131bc8ff126bd589fcfacd94cffd1edbe97fba",
+  "bytes": 595
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

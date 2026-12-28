@@ -1,0 +1,53 @@
+{
+ "format": 1,
+ "check": "gcc_late",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/late/run.py --card --seed 1 --sfpi /ref/models/ttlab/sfpi",
+ "seed": 1,
+ "started": "2026-12-27T23:50:05Z",
+ "seconds": 2.0,
+ "counts": {
+  "words": 448,
+  "wrong_without_the_wait": 134,
+  "wrong_with_it": 0,
+  "not_as_late_py_says": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009"
+ ],
+ "repo": {
+  "commit": "29dffa773d6a052f28a29f4786f232c75571469c",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/ref/models/ttlab/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "3326ef063cd071aaf7086100cbafdc19e6a4d7747408e04407ac249cde43415d",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.76.0[929]) 15.1.0": 1
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "gcc_late-20261227T235005Z-card-29dffa7.log",
+  "sha256": "993f3c2df06229eccbf798cc9651d438c34686e86d968821e149e8260e4ae7a6",
+  "bytes": 1714
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

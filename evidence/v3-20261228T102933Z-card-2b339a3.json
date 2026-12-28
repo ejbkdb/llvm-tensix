@@ -1,0 +1,45 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name recip2-1 --kind v3 --check v3 -- bash -c 'checks/hw/gate.sh work/out/HW/recip-gate2-1 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/run.py docs/repro/gcc-faults/recip-if-negative --card --cc work/out/HW/recip-gate2-1/clang++ --expect docs/repro/gcc-faults/recip-if-negative/expect.py --seed 1'",
+ "seed": null,
+ "started": "2026-12-28T10:29:33Z",
+ "seconds": 2.7,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 2
+ },
+ "failures": [
+  "FAIL program: GCC: 13 lanes are not what the program means, first dst_reg[20] lane 0: got 3e640000 (0.222656), want 408f4cb9 (4.47812)",
+  "FAIL program: under test: 13 lanes are not what the program means, first dst_reg[20] lane 0: got 3e640000 (0.222656), want 408f4cb9 (4.47812)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "2b339a36392962f7193040b0985255be66c8eb01",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/recip-gate2-1 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/run.py docs/repro/gcc-faults/recip-if-negative --card --cc work/out/HW/recip-gate2-1/clang++ --expect docs/repro/gcc-faults/recip-if-negative/expect.py --seed 1\nThe host before it: 134 GB of memory free, load 76.70 93.11 100.42\nIts summary: V3: 1 of 2 programs agree, seed 1, card, built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git | V3 FAIL in 2 s (1 s building)\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T102933Z-card-2b339a3.log",
+  "sha256": "64c1f58500d823bafb4d33ad9b39e8e1b92fb6390847971c442c55d9d63c5af8",
+  "bytes": 772
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

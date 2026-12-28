@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/run.py checks/B3/constants --expect checks/B3/constants/expect.py --cc work/llvm/MAIN/build/bin/clang++",
+ "seed": 1,
+ "started": "2026-12-28T10:51:42Z",
+ "seconds": 2.3,
+ "counts": {
+  "programs": 7,
+  "agree": 7
+ },
+ "failures": [],
+ "ids": [
+  "INS-SFPCONFIG",
+  "MSK-062"
+ ],
+ "repo": {
+  "commit": "01058d8833708b1b707d4921df682ebc77375ad2",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "d814b8df6fda9e9bdf34c829b891925bcac39a04",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 7
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "950d1cf3e4cc6bb1c152ab1031ca46d190c69098d03b6062ac7ea6d3949a56fb",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 7
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3-20261228T105142Z-simulator-01058d8.log",
+  "sha256": "c90bbe16c54cfed2cd21df83e0def84866d4e44fbc25b632f3261ba6a84e4043",
+  "bytes": 154
+ },
+ "missing": {}
+}

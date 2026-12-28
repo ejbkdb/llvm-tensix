@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 23:45:26 -0700
+Subject: [PATCH] Merge pkg/B4: plain data that looks like a pushed instruction is no error; one SFPMOV less
+
+- [B4] [RISCV] What looks like a pushed instruction can be plain data on Tensix
+- [B4] [RISCV] An old value whose cast stands behind the sum is merged too on Tensix
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+index 9cb8a4065119..4f51c1c75027 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixLanes.cpp
+@@ -314,6 +314,13 @@ static MaskEffect getAsmEffect(const CallBase &CB, const InlineAsm &Asm) {
+   return Effect;
+ }
+ 
++/// The part of the chip that \p Store writes to.
++static AddressKind getAddressKind(const StoreInst &Store) {
++  SmallPtrSet<const Value *, 8> Seen;
++  return classifyAddress(Store.getPointerOperand(), Store.getDataLayout(), Seen)
++      .first;
++}
++
+ /// True if \p Store may give the coprocessor an instruction. The macros TT_ of
+ /// Tenstorrent's library push theirs into the instruction buffer like that. A
+ /// store to an address that is not known counts if it is volatile. The pass
+@@ -321,12 +328,11 @@ static MaskEffect getAsmEffect(const CallBase &CB, const InlineAsm &Asm) {
+ /// Hazards::readInstr().
+ /// Spec: ADR-015
+ static bool mayPush(const StoreInst &Store) {
+-  const DataLayout &DL = Store.getDataLayout();
+   // The buffer takes whole words.
+-  if (DL.getTypeStoreSize(Store.getValueOperand()->getType()) < 4)
++  if (Store.getDataLayout().getTypeStoreSize(
++          Store.getValueOperand()->getType()) < 4)
+     return false;
+-  SmallPtrSet<const Value *, 8> Seen;
+-  switch (classifyAddress(Store.getPointerOperand(), DL, Seen).first) {
++  switch (getAddressKind(Store)) {
+   case AddressKind::Buffer:
+     return true;
+   case AddressKind::Unknown:
+@@ -541,12 +547,15 @@ void LaneMasks::step(const Instruction &I, Flow &Now) {
+   if (Effect == MaskEffect::None)
+     return;
+   if (Now.Mismatch) {
+-    // Most stores that may push an instruction push none. So one with a word
+-    // that is not known is no error. Whether it changes the lanes does not
+-    // matter as long as nothing after it depends on them. With a known word it
+-    // counts like the instruction itself.
++    // Most stores that may push an instruction push none, and what looks like
++    // the word of one can be plain data. So a store is an error only if it is
++    // known to push and to push what: then it counts like the instruction
++    // itself. Whether another one changes the lanes does not matter as long as
++    // nothing after it depends on them.
+     if (auto *Store = dyn_cast<StoreInst>(&I);
+-        Store && !getWordInfo(Store->getValueOperand(), Store->getDataLayout())) {
++        Store &&
++        (getAddressKind(*Store) != AddressKind::Buffer ||
++         !getWordInfo(Store->getValueOperand(), Store->getDataLayout()))) {
+       States[&I] = State();
+       return;
+     }
+@@ -811,13 +820,24 @@ static bool runLanes(Function &F, const RISCVSubtarget &ST) {
+     }
+     Value *Old = II->getArgOperand(0), *New = II->getArgOperand(1);
+     Value *Result = nullptr;
++    // A cast changes no bit. If only the cast of the old value comes too late,
++    // the value itself will do.
++    auto IsBefore = [&](Value *&V, const Instruction *I) {
++      while (!DT.dominates(V, I)) {
++        auto *Cast = dyn_cast<BitCastInst>(V);
++        if (!Cast)
++          return false;
++        V = Cast->getOperand(0);
++      }
++      return true;
++    };
+     if (isa<UndefValue>(Old) || Old == New) {
+       // Spec: MSK-042
+       Result = New;
+     } else if (isa<UndefValue>(New)) {
+       Result = Old;
+     } else if (IntrinsicInst *Maker = getMaker(New, *II, Masks);
+-               Maker && DT.dominates(Old, Maker)) {
++               Maker && IsBefore(Old, Maker)) {
+       IRBuilder<> B(Maker);
+       unsigned Arg = getOldOperand(*Maker);
+       Maker->setArgOperand(

@@ -1,0 +1,183 @@
+# What the project must achieve. One entry for each goal in PLAN.md, with the condition that decides it and the check that shows it.
+#
+# source          where the goal is stated
+# pass_condition  what must be true, as the source states it
+# check           the program that shows it. "none" is a gap, and says so
+# needs           names of checks, as their records have them. Each must have passed. Without this field the latest run of any check decides
+# package         the package whose merge makes it due. Until then the entry is planned
+#
+# A requirement is met only when an evidence file names it, passed, and comes from a build made by LLVM. A run with GCC on both sides
+# proves the check, not the requirement. docs/status.md shows the state of each.
+
+- id: REQ-001
+  title: recursive_tbd gives the same output on the card
+  source: PLAN.md, "First finish line"; packages/G1.md
+  pass_condition: >
+    All five programs built by LLVM, run on the card at 8192 x 8140 on 110 cores for 2,400 frames. Every frame's top-100 list and the
+    final state are identical to the GCC build's. No hangs.
+  target: card
+  check: checks/v6/
+  package: G1
+
+- id: REQ-002
+  title: recursive_tbd is at least as fast as the GCC build
+  source: PLAN.md, "First finish line"; packages/G1.md
+  pass_condition: >
+    LLVM's median speed is at least GCC's median, within the spread seen between GCC's own runs, in the same session, with at least
+    3 runs each.
+  target: card
+  check: checks/v6/
+  package: G1
+
+- id: REQ-003
+  title: Inkling 2 Mini gives the same tokens on the card
+  source: PLAN.md, "Final sign-off"; packages/G2.md
+  pass_condition: >
+    Every kernel built by LLVM. All 50 prompts of the fixed set give the same tokens as the GCC build, under settings where GCC repeats
+    itself. The full profile completes the set with 16 users, without hangs or errors.
+  target: card
+  check: checks/v7/
+  package: G2
+
+- id: REQ-004
+  title: Inkling 2 Mini is at least as fast as the GCC build
+  source: PLAN.md, "Final sign-off"; packages/G2.md
+  pass_condition: LLVM's median speed is at least GCC's median, within GCC's own spread, for 1 user and for 16, with at least 3 runs each.
+  target: card
+  check: checks/v7/
+  package: G2
+
+- id: REQ-005
+  title: Qwen4 35B on tt-lab gives the same tokens on the card
+  source: PLAN.md, "Final sign-off"; packages/G3.md
+  pass_condition: >
+    Every firmware image built by LLVM. The engine's own size and banned-instruction checks pass unchanged. All 50 prompts give the
+    same tokens as the GCC build.
+  target: card
+  check: checks/v8/
+  package: G3
+
+- id: REQ-006
+  title: Qwen4 35B on tt-lab is at least as fast as the GCC build
+  source: PLAN.md, "Final sign-off"; packages/G3.md
+  pass_condition: LLVM's median speed is at least GCC's median, within the spread seen between GCC's own runs.
+  target: card
+  check: checks/v8/
+  package: G3
+
+- id: REQ-007
+  title: One compiler build passes all three workloads
+  source: PLAN.md, "Final sign-off"; packages/G3.md
+  pass_condition: The compiler with the same SHA-256 passes REQ-001 to REQ-006.
+  target: card
+  check: checks/G3/run.sh
+  package: G3
+
+- id: REQ-008
+  title: Every Blackhole kernel that GCC builds, LLVM builds
+  source: PLAN.md, "Goal"; packages/C3.md
+  pass_condition: >
+    Every kernel of check V5 compiles, links within its memory limits with no undefined function, and is accepted by tt-metal's loader.
+    "Every" means V5's set: the cached kernels of two models, the five recursive_tbd programs and the tt-lab firmware.
+  target: none
+  check: checks/v5/run.py
+  package: C3
+
+- id: REQ-009
+  title: Tenstorrent's own kernel tests pass with LLVM wherever they pass with GCC
+  source: PLAN.md, "The answer key", V4; packages/C3.md
+  pass_condition: >
+    On the simulator, every kernel library test and every fixed tt-metal program that passes with GCC passes with LLVM. No list of
+    exceptions.
+  target: simulator
+  check: checks/v4/llk.py and checks/v4/metal.py
+  needs: v4a, v4b
+  package: C3
+
+- id: REQ-010
+  title: Random vector programs give the same bits as GCC's
+  source: PLAN.md, "The answer key", V3; packages/C1.md
+  pass_condition: 50,000 random programs, conditions included, against fully optimised GCC. No difference in any defined lane.
+  target: simulator
+  check: checks/v3/run.py
+  package: C1
+
+- id: REQ-011
+  title: Every Tensix instruction is encoded as Tenstorrent's assembler encodes it
+  source: PLAN.md, "The answer key", V1; packages/B1.md
+  pass_condition: All instructions in Tenstorrent's Blackhole table, with random operands, in both directions. No differences.
+  target: none
+  check: checks/v1/run.py
+  package: B1
+
+- id: REQ-012
+  title: GCC's own Tensix tests hold for LLVM
+  source: PLAN.md, "The answer key", V2; packages/C1.md
+  pass_condition: >
+    The same programs are accepted and refused, the lanes are equal when run, and instruction counts equal GCC's expected counts or the
+    difference is listed with a reason.
+  target: simulator
+  check: checks/v2/run.py
+  package: C1
+
+- id: REQ-013
+  title: No required wait is missing
+  source: packages/B6.md
+  pass_condition: >
+    The hazard checker finds no violation in the V5 kernels built by LLVM, outside hand-written sequences that GCC also leaves alone. It
+    does find them with the pass switched off. A passing simulator run is not evidence (see FND-005).
+  target: none
+  check: checks/hazards/
+  package: B6
+
+- id: REQ-014
+  title: No GCC-built code is mistaken for LLVM's
+  source: PLAN.md, "Traps already found"; packages/C3.md
+  pass_condition: Every kernel binary in a run that counts names LLVM as its compiler, read from the binary itself.
+  target: none
+  check: checks/lib/binaries.py
+  package: C3
+
+- id: REQ-015
+  title: Code size is close to GCC's
+  source: packages/C2.md
+  pass_condition: >
+    All five recursive_tbd programs fit their memory, and the math program is within 10% of GCC's size. Over V5, Tensix instructions
+    are within 5% of GCC's in total, and every program more than 10% worse is explained.
+  target: none
+  check: checks/v5/run.py
+  package: C2
+
+- id: REQ-016
+  title: Too many live vectors give an error, never wrong code
+  source: PLAN.md, fixed decision 7; packages/B3.md
+  pass_condition: The compiler refuses with an error that names the function. Every program GCC accepts is accepted.
+  target: none
+  check: checks/B3/run.sh
+  package: B3
+
+- id: REQ-017
+  title: Mojo's own vector code runs through this backend
+  source: packages/J2.md
+  pass_condition: >
+    Mojo built with this project's LLVM patches. 10,000 LLVM IR programs equal the same calculation in SFPI, and a set of functions written
+    in both Mojo and SFPI gives the same bits.
+  target: simulator
+  check: checks/J2/run.sh
+  package: J2
+
+- id: REQ-018
+  title: Every claim can be followed to its source and its evidence
+  source: docs/STANDARD.md; packages/D1.md
+  pass_condition: tools/trace/trace.py passes on what is merged, and fails for each planted fault.
+  target: none
+  check: tools/trace/trace.py and tools/trace/test_trace.py
+  package: D1
+
+- id: REQ-019
+  title: No GCC source or test text in this repository or in LLVM
+  source: PLAN.md, fixed decision 2; AGENTS.md, rule 6 under "Work"
+  pass_condition: Nothing copied or translated from GCC. Specs describe behaviour in our own words, with our own examples.
+  target: none
+  check: checks/K1/gcctext.py --test, on the host after every merge. It finds copies. Review and dev.sh's limits stand against translations
+  package: K1

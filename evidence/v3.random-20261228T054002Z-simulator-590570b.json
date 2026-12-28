@@ -1,0 +1,71 @@
+{
+ "format": 2,
+ "check": "v3.random",
+ "result": "fail",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/gen/run.py --cc work/llvm/MAIN/build/bin/clang++ --ir --conditions 6 --name ircond_l2_d6_15752b307c6e --shrink 1",
+ "seed": 1,
+ "started": "2026-12-28T05:40:02Z",
+ "seconds": 46.6,
+ "counts": {
+  "programs": 1,
+  "passed": 0,
+  "inputs per program": 4,
+  "explained by merging": 0,
+  "GCC wrong by a listed fault": 0,
+  "reference not repeatable": 0,
+  "refused by GCC or not in the simulator": 0,
+  "mask model agrees": 0,
+  "with a condition": 1,
+  "greatest depth of conditions": 2,
+  "with an operation under a condition": 1,
+  "with a float multiply or add under a condition": 1,
+  "with a product of two constants in a sum": 0,
+  "with vFloat x = a * b; x = x + c": 0
+ },
+ "failures": [
+  "ircond_l2_d6_15752b307c6e: test refuses: error: clang frontend command failed due to signal (use -v to see invocation)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "590570be233f26f01a735e5a9c84a4a2f6e85ce1",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "f90a1a081e925ffc7867150d37c66d26d6d75f0c",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 1
+   }
+  },
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "e1f673fecea3dc6bbb567b37e142299463f131484790a06a068d4d20bbac9c39",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.random-20261228T054002Z-simulator-590570b.log",
+  "sha256": "667cf27a9ee4b1c4bf6b4581904515e897cd7cf3440a9155c6b14f229e3867e8",
+  "bytes": 4145
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,574 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 12:15:40 -0700
+Subject: [PATCH] Merge pkg/B5: instruction words that are chosen at run time
+
+- [B5] [RISCV] A Tensix instruction that is chosen at run time among a few gets a branch
+- [B5] [RISCV] The pass that makes a branch for each instruction word runs in front of riscv-tensix-pin
+- [B5] [RISCV] words/held-registers.ll: a register that is held for raw code, with a chosen word in the run
+- [B5] [RISCV] A choice between words that differ in the tested bit is arithmetic, and gets its branch too
+- [B5] [RISCV] words/held-registers.ll: a MOP or a REPLAY that is chosen at run time
+---
+diff --git a/llvm/lib/Target/RISCV/CMakeLists.txt b/llvm/lib/Target/RISCV/CMakeLists.txt
+index 24eb0be04a72..2912ce48478a 100644
+--- a/llvm/lib/Target/RISCV/CMakeLists.txt
++++ b/llvm/lib/Target/RISCV/CMakeLists.txt
+@@ -96,6 +96,7 @@ add_llvm_target(RISCVCodeGen
+   RISCVTensixReplay.cpp
+   RISCVTensixRuntimeWords.cpp
+   RISCVTensixScheduler.cpp
++  RISCVTensixSplitWords.cpp
+   RISCVTensixUnset.cpp
+   RISCVVectorMaskDAGMutation.cpp
+   RISCVVectorPeephole.cpp
+diff --git a/llvm/lib/Target/RISCV/RISCV.h b/llvm/lib/Target/RISCV/RISCV.h
+index 27b175680300..df4ec5535587 100644
+--- a/llvm/lib/Target/RISCV/RISCV.h
++++ b/llvm/lib/Target/RISCV/RISCV.h
+@@ -401,6 +401,17 @@ public:
+ FunctionPass *createRISCVTensixConditionsLegacyPass();
+ void initializeRISCVTensixConditionsLegacyPass(PassRegistry &);
+ 
++class RISCVTensixSplitWordsPass
++    : public RequiredPassInfoMixin<RISCVTensixSplitWordsPass> {
++  const RISCVTargetMachine *TM;
++
++public:
++  RISCVTensixSplitWordsPass(const RISCVTargetMachine *TM) : TM(TM) {}
++  PreservedAnalyses run(Function &F, FunctionAnalysisManager &FAM);
++};
++FunctionPass *createRISCVTensixSplitWordsLegacyPass();
++void initializeRISCVTensixSplitWordsLegacyPass(PassRegistry &);
++
+ class RISCVTensixConstantsPass
+     : public OptionalPassInfoMixin<RISCVTensixConstantsPass> {
+   const RISCVTargetMachine *TM;
+diff --git a/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp b/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp
+index 0d77ca1f29e8..c8d208259515 100644
+--- a/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp
++++ b/llvm/lib/Target/RISCV/RISCVCodeGenPassBuilder.cpp
+@@ -101,6 +101,7 @@ void RISCVCodeGenPassBuilder::addIRPasses(PassManagerWrapper &PMW) {
+   // conditions lowered, and merging needs to know the old lanes.
+   // Spec: PAS-order
+   if (TM.getTargetTriple().isRISCV32()) {
++    addFunctionPass(RISCVTensixSplitWordsPass(&getTM()), PMW);
+     addFunctionPass(RISCVTensixPinPass(&getTM()), PMW);
+     addFunctionPass(RISCVTensixConditionsPass(&getTM()), PMW);
+     if (getOptLevel() != CodeGenOptLevel::None)
+diff --git a/llvm/lib/Target/RISCV/RISCVPassRegistry.def b/llvm/lib/Target/RISCV/RISCVPassRegistry.def
+index 7fc535deaa04..be8bab14d3dc 100644
+--- a/llvm/lib/Target/RISCV/RISCVPassRegistry.def
++++ b/llvm/lib/Target/RISCV/RISCVPassRegistry.def
+@@ -30,6 +30,7 @@ FUNCTION_PASS("riscv-gather-scatter-lowering",
+               RISCVGatherScatterLoweringPass(this))
+ FUNCTION_PASS("riscv-tensix-pin", RISCVTensixPinPass(this))
+ FUNCTION_PASS("riscv-tensix-conditions", RISCVTensixConditionsPass(this))
++FUNCTION_PASS("riscv-tensix-split-words", RISCVTensixSplitWordsPass(this))
+ FUNCTION_PASS("riscv-tensix-constants", RISCVTensixConstantsPass(this))
+ FUNCTION_PASS("riscv-tensix-lanes", RISCVTensixLanesPass(this))
+ FUNCTION_PASS("riscv-tensix-mask-cleanup", RISCVTensixMaskCleanupPass(this))
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp b/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp
+index b761c5f9d196..3427e69d766e 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetMachine.cpp
+@@ -86,6 +86,7 @@ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeRISCVTarget() {
+   initializeRISCVPromoteConstantLegacyPass(*PR);
+   initializeRISCVTensixPinLegacyPass(*PR);
+   initializeRISCVTensixConditionsLegacyPass(*PR);
++  initializeRISCVTensixSplitWordsLegacyPass(*PR);
+   initializeRISCVTensixConstantsLegacyPass(*PR);
+   initializeRISCVTensixLanesLegacyPass(*PR);
+   initializeRISCVTensixMaskCleanupLegacyPass(*PR);
+@@ -440,6 +441,7 @@ void RISCVPassConfig::addIRPasses() {
+   // conditions lowered, and merging needs to know the old lanes.
+   // Spec: PAS-order
+   if (TM->getTargetTriple().isRISCV32()) {
++    addPass(createRISCVTensixSplitWordsLegacyPass());
+     addPass(createRISCVTensixPinLegacyPass());
+     addPass(createRISCVTensixConditionsLegacyPass());
+     if (getOptLevel() != CodeGenOptLevel::None)
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixSplitWords.cpp b/llvm/lib/Target/RISCV/RISCVTensixSplitWords.cpp
+new file mode 100644
+index 000000000000..d5a723681968
+--- /dev/null
++++ b/llvm/lib/Target/RISCV/RISCVTensixSplitWords.cpp
+@@ -0,0 +1,479 @@
++//===-- RISCVTensixSplitWords.cpp - Tensix: one branch for each word ------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// The program pushes an instruction that must be known when it is compiled, and
++// chooses it at run time among a few:
++//
++//   TTI_MVMUL(ReuseA ? CLR_A : CLR_B, 0, ADDR_MOD_5, 0);
++//
++// The macro is __builtin_rvtt_ttinsn without an instruction pointer, or
++// assembly in older versions of tt-metal: asm(".ttinsn %0" : : "n"(Word)).
++//
++// This pass makes a branch with one instruction in each arm. Every way through
++// it pushes as many instructions as before, so it can stand in a recording, and
++// it is right whatever the caller passes.
++//
++// Tenstorrent's compiler builds such a program only if one of its passes
++// happens to copy the instruction, because the code behind it tests the
++// condition again (jump threading) or the condition does not change in a loop
++// (unswitching). Whether LLVM's optimiser does the same depends on sizes and on
++// the order of passes. This does not.
++//
++// Runs first in code generation, in front of riscv-tensix-pin. That one puts a
++// write and a read of each register that is held for the program's own
++// instructions around them, and the two must stay in one block.
++//
++// It looks only at operands that selection would report as errors. A program
++// that compiles without this pass is not changed.
++//
++// The possible values of an operand are found through selects, PHIs, arithmetic
++// and tables of constants, which are what the optimiser makes of a condition or
++// of a switch. If two words differ in the bit that the condition tests, it
++// makes arithmetic of the choice, (X & 1) ^ Word. So a few bits of any value
++// are a choice too. Together with the values an index is computed that says
++// which one it is. It can be computed where the operand is, so no code has to
++// move.
++//
++// The counter of a loop is no choice, however few rounds there are. That loop
++// should have been unrolled, and the error says so.
++//
++// Spec: BLT-ttinsn, BLT-ttreplay, BLT-ttincrwc
++//
++//===----------------------------------------------------------------------===//
++
++#include "RISCV.h"
++#include "RISCVSubtarget.h"
++#include "RISCVTargetMachine.h"
++#include "RISCVTensix.h"
++#include "llvm/ADT/MapVector.h"
++#include "llvm/ADT/STLExtras.h"
++#include "llvm/ADT/Statistic.h"
++#include "llvm/Analysis/ConstantFolding.h"
++#include "llvm/Analysis/ValueTracking.h"
++#include "llvm/CodeGen/TargetPassConfig.h"
++#include "llvm/IR/IRBuilder.h"
++#include "llvm/IR/InlineAsm.h"
++#include "llvm/IR/InstIterator.h"
++#include "llvm/IR/IntrinsicsRISCV.h"
++#include "llvm/IR/PatternMatch.h"
++#include "llvm/InitializePasses.h"
++#include "llvm/Support/KnownBits.h"
++#include "llvm/Transforms/Utils/BasicBlockUtils.h"
++#include "llvm/Transforms/Utils/Local.h"
++#include <optional>
++
++using namespace llvm;
++
++#define DEBUG_TYPE "riscv-tensix-split-words"
++#define PASS_NAME "RISC-V Tensix: a branch for each instruction word"
++
++STATISTIC(NumSplit, "Number of instructions with a choice of words");
++
++/// More values than this are no choice among a few. Each costs an instruction
++/// and a branch, and memory for code is scarce.
++static constexpr unsigned MaxValues = 16;
++
++namespace {
++/// The values that an operand can have.
++struct Choice {
++  /// The same value can be in it more than once.
++  SmallVector<Constant *, 4> Values;
++  /// An i32 with the position in Values. Null if there is only one value.
++  Value *Index = nullptr;
++};
++
++class WordSplitter {
++  Function &F;
++  const DataLayout &DL;
++  /// Without a value if a value has no small set. That includes one that is
++  /// just being looked at, so a PHI that depends on itself has none.
++  DenseMap<Value *, std::optional<Choice>> Choices;
++  /// Operands and indices that may be unused now. They go at the end, because
++  /// Choices knows values by their address.
++  SmallVector<WeakTrackingVH, 16> MaybeDead;
++
++  std::optional<Choice> find(Value *V);
++  std::optional<Choice> compute(Value *V);
++  std::optional<Choice> findInTable(LoadInst *Load);
++  std::optional<Choice> findInOperands(Instruction *I);
++  std::optional<Choice> findInBits(Value *V);
++  Value *getIndex(const Choice &C, unsigned Offset, IRBuilder<> &B);
++  void split(CallInst *Call, unsigned Arg, const Choice &C,
++             SmallVectorImpl<CallInst *> &Work);
++
++public:
++  explicit WordSplitter(Function &F) : F(F), DL(F.getDataLayout()) {}
++  bool run();
++};
++} // namespace
++
++/// True if \p Call is assembly that only pushes its operand.
++static bool isWordInAssembly(const CallInst &Call) {
++  const auto *Asm = dyn_cast<InlineAsm>(Call.getCalledOperand());
++  if (!Asm || !is_contained({"n", "i"}, Asm->getConstraintString()))
++    return false;
++  StringRef Text = Asm->getAsmString();
++  return Text.consume_front(".ttinsn") && Text.trim() == "$0";
++}
++
++/// True if operand \p Arg of \p Call must be a constant and is none. Only
++/// instructions without a result are looked at, and none that change the lane
++/// mask alone: a mask and a value belong to the code around them.
++static bool isOpen(const CallInst &Call, unsigned Arg) {
++  const Value *V = Call.getArgOperand(Arg);
++  if (!V->getType()->isIntegerTy() || isa<Constant>(V))
++    return false;
++  if (isWordInAssembly(Call))
++    return true;
++  // With an instruction pointer the program can compute the word.
++  switch (Call.getIntrinsicID()) {
++  case Intrinsic::riscv_tt_ttinsn:
++  case Intrinsic::riscv_tt_ttreplay:
++    return Arg != 1 || isa<ConstantPointerNull>(Call.getArgOperand(0));
++  case Intrinsic::riscv_tt_ttincrwc:
++    return true;
++  default:
++    const auto *Info =
++        RISCVTensix::getTensixIntrinsicInfo(Call.getIntrinsicID());
++    return Info && Call.getType()->isVoidTy() && Arg == Info->Imm &&
++           Info->Ptr != RISCVTensix::TensixIntrinsicInfo::NoOperand &&
++           isa<ConstantPointerNull>(Call.getArgOperand(Info->Ptr));
++  }
++}
++
++/// The index of \p C as an i32 that starts at \p Offset.
++Value *WordSplitter::getIndex(const Choice &C, unsigned Offset,
++                              IRBuilder<> &B) {
++  if (!C.Index)
++    return B.getInt32(Offset);
++  return Offset ? B.CreateAdd(C.Index, B.getInt32(Offset)) : C.Index;
++}
++
++std::optional<Choice> WordSplitter::find(Value *V) {
++  if (auto *C = dyn_cast<Constant>(V)) {
++    if (isa<UndefValue>(C))
++      return std::nullopt;
++    return Choice{{C}, nullptr};
++  }
++  if (auto [It, New] = Choices.try_emplace(V); !New)
++    return It->second;
++  std::optional<Choice> C = compute(V);
++  if (!C || C->Values.size() > MaxValues)
++    C = findInBits(V);
++  if (C)
++    MaybeDead.push_back(C->Index);
++  Choices[V] = C;
++  return C;
++}
++
++/// A condition, or a few bits that the program takes out of any value with a
++/// mask or a shift. They are the bits of the index. Not every value has to be
++/// possible.
++std::optional<Choice> WordSplitter::findInBits(Value *V) {
++  using namespace PatternMatch;
++  if (!V->getType()->isIntegerTy(1) &&
++      !match(V, m_And(m_Value(), m_ConstantInt())) &&
++      !match(V, m_LShr(m_Value(), m_ConstantInt())))
++    return std::nullopt;
++  KnownBits Known = computeKnownBits(V, DL);
++  APInt Open = ~(Known.Zero | Known.One);
++  if (Known.hasConflict() || Open.popcount() > Log2_32(MaxValues))
++    return std::nullopt;
++  auto *I = dyn_cast<Instruction>(V);
++  std::optional<BasicBlock::iterator> Place =
++      I ? I->getInsertionPointAfterDef()
++        : F.getEntryBlock().getFirstInsertionPt();
++  if (!Place)
++    return std::nullopt;
++
++  IRBuilder<> B((*Place)->getParent(), *Place);
++  SmallVector<APInt, 4> Values{Known.One};
++  Value *Index = nullptr;
++  for (; !Open.isZero(); Open.clearLowBits(Open.countr_zero() + 1)) {
++    unsigned Bit = Open.countr_zero();
++    Value *IsSet = B.CreateZExtOrTrunc(
++        B.CreateAnd(Bit ? B.CreateLShr(V, Bit) : V, 1), B.getInt32Ty());
++    Value *Part = Index ? B.CreateMul(IsSet, B.getInt32(Values.size())) : IsSet;
++    Index = Index ? B.CreateAdd(Index, Part) : Part;
++    for (unsigned N = 0, E = Values.size(); N != E; ++N) {
++      Values.push_back(Values[N]);
++      Values.back().setBit(Bit);
++    }
++  }
++  Choice C;
++  C.Index = Index;
++  for (const APInt &Value : Values)
++    C.Values.push_back(ConstantInt::get(V->getType(), Value));
++  return C;
++}
++
++std::optional<Choice> WordSplitter::compute(Value *V) {
++  auto *I = dyn_cast<Instruction>(V);
++  if (!I)
++    return std::nullopt;
++
++  if (auto *Select = dyn_cast<SelectInst>(I)) {
++    if (!Select->getCondition()->getType()->isIntegerTy(1))
++      return std::nullopt;
++    std::optional<Choice> True = find(Select->getTrueValue());
++    std::optional<Choice> False = find(Select->getFalseValue());
++    if (!True || !False)
++      return std::nullopt;
++    IRBuilder<> B(Select);
++    Choice C;
++    C.Index = B.CreateSelect(Select->getCondition(), getIndex(*True, 0, B),
++                             getIndex(*False, True->Values.size(), B));
++    append_range(C.Values, True->Values);
++    append_range(C.Values, False->Values);
++    return C;
++  }
++
++  if (auto *Phi = dyn_cast<PHINode>(I)) {
++    SmallVector<Choice, 4> Incoming;
++    for (Value *In : Phi->incoming_values()) {
++      std::optional<Choice> C = find(In);
++      if (!C)
++        return std::nullopt;
++      Incoming.push_back(std::move(*C));
++    }
++    IRBuilder<> B(Phi);
++    Choice C;
++    PHINode *Index = B.CreatePHI(B.getInt32Ty(), Incoming.size());
++    // A block that is in the PHI twice must bring the same value both times.
++    SmallDenseMap<BasicBlock *, Value *, 4> Done;
++    for (auto [Block, In] : zip_equal(Phi->blocks(), Incoming)) {
++      Value *&InIndex = Done[Block];
++      if (!InIndex) {
++        // Many blocks can bring the same constant.
++        auto *Known = In.Index ? C.Values.end()
++                               : find_if(C.Values, equal_to(In.Values[0]));
++        B.SetInsertPoint(Block->getTerminator());
++        InIndex = getIndex(In, Known - C.Values.begin(), B);
++        if (Known == C.Values.end())
++          append_range(C.Values, In.Values);
++      }
++      Index->addIncoming(InIndex, Block);
++    }
++    C.Index = Index;
++    return C;
++  }
++
++  if (auto *Load = dyn_cast<LoadInst>(I))
++    return findInTable(Load);
++  if (isa<BinaryOperator, CastInst>(I) && I->getType()->isIntegerTy())
++    return findInOperands(I);
++  return std::nullopt;
++}
++
++/// An element of a constant array: what SimplifyCFG makes of a switch, or the
++/// program's own table. The position in the array serves as the index.
++std::optional<Choice> WordSplitter::findInTable(LoadInst *Load) {
++  auto *GEP = dyn_cast<GetElementPtrInst>(Load->getPointerOperand());
++  if (!Load->isSimple() || !Load->getType()->isIntegerTy() || !GEP ||
++      !GEP->isInBounds())
++    return std::nullopt;
++  auto *Table = dyn_cast<GlobalVariable>(GEP->getPointerOperand());
++  if (!Table || !Table->isConstant() || !Table->hasDefinitiveInitializer())
++    return std::nullopt;
++
++  unsigned Bits = DL.getIndexTypeSizeInBits(GEP->getType());
++  SmallMapVector<Value *, APInt, 4> Variables;
++  APInt Offset(Bits, 0);
++  if (!GEP->collectOffset(DL, Bits, Variables, Offset) ||
++      Variables.size() != 1 || !Offset.isZero())
++    return std::nullopt;
++  auto [Position, Scale] = Variables.front();
++  uint64_t Size = Table->getGlobalSize(DL);
++  if (!Scale.isStrictlyPositive() || Size / Scale.getZExtValue() > MaxValues)
++    return std::nullopt;
++
++  Choice C;
++  for (APInt At(Bits, 0); At.ult(Size); At += Scale) {
++    Constant *Element = ConstantFoldLoadFromConst(Table->getInitializer(),
++                                                  Load->getType(), At, DL);
++    if (!isa_and_nonnull<ConstantInt>(Element))
++      return std::nullopt;
++    C.Values.push_back(Element);
++  }
++  if (C.Values.empty())
++    return std::nullopt;
++  IRBuilder<> B(Load);
++  C.Index = B.CreateZExtOrTrunc(Position, B.getInt32Ty());
++  return C;
++}
++
++/// Arithmetic: every value of one operand with every value of the other.
++std::optional<Choice> WordSplitter::findInOperands(Instruction *I) {
++  std::optional<Choice> A = find(I->getOperand(0));
++  if (!A)
++    return std::nullopt;
++  Choice Second;
++  if (I->getNumOperands() == 2) {
++    std::optional<Choice> B = find(I->getOperand(1));
++    if (!B)
++      return std::nullopt;
++    Second = std::move(*B);
++  } else {
++    Second.Values.push_back(nullptr);
++  }
++  if (A->Values.size() * Second.Values.size() > MaxValues)
++    return std::nullopt;
++
++  Choice C;
++  for (Constant *X : A->Values)
++    for (Constant *Y : Second.Values) {
++      SmallVector<Constant *, 2> Operands{X};
++      if (Y)
++        Operands.push_back(Y);
++      // Not for a shift by too much, or a division by zero.
++      Constant *Result = ConstantFoldInstOperands(I, Operands, DL);
++      if (!isa_and_nonnull<ConstantInt>(Result))
++        return std::nullopt;
++      C.Values.push_back(Result);
++    }
++  if (!Second.Index) {
++    C.Index = A->Index;
++  } else if (!A->Index) {
++    C.Index = Second.Index;
++  } else {
++    IRBuilder<> B(I);
++    C.Index = B.CreateAdd(
++        B.CreateMul(A->Index, B.getInt32(Second.Values.size())), Second.Index);
++  }
++  return C;
++}
++
++void WordSplitter::split(CallInst *Call, unsigned Arg, const Choice &C,
++                         SmallVectorImpl<CallInst *> &Work) {
++  MapVector<Constant *, SmallVector<unsigned, 4>> Arms;
++  for (auto [Position, Value] : enumerate(C.Values))
++    Arms[Value].push_back(Position);
++
++  // All ways lead to the same value.
++  if (Arms.size() == 1) {
++    Call->setArgOperand(Arg, C.Values.front());
++    Work.push_back(Call);
++    return;
++  }
++
++  ++NumSplit;
++  BasicBlock *Head = Call->getParent();
++  // Debug records behind the call go with what follows them.
++  BasicBlock::iterator Behind = std::next(Call->getIterator());
++  Behind.setHeadBit(true);
++  BasicBlock *Tail =
++      SplitBlock(Head, Behind, static_cast<DominatorTree *>(nullptr));
++  Tail->setName("tt.word.end");
++
++  SmallVector<BasicBlock *, 4> Blocks;
++  for (const auto &[Value, Positions] : Arms) {
++    BasicBlock *Arm = BasicBlock::Create(F.getContext(), "tt.word", &F, Tail);
++    auto *Copy = cast<CallInst>(Call->clone());
++    Copy->setArgOperand(Arg, Value);
++    Copy->insertInto(Arm, Arm->end());
++    UncondBrInst::Create(Tail, Arm)->setDebugLoc(Call->getDebugLoc());
++    Blocks.push_back(Arm);
++    Work.push_back(Copy);
++  }
++
++  // The old terminator goes last: the call's debug records move to the next
++  // instruction, so there must be one.
++  Instruction *OldEnd = Head->getTerminator();
++  IRBuilder<> B(OldEnd);
++  B.SetCurrentDebugLocation(Call->getDebugLoc());
++  // If it is poison, the word was too, and one word is as good as the other.
++  // Branching on poison is worse than that.
++  Value *Index = B.CreateFreeze(C.Index);
++  auto Single =
++      find_if(Arms, [](const auto &Arm) { return Arm.second.size() == 1; });
++  if (Arms.size() == 2 && Single != Arms.end()) {
++    unsigned First = Single - Arms.begin();
++    B.CreateCondBr(B.CreateICmpEQ(Index, B.getInt32(Single->second.front())),
++                   Blocks[First], Blocks[1 - First]);
++  } else {
++    // The index is always one of the positions, so the last arm needs no test.
++    SwitchInst *Switch = B.CreateSwitch(Index, Blocks.back(), C.Values.size());
++    for (auto [Arm, Block] : zip_equal(drop_end(Arms), drop_end(Blocks)))
++      for (unsigned Position : Arm.second)
++        Switch->addCase(B.getInt32(Position), Block);
++  }
++
++  MaybeDead.push_back(Call->getArgOperand(Arg));
++  Call->eraseFromParent();
++  OldEnd->eraseFromParent();
++}
++
++bool WordSplitter::run() {
++  SmallVector<CallInst *, 8> Work;
++  for (Instruction &I : instructions(F))
++    if (auto *Call = dyn_cast<CallInst>(&I))
++      Work.push_back(Call);
++
++  bool Changed = false;
++  while (!Work.empty()) {
++    CallInst *Call = Work.pop_back_val();
++    for (unsigned Arg = 0; Arg != Call->arg_size(); ++Arg) {
++      if (!isOpen(*Call, Arg))
++        continue;
++      std::optional<Choice> C = find(Call->getArgOperand(Arg));
++      Changed = true;
++      if (!C)
++        continue;
++      // The copies come back for the next operand.
++      split(Call, Arg, *C, Work);
++      break;
++    }
++  }
++  RecursivelyDeleteTriviallyDeadInstructionsPermissive(MaybeDead);
++  return Changed;
++}
++
++static bool runSplitWords(Function &F, const RISCVTargetMachine &TM) {
++  return TM.getSubtargetImpl(F)->hasVendorXTTTensixBH() &&
++         WordSplitter(F).run();
++}
++
++namespace {
++class RISCVTensixSplitWordsLegacy : public FunctionPass {
++public:
++  static char ID;
++
++  RISCVTensixSplitWordsLegacy() : FunctionPass(ID) {}
++
++  // Without this no instruction would be selected for the choice, so optnone
++  // makes no difference.
++  bool runOnFunction(Function &F) override {
++    return runSplitWords(
++        F, getAnalysis<TargetPassConfig>().getTM<RISCVTargetMachine>());
++  }
++
++  void getAnalysisUsage(AnalysisUsage &AU) const override {
++    AU.addRequired<TargetPassConfig>();
++  }
++
++  StringRef getPassName() const override { return PASS_NAME; }
++};
++} // namespace
++
++char RISCVTensixSplitWordsLegacy::ID = 0;
++
++INITIALIZE_PASS_BEGIN(RISCVTensixSplitWordsLegacy, DEBUG_TYPE, PASS_NAME, false,
++                      false)
++INITIALIZE_PASS_DEPENDENCY(TargetPassConfig)
++INITIALIZE_PASS_END(RISCVTensixSplitWordsLegacy, DEBUG_TYPE, PASS_NAME, false,
++                    false)
++
++FunctionPass *llvm::createRISCVTensixSplitWordsLegacyPass() {
++  return new RISCVTensixSplitWordsLegacy();
++}
++
++PreservedAnalyses RISCVTensixSplitWordsPass::run(Function &F,
++                                                 FunctionAnalysisManager &) {
++  return runSplitWords(F, *TM) ? PreservedAnalyses::none()
++                               : PreservedAnalyses::all();
++}

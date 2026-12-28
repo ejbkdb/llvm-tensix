@@ -1,0 +1,87 @@
+{
+ "format": 2,
+ "check": "hazards_nop",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/nop.py --card --only waits",
+ "seed": 1,
+ "started": "2026-12-28T04:28:39Z",
+ "seconds": 6.2,
+ "counts": {
+  "plain_pushed_nothing_pairs_wrong": 60,
+  "plain_pushed_SFPNOP_pairs_wrong": 0,
+  "plain_pushed_NOP_pairs_wrong": 0,
+  "plain_pushed_INCRWC_pairs_wrong": 0,
+  "plain_pushed_SETRWC_pairs_wrong": 0,
+  "plain_replayed_nothing_pairs_wrong": 60,
+  "plain_replayed_SFPNOP_pairs_wrong": 0,
+  "plain_replayed_NOP_pairs_wrong": 0,
+  "plain_replayed_INCRWC_pairs_wrong": 0,
+  "plain_replayed_SETRWC_pairs_wrong": 0,
+  "plain_pushed_STALLWAIT_pairs_wrong": 0,
+  "plain_replayed_STALLWAIT_pairs_wrong": 0,
+  "mul_pushed_nothing_pairs_wrong": 60,
+  "mul_pushed_SFPNOP_pairs_wrong": 0,
+  "mul_pushed_NOP_pairs_wrong": 60,
+  "mul_pushed_INCRWC_pairs_wrong": 30,
+  "mul_pushed_SETRWC_pairs_wrong": 30,
+  "mul_replayed_nothing_pairs_wrong": 60,
+  "mul_replayed_SFPNOP_pairs_wrong": 0,
+  "mul_replayed_NOP_pairs_wrong": 60,
+  "mul_replayed_INCRWC_pairs_wrong": 30,
+  "mul_replayed_SETRWC_pairs_wrong": 30,
+  "mul_pushed_STALLWAIT_pairs_wrong": 0,
+  "mul_replayed_STALLWAIT_pairs_wrong": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-001",
+  "HAZ-002",
+  "HAZ-003",
+  "HAZ-004",
+  "HAZ-005",
+  "HAZ-006",
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009",
+  "HAZ-010",
+  "HAZ-011",
+  "HAZ-012",
+  "HAZ-013",
+  "HAZ-014",
+  "HAZ-015",
+  "HAZ-016",
+  "HAZ-017"
+ ],
+ "repo": {
+  "commit": "aa6885072f23800b89147c0ac1ccecfb0b679c6d",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 240
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_nop-20261228T042839Z-card-aa68850.log",
+  "sha256": "c71f53ed0f7c079ce7444a3d6b0609488c005a2b6bea0a4cf42a5a35920ba1f3",
+  "bytes": 26402
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

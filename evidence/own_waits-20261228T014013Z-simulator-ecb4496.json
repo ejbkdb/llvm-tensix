@@ -1,0 +1,59 @@
+{
+ "format": 1,
+ "check": "own_waits",
+ "result": "pass",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/hw/own_waits/run.py --cc work/out/HW/clang-tensix-1bc2c722b/bin/clang++ --seed 11",
+ "seed": 11,
+ "started": "2026-12-28T01:40:13Z",
+ "seconds": 8.4,
+ "counts": {
+  "expressions": 17,
+  "wrong_with_waits": 0,
+  "wrong_without": 0,
+  "missing_waits_found_without": 12
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-001",
+  "HAZ-002",
+  "HAZ-004",
+  "HAZ-005",
+  "HAZ-006",
+  "HAZ-007",
+  "HAZ-008",
+  "HAZ-009",
+  "HAZ-010",
+  "HAZ-011"
+ ],
+ "repo": {
+  "commit": "ecb4496e81364f329263278b53e6d27fe9c6c32e",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-1bc2c722b/bin/clang++",
+   "sha256": "7a40bbd2d3c47347e56af01f0403d2a4868dfb2cf214797aa250edaba0125f6f",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 4
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "own_waits-20261228T014013Z-simulator-ecb4496.log",
+  "sha256": "6e867cc36eefe693161e7b1dd932a7dade7777db72a445b5e02ae350bce441b0",
+  "bytes": 2492
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set"
+ }
+}

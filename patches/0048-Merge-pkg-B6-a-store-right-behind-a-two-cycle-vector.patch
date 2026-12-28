@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 00:51:47 -0700
+Subject: [PATCH] Merge pkg/B6: a store right behind a two-cycle vector instruction is held back too (HAZ-049)
+
+- [B6] A store right behind a two-cycle vector instruction is held back too (HAZ-049)
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+index 89f697241ef6..8691f480a92b 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixHazards.cpp
+@@ -23,7 +23,7 @@
+ //   HAZ-020 to -023  SFPCONFIG, and the next vector instruction
+ //   HAZ-022, -025, -027 to -029  instructions that SFPLOADMACRO has scheduled
+ //   HAZ-030          a new seed, and a use of the random number generator
+-//   HAZ-041, -042, -045, -047, -048   Dst, shared with other units
++//   HAZ-041, -042, -045, -047 to -049   Dst, shared with other units
+ //   HAZ-059          a semaphore that says that vector code has finished
+ //   HAZ-080 to -082, -086, -088, -100  configuration, and an access to Dst
+ //
+@@ -52,8 +52,8 @@
+ // STALLWAIT that holds back the vector unit until it is idle: that covers a
+ // writer that is held as well (seen on the card). Where the documents ask for
+ // cycles or for instructions of any kind, all of them count: HAZ-030
+-// (VectorUnit.md:306), HAZ-047 (SFPLOAD.md:476), HAZ-048 (Dst.md:324), HAZ-080
+-// and HAZ-081 (WRCFG.md:57).
++// (VectorUnit.md:306), HAZ-047 (SFPLOAD.md:476), HAZ-048 (Dst.md:324), HAZ-049
++// (FND-054), HAZ-080 and HAZ-081 (WRCFG.md:57).
+ //
+ // Why no path is missed. The pass follows the instructions in the order in
+ // which the coprocessor receives them. State is what a program point must know
+@@ -192,6 +192,7 @@ enum Opcode : uint8_t {
+   OpSFPNOP = 0x8f,
+   OpSFPCAST = 0x90,
+   OpSFPCONFIG = 0x91,
++  OpSFPSWAP = 0x92,
+   OpSFPLOADMACRO = 0x93,
+   OpSFPSHFT2 = 0x94,
+   OpSFPLUTFP32 = 0x95,
+@@ -337,6 +338,15 @@ struct Event {
+   // hardware holds back, so it leaves no gap (FND-051).
+   // Spec: HAZ-001 to HAZ-017
+   bool fillsGap() const { return isVector() || waitsForVector(); }
++  // In the next cycle the vector unit takes only SFPNOP and holds back every
++  // other instruction (SFPSWAP.md:144, SFPSHFT2.md:231). Measured for mode 0 of
++  // the first and mode 3 of the second (FND-054). The documents say the same of
++  // the other modes.
++  // Spec: HAZ-049
++  bool takesTwoCycles() const {
++    return Op == OpSFPSWAP ||
++           (Op == OpSFPSHFT2 && (mayBeMode(2) || mayBeMode(3) || mayBeMode(4)));
++  }
+   // It is known which registers the instruction uses, and how.
+   bool isExact() const {
+     return Hand ? !Opaque && Known == ~0u : !isAnyVector();
+@@ -561,8 +571,8 @@ class EventSet {
+ 
+ public:
+   // InsideFlag: see State::F. HeldFlag: an SFPSTORE that the hardware held
+-  // back for a late result. PassedFlag: instructions of other units came after
+-  // it.
++  // back for a late result or a busy unit. PassedFlag: instructions of other
++  // units came after it.
+   enum { InsideFlag = 1, HeldFlag = 2, PassedFlag = 4, NumFlags = 8 };
+   static unsigned make(unsigned E, unsigned Flags = 0) {
+     return E * NumFlags + Flags;
+@@ -1613,7 +1623,7 @@ State Hazards::getEntryState() const {
+ // State::Last.
+ bool Hazards::needsWait(const Event &P, unsigned Flags, const Event &X) const {
+   // The matrix unit can overtake a store that is held back.
+-  // Spec: HAZ-048
++  // Spec: HAZ-048, HAZ-049
+   if (Flags & EventSet::HeldFlag)
+     return X.isAnyCode() || accessesDstInMatrixUnit(X.Op);
+   if (P.isAnyCode())
+@@ -1893,10 +1903,10 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+ 
+   // An instruction that is not known can be a late writer, or one that passes a
+   // late writer in front of it.
+-  // Spec: HAZ-048
++  // Spec: HAZ-048 if it waits for a register, HAZ-049 if for the vector unit
+   bool Held = X.Op == OpSFPSTORE && any_of(S.Last, [&](unsigned Item) {
+                 const Event &P = Events[EventSet::event(Item)];
+-                return P.isAnyCode() || P.isAnyVector() ||
++                return P.isAnyCode() || P.isAnyVector() || P.takesTwoCycles() ||
+                        (P.Expected & X.Sees);
+               });
+   if (X.fillsGap() || X.isAnyCode()) {
+@@ -1905,7 +1915,7 @@ void Hazards::issue(State &S, unsigned E, Place P) {
+   } else {
+     S.Last.pass();
+   }
+-  if (X.Late || X.isAnyCode())
++  if (X.Late || X.isAnyCode() || X.takesTwoCycles())
+     S.Last.insert(EventSet::make(E, Inside));
+   if (X.Late && !X.Hand)
+     S.Late.set(E, Inside ? OpenList::NoPlace : E);

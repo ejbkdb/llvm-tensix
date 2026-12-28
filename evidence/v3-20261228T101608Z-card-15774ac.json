@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "v3",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name builtins-7fb4-4 --kind v3 --check v3 -- bash -c 'checks/hw/gate.sh work/out/HW/bi-gate-7fb4-4 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/builtins.py --cc work/out/HW/bi-gate-7fb4-4/clang++ --seed 4 --card'",
+ "seed": null,
+ "started": "2026-12-28T10:16:08Z",
+ "seconds": 4.3,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 3
+ },
+ "failures": [
+  "FAIL sfparecip_lv_0 (seed 4): 15 lanes differ, first dst_reg[21] lane 3: GCC 3eac0000 (0.335938), under test 403e648a (2.97489)",
+  "FAIL sfpcast_0 (seed 4): 11 lanes differ, first dst_reg[21] lane 0: GCC cd9e7914 (-3.32342e+08), under test cd9e7913 (-3.32342e+08)",
+  "FAIL sfpcast_lv_0 (seed 4): 10 lanes differ, first dst_reg[21] lane 1: GCC 4e7ee3cb (1.06909e+09), under test 4e7ee3cc (1.06909e+09)",
+  "FAIL sfpgt_0 (seed 4): 89 lanes differ, first dst_reg[24] lane 0: GCC 00000000 (0), under test 3dbc404b (0.0919195)",
+  "FAIL sfpgt_lv_0 (seed 4): 82 lanes differ, first dst_reg[24] lane 1: GCC 00000000 (0), under test 40170cca (2.36016)",
+  "FAIL sfple_0 (seed 4): 78 lanes differ, first dst_reg[24] lane 2: GCC 00000000 (0), under test f949d7ba (-6.55017e+34)",
+  "FAIL sfple_lv_0 (seed 4): 83 lanes differ, first dst_reg[24] lane 2: GCC 00000000 (0), under test 3f0700c4 (0.527355)",
+  "FAIL sfplz_1 (seed 4): 31 lanes differ, first dst_reg[1] lane 0: GCC ff800000 (-inf), under test 0000000b (1.54143e-44)",
+  "FAIL sfpsetman_i_0 (seed 4): 28 lanes differ, first dst_reg[20] lane 0: GCC c1002800 (-8.00977), under test c1000005 (-8)",
+  "FAIL sfpsetman_i_4 (seed 4): 27 lanes differ, first dst_reg[1] lane 0: GCC be000800 (-0.125031), under test be000001 (-0.125)",
+  "FAIL sfpsetman_i_5 (seed 4): 30 lanes differ, first dst_reg[1] lane 0: GCC 277ff800 (3.55228e-15), under test 27000fff (1.77722e-15)",
+  "FAIL sfpsetman_i_lv_0 (seed 4): 31 lanes differ, first dst_reg[20] lane 0: GCC c1002800 (-8.00977), under test c1000005 (-8)",
+  "FAIL sfpstochrnd_0 (seed 4): 14 lanes differ, first dst_reg[20] lane 1: GCC 40262000 (2.5957), under test 40260000 (2.59375)",
+  "FAIL sfpstochrnd_descale_v_0 (seed 4): 1 lanes differ, first dst_reg[21] lane 8: GCC 00000000 (0), under test 80000000 (-0)",
+  "FAIL sfpstochrnd_descale_v_lv_0 (seed 4): 3 lanes differ, first dst_reg[21] lane 9: GCC 00000000 (0), under test 80000000 (-0)",
+  "FAIL sfpstochrnd_lv_0 (seed 4): 23 lanes differ, first dst_reg[20] lane 2: GCC 3e9ae000 (0.30249), under test 3e9b0000 (0.302734)"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "15774acbee5c1f0b3d9e40d348af2f9d069eadd9",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: bash -c checks/hw/gate.sh work/out/HW/bi-gate-7fb4-4 work/out/HW/clang-tensix-7fb40750f/bin/clang++ objects && exec checks/v3/builtins.py --cc work/out/HW/bi-gate-7fb4-4/clang++ --seed 4 --card\nThe host before it: 131 GB of memory free, load 102.97 94.84 103.78\nIts summary: V3 builtins FAIL, seed 4\nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v3-20261228T101608Z-card-15774ac.log",
+  "sha256": "77a43d50bc79f10163213af97d18fbb688f5ac70f8dc64b599b557ab723584d2",
+  "bytes": 3580
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

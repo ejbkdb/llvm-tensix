@@ -1,0 +1,917 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 18:37:41 -0700
+Subject: [PATCH] Merge pkg/B2, first part: linking, run-time words, scalar code for Blackhole
+
+- [B2] [ELF] Keep an empty PT_LOAD segment that the script names in PHDRS
+- [B2] [Sema] Do not apply -ftt-no-dyninit to uninstantiated templates
+- [B2] [RISCV] Expand the run-time immediates of Tensix instructions
+- [B2] [RISCV] Put eight nops after an ebreak in inline assembly on Blackhole
+- [B2] [RISCV] Do not pad with c.nop where Tensix instructions are used
+- [B2] [ELF] [RISCV] Make --emit-relocs right with linker relaxation
+- [B2] [Driver] Link for Tenstorrent Blackhole
+- [B2] [RISCV] Say why the Tensix extension pass has nothing to do
+- [B2] [RISCV] Extend outside of loops that wait for a 16-bit counter
+- [B2] [ELF] Accept --no-warn-rwx-segments
+- [B2] [RISCV] Clear objects of up to 64 bytes with stores on Blackhole
+- [B2] [RISCV] No c.nop padding on Blackhole with any -march
+- [B2] [Driver] No errno in programs for Tenstorrent Blackhole
+- [B2] [RISCV] Unroll loops up to a smaller size on Blackhole
+---
+diff --git a/clang/lib/Driver/ToolChains/BareMetal.cpp b/clang/lib/Driver/ToolChains/BareMetal.cpp
+index 5f8b47cc87f1..a187924da8c1 100644
+--- a/clang/lib/Driver/ToolChains/BareMetal.cpp
++++ b/clang/lib/Driver/ToolChains/BareMetal.cpp
+@@ -129,6 +129,16 @@ static bool findRISCVMultilibs(const Driver &D,
+   return false;
+ }
+ 
++/// The processors of Tenstorrent's Blackhole, for which the link follows what
++/// the vendor's GCC and GNU ld do.
++static bool isTenstorrentBlackhole(const llvm::Triple &Triple,
++                                   const ArgList &Args) {
++  const Arg *A = Args.getLastArg(options::OPT_mcpu_EQ);
++  return Triple.isRISCV32() && A &&
++         (StringRef(A->getValue()) == "tt-bh" ||
++          StringRef(A->getValue()) == "tt-bh-tensix");
++}
++
+ static std::string computeClangRuntimesSysRoot(const Driver &D,
+                                                bool IncludeTriple) {
+   if (!D.SysRoot.empty())
+@@ -232,6 +242,7 @@ static void addMultilibsFilePaths(const Driver &D, const MultilibSet &Multilibs,
+ BareMetal::BareMetal(const Driver &D, const llvm::Triple &Triple,
+                      const ArgList &Args)
+     : Generic_ELF(D, Triple, Args) {
++  IsBlackhole = isTenstorrentBlackhole(Triple, Args);
+   IsGCCInstallationValid = initGCCInstallation(Triple, Args);
+   std::string ComputedSysRoot = computeSysRoot();
+   if (IsGCCInstallationValid) {
+@@ -240,13 +251,23 @@ BareMetal::BareMetal(const Driver &D, const llvm::Triple &Triple,
+ 
+     Multilibs = GCCInstallation.getMultilibs();
+     SelectedMultilibs.assign({GCCInstallation.getMultilib()});
++    // The vendor's GCC has one set of libraries for each processor, named after
++    // the processor and the ABI. The set at the top is for another one. It has
++    // no headers of its own, except those of libstdc++ that depend on the
++    // target, so it is no multilib in the sense of the driver.
++    if (IsBlackhole &&
++        riscv::getRISCVABI(Args, Triple) == "ilp32" &&
++        D.getVFS().exists(GCCInstallation.getInstallPath() + "/bh-ilp32"))
++      ProcessorSuffix = "/bh-ilp32";
+ 
+     path_list &Paths = getFilePaths();
+     // Add toolchain/multilib specific file paths. Multilib layouts that do
+     // not provide their own file paths (e.g. CSKY) use the OS suffix of the
+     // selected multilib instead.
+     std::string MultilibSuffix;
+-    if (Multilibs.filePathsCallback())
++    if (!ProcessorSuffix.empty())
++      MultilibSuffix = ProcessorSuffix;
++    else if (Multilibs.filePathsCallback())
+       addMultilibsFilePaths(D, Multilibs, SelectedMultilibs.back(),
+                             GCCInstallation.getInstallPath(), Paths);
+     else
+@@ -393,10 +414,11 @@ void BareMetal::addLibStdCxxIncludePaths(
+     return;
+   const GCCVersion &Version = GCCInstallation.getVersion();
+   StringRef TripleStr = GCCInstallation.getTriple().str();
+-  const Multilib &Multilib = GCCInstallation.getMultilib();
++  StringRef Suffix = !ProcessorSuffix.empty()
++                         ? StringRef(ProcessorSuffix)
++                         : GCCInstallation.getMultilib().includeSuffix();
+   addLibStdCXXIncludePaths(computeSysRoot() + "/include/c++/" + Version.Text,
+-                           TripleStr, Multilib.includeSuffix(), DriverArgs,
+-                           CC1Args);
++                           TripleStr, Suffix, DriverArgs, CC1Args);
+ }
+ 
+ void BareMetal::AddClangCXXStdlibIncludeArgs(const ArgList &DriverArgs,
+@@ -581,6 +603,12 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
+     CmdArgs.push_back("-X");
+     if (Args.hasArg(options::OPT_mno_relax))
+       CmdArgs.push_back("--no-relax");
++    // GNU ld addresses variables relative to gp where it can, as long as the
++    // program or its linker script has a __global_pointer$. tt-metal relies on
++    // it: the firmware sets gp once, and a kernel asks for the relaxation by
++    // naming the symbol.
++    else if (isTenstorrentBlackhole(Triple, Args))
++      CmdArgs.push_back("--relax-gp");
+   }
+ 
+   if (Triple.isARM() || Triple.isThumb()) {
+@@ -636,8 +664,14 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
+   for (const auto &LibPath : TC.getLibraryPaths())
+     CmdArgs.push_back(Args.MakeArgString(llvm::Twine("-L", LibPath)));
+ 
+-  if (auto LTO = TC.getLTOMode(Args); LTO != LTOK_None)
++  if (auto LTO = TC.getLTOMode(Args); LTO != LTOK_None) {
+     addLTOOptions(TC, Args, CmdArgs, Output, Inputs, LTO == LTOK_Thin);
++    // The compile step has done the same, but the optimizer runs again here.
++    if (Triple.isRISCV() &&
++        !Args.hasFlag(options::OPT_ftree_loop_distribute_patterns,
++                      options::OPT_fno_tree_loop_distribute_patterns, true))
++      CmdArgs.push_back("-plugin-opt=-disable-loop-idiom-all");
++  }
+ 
+   AddLinkerInputs(TC, Inputs, Args, CmdArgs, JA);
+   TC.addProfileRTLibs(Args, CmdArgs);
+diff --git a/clang/lib/Driver/ToolChains/BareMetal.h b/clang/lib/Driver/ToolChains/BareMetal.h
+index 5e6fb3cca5fa..e51345c112dc 100644
+--- a/clang/lib/Driver/ToolChains/BareMetal.h
++++ b/clang/lib/Driver/ToolChains/BareMetal.h
+@@ -43,6 +43,7 @@ public:
+   bool isCrossCompiling() const override { return true; }
+   bool HasNativeLLVMSupport() const override { return true; }
+   bool isPICDefault() const override { return false; }
++  bool IsMathErrnoDefault() const override { return !IsBlackhole; }
+   bool isPIEDefault(const llvm::opt::ArgList &Args) const override {
+     return false;
+   }
+@@ -85,6 +86,11 @@ private:
+   std::string SysRoot;
+ 
+   bool IsGCCInstallationValid;
++  // One of the RISC-V cores of Tenstorrent Blackhole. Programs for them have no
++  // errno, and GCC uses the instruction for __builtin_fmaf there in any case.
++  bool IsBlackhole = false;
++  // The folder with the libraries for one processor, if GCC has such.
++  std::string ProcessorSuffix;
+ };
+ 
+ } // namespace toolchains
+diff --git a/clang/lib/Sema/SemaDecl.cpp b/clang/lib/Sema/SemaDecl.cpp
+index 1b04e6b1a9d7..b48cca1e7a4d 100644
+--- a/clang/lib/Sema/SemaDecl.cpp
++++ b/clang/lib/Sema/SemaDecl.cpp
+@@ -15438,8 +15438,13 @@ void Sema::CheckCompleteVariableDeclaration(VarDecl *var) {
+   }
+ 
+   // Code that runs before main, or on the first use of a static local, is not
+-  // available on all targets.
++  // available on all targets. A template is no variable yet, and after
++  // `extern template` the variable is in another object.
+   if (getLangOpts().TTNoDynamicInit && GlobalStorage && !HasConstInit &&
++      !var->getDeclContext()->isDependentContext() &&
++      !var->getDescribedVarTemplate() &&
++      var->getTemplateSpecializationKind() !=
++          TSK_ExplicitInstantiationDeclaration &&
+       !var->isInvalidDecl() && !checkConstInit())
+     Diag(var->getLocation(), diag::err_dynamic_init_disallowed)
+         << 0 << var << Init->getSourceRange();
+diff --git a/lld/ELF/Arch/RISCV.cpp b/lld/ELF/Arch/RISCV.cpp
+index c985b67bbd3a..a0d91a5bd9ca 100644
+--- a/lld/ELF/Arch/RISCV.cpp
++++ b/lld/ELF/Arch/RISCV.cpp
+@@ -69,11 +69,11 @@ public:
+ } // end anonymous namespace
+ 
+ // These are internal relocation numbers for GP/X0 relaxation. They aren't part
+-// of the psABI spec.
+-#define INTERNAL_R_RISCV_GPREL_I 256
+-#define INTERNAL_R_RISCV_GPREL_S 257
+-#define INTERNAL_R_RISCV_X0REL_I 258
+-#define INTERNAL_R_RISCV_X0REL_S 259
++// of the psABI spec, but are in the output with --emit-relocs. So they have to
++// fit in the 8 bits that ELF32 has for a type, or they become the number of
++// another relocation. 47 and 48 have no meaning in RISCV.def.
++#define INTERNAL_R_RISCV_GPREL_I 47
++#define INTERNAL_R_RISCV_GPREL_S 48
+ 
+ const uint64_t dtpOffset = 0x800;
+ 
+@@ -373,6 +373,11 @@ void RISCV::scanSectionImpl(InputSectionBase &sec, Relocs<RelTy> rels,
+     // (fast-path helpers, TLS) call a handler and use `continue`.
+     switch (type) {
+     case R_RISCV_NONE:
++      // --emit-relocs writes this list to a section with room for each
++      // relocation of the input. One that is missing here would leave an entry
++      // of zeros there.
++      if (ctx.arg.emitRelocs)
++        sec.addReloc({R_RELAX_HINT, type, offset, addend, &sym});
+       continue;
+ 
+     // Absolute relocations:
+@@ -639,24 +644,17 @@ void RISCV::relocate(uint8_t *loc, const Relocation &rel, uint64_t val) const {
+     return;
+   }
+ 
+-  case INTERNAL_R_RISCV_X0REL_I:
+-  case INTERNAL_R_RISCV_X0REL_S: {
+-    checkInt(ctx, loc, val, 12, rel);
+-    uint32_t insn = (read32le(loc) & ~(31 << 15)) | (X_X0 << 15);
+-    if (rel.type == INTERNAL_R_RISCV_X0REL_I)
+-      insn = setLO12_I(insn, val);
+-    else
+-      insn = setLO12_S(insn, val);
+-    write32le(loc, insn);
+-    return;
+-  }
+-
++  // The address is near x0 or near gp. relaxHi20Lo12 checked one of the two.
+   case INTERNAL_R_RISCV_GPREL_I:
+   case INTERNAL_R_RISCV_GPREL_S: {
+-    Defined *gp = ctx.sym.riscvGlobalPointer;
+-    int64_t displace = SignExtend64(val - gp->getVA(ctx), bits);
++    uint32_t base = X_X0;
++    int64_t displace = SignExtend64(val, bits);
++    if (Defined *gp = ctx.sym.riscvGlobalPointer; gp && !isInt<12>(displace)) {
++      base = X_GP;
++      displace = SignExtend64(val - gp->getVA(ctx), bits);
++    }
+     checkInt(ctx, loc, displace, 12, rel);
+-    uint32_t insn = (read32le(loc) & ~(31 << 15)) | (X_GP << 15);
++    uint32_t insn = (read32le(loc) & ~(31 << 15)) | (base << 15);
+     if (rel.type == INTERNAL_R_RISCV_GPREL_I)
+       insn = setLO12_I(insn, displace);
+     else
+@@ -791,6 +789,7 @@ void RISCV::relocateAlloc(InputSection &sec, uint8_t *buf) const {
+     uint64_t val = sec.getRelocTargetVA(ctx, rel, secAddr + rel.offset);
+ 
+     switch (rel.type) {
++    case R_RISCV_NONE:
+     case R_RISCV_ALIGN:
+     case R_RISCV_RELAX:
+     case R_RISCV_TPREL_ADD:
+@@ -992,29 +991,10 @@ static void relaxTlsLe(Ctx &ctx, const InputSection &sec, size_t i,
+ static void relaxHi20Lo12(Ctx &ctx, const InputSection &sec, size_t i,
+                           uint64_t loc, Relocation &r, uint32_t &remove) {
+ 
+-  // Fold into use of x0+offset
+-  if (isInt<12>(r.sym->getVA(ctx, r.addend))) {
+-    switch (r.type) {
+-    case R_RISCV_HI20:
+-      // Remove lui rd, %hi20(x).
+-      sec.relaxAux->relocTypes[i] = R_RISCV_RELAX;
+-      remove = 4;
+-      break;
+-    case R_RISCV_LO12_I:
+-      sec.relaxAux->relocTypes[i] = INTERNAL_R_RISCV_X0REL_I;
+-      break;
+-    case R_RISCV_LO12_S:
+-      sec.relaxAux->relocTypes[i] = INTERNAL_R_RISCV_X0REL_S;
+-      break;
+-    }
+-    return;
+-  }
+-
++  // Fold into use of x0+offset or gp+offset.
++  uint64_t dest = r.sym->getVA(ctx, r.addend);
+   const Defined *gp = ctx.sym.riscvGlobalPointer;
+-  if (!gp)
+-    return;
+-
+-  if (!isInt<12>(r.sym->getVA(ctx, r.addend) - gp->getVA(ctx)))
++  if (!isInt<12>(dest) && !(gp && isInt<12>(dest - gp->getVA(ctx))))
+     return;
+ 
+   switch (r.type) {
+@@ -1335,8 +1315,6 @@ void RISCV::finalizeRelax(int passes) const {
+           switch (newType) {
+           case INTERNAL_R_RISCV_GPREL_I:
+           case INTERNAL_R_RISCV_GPREL_S:
+-          case INTERNAL_R_RISCV_X0REL_I:
+-          case INTERNAL_R_RISCV_X0REL_S:
+             break;
+           case R_RISCV_RELAX:
+             // Used by relaxTlsLe to indicate the relocation is ignored.
+diff --git a/lld/ELF/Options.td b/lld/ELF/Options.td
+index 061c9b817b6b..397b5bb217ee 100644
+--- a/lld/ELF/Options.td
++++ b/lld/ELF/Options.td
+@@ -819,6 +819,7 @@ def: F<"long-plt">;
+ def: FF<"no-add-needed">;
+ def: F<"no-copy-dt-needed-entries">;
+ def: F<"no-ctors-in-init-array">;
++def: F<"no-warn-rwx-segments">;
+ def: F<"no-keep-memory">;
+ def: Separate<["--", "-"], "rpath-link">;
+ def: J<"rpath-link=">;
+diff --git a/lld/ELF/Writer.cpp b/lld/ELF/Writer.cpp
+index 8f1a9d147913..7c3b69670bd2 100644
+--- a/lld/ELF/Writer.cpp
++++ b/lld/ELF/Writer.cpp
+@@ -109,6 +109,10 @@ removeEmptyPTLoad(Ctx &ctx, SmallVector<std::unique_ptr<PhdrEntry>, 0> &phdrs) {
+       return true;
+     if (!p->firstSec)
+       return false;
++    // Like GNU ld, keep a segment that the script names in PHDRS. A program
++    // that loads the file may expect each section to be in a segment.
++    if (ctx.script->hasPhdrsCommands())
++      return true;
+     uint64_t size = p->lastSec->addr + p->lastSec->size - p->firstSec->addr;
+     return size != 0;
+   });
+diff --git a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVAsmBackend.cpp b/llvm/lib/Target/RISCV/MCTargetDesc/RISCVAsmBackend.cpp
+index 8d79203673b6..f43183ffaa25 100644
+--- a/llvm/lib/Target/RISCV/MCTargetDesc/RISCVAsmBackend.cpp
++++ b/llvm/lib/Target/RISCV/MCTargetDesc/RISCVAsmBackend.cpp
+@@ -375,9 +375,16 @@ bool RISCVAsmBackend::relaxAlign(MCFragment &F, unsigned &Size) {
+     return false;
+ 
+   // Use default handling unless the alignment is larger than the nop size.
++  // align_rvc is for objects that are linked with compressed code. The cores of
++  // Tenstorrent have none, and there half a nop is not harmless filler: a
++  // halfword that does not end in 0b11 is taken for the start of an instruction
++  // of the Tensix coprocessor. The name of the processor counts, because -march
++  // can take its extensions away.
+   const MCSubtargetInfo *STI = F.getSubtargetInfo();
++  bool MayLinkWithRVC =
++      CLOpts.align_rvc && !STI->getCPU().starts_with("tt-bh");
+   unsigned MinNopLen =
+-      CLOpts.align_rvc || STI->hasFeature(RISCV::FeatureStdExtZca) ? 2 : 4;
++      MayLinkWithRVC || STI->hasFeature(RISCV::FeatureStdExtZca) ? 2 : 4;
+   if (F.getAlignment() <= MinNopLen)
+     return false;
+ 
+diff --git a/llvm/lib/Target/RISCV/RISCVProcessors.td b/llvm/lib/Target/RISCV/RISCVProcessors.td
+index fd07d143ea98..db4850d563a5 100644
+--- a/llvm/lib/Target/RISCV/RISCVProcessors.td
++++ b/llvm/lib/Target/RISCV/RISCVProcessors.td
+@@ -796,14 +796,24 @@ defvar TTBlackholeFeatures = [Feature32Bit,
+ defvar TTBlackholeTuneFeatures = [TuneTTFixEBreak,
+                                   TuneTTOptimizeExtend];
+ 
++// Clear an object of up to 64 bytes with stores. A call of memset links the
++// function into programs that have no other use for it. In 221 data movement
++// kernels of tt-metal all 246 calls cleared one object of 40 bytes. Without them
++// the kernels are 0.8% smaller.
++class TTBlackholeTuneInfo : RISCVTuneInfo {
++  let MaxStoresPerMemset = 16;
++}
++
+ // Spec: PAS-cpu
+-def TENSTORRENT_BLACKHOLE : RISCVProcessorModel<"tt-bh",
++def TENSTORRENT_BLACKHOLE : TTBlackholeTuneInfo,
++                            RISCVProcessorModel<"tt-bh",
+                                                 TTBabyRISCVModel,
+                                                 TTBlackholeFeatures,
+                                                 TTBlackholeTuneFeatures>;
+ 
+ def TENSTORRENT_BLACKHOLE_TENSIX
+-    : RISCVProcessorModel<"tt-bh-tensix",
++    : TTBlackholeTuneInfo,
++      RISCVProcessorModel<"tt-bh-tensix",
+                           TTBabyRISCVModel,
+                           !listconcat(TTBlackholeFeatures,
+                                       [FeatureVendorXTTTensixBH]),
+diff --git a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+index 8e7794a0e3d3..446ae81dc33c 100644
+--- a/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTargetTransformInfo.cpp
+@@ -16,9 +16,11 @@
+ #include "llvm/CodeGen/CostTable.h"
+ #include "llvm/CodeGen/TargetLowering.h"
+ #include "llvm/CodeGen/ValueTypes.h"
++#include "llvm/IR/InlineAsm.h"
+ #include "llvm/IR/Instructions.h"
+ #include "llvm/IR/IntrinsicsRISCV.h"
+ #include "llvm/IR/PatternMatch.h"
++#include "llvm/Support/CommandLine.h"
+ #include "llvm/Transforms/InstCombine/InstCombiner.h"
+ #include <cmath>
+ #include <limits>
+@@ -28,6 +30,11 @@ using namespace llvm::PatternMatch;
+ 
+ #define DEBUG_TYPE "riscvtti"
+ 
++static cl::opt<unsigned> TTUnrollThreshold(
++    "riscv-tt-unroll-threshold", cl::Hidden, cl::init(60),
++    cl::desc("Size up to which a loop is unrolled on Tenstorrent Blackhole, "
++             "unless its body needs a constant that only unrolling gives"));
++
+ InstructionCost
+ RISCVTTIImpl::getRISCVInstructionCost(ArrayRef<unsigned> OpCodes, MVT VT,
+                                       TTI::TargetCostKind CostKind) const {
+@@ -3312,14 +3319,50 @@ InstructionCost RISCVTTIImpl::getPointersChainCost(
+   return Cost;
+ }
+ 
++/// True if the program may compile only when \p L is unrolled: an operand that
++/// must be a constant depends on the loop. For inline assembly the constraint
++/// says so. For a Tensix intrinsic it is not visible here which operands become
++/// fields of the instruction, so every one of them counts.
++static bool needsUnrolledConstant(const Loop *L) {
++  for (const BasicBlock *BB : L->blocks()) {
++    for (const Instruction &I : *BB) {
++      const auto *Call = dyn_cast<CallBase>(&I);
++      if (!Call)
++        continue;
++      if (const Function *Callee = Call->getCalledFunction();
++          Callee && Callee->getName().starts_with("llvm.riscv.tt."))
++        return true;
++      const auto *Asm = dyn_cast<InlineAsm>(Call->getCalledOperand());
++      if (!Asm)
++        continue;
++      unsigned ArgNo = 0;
++      for (const InlineAsm::ConstraintInfo &C : Asm->ParseConstraints()) {
++        if (!C.hasArg())
++          continue;
++        const Value *Arg = Call->getArgOperand(ArgNo++);
++        if (!L->isLoopInvariant(Arg) &&
++            (is_contained(C.Codes, "n") || is_contained(C.Codes, "i")))
++          return true;
++      }
++    }
++  }
++  return false;
++}
++
+ void RISCVTTIImpl::getUnrollingPreferences(
+     Loop *L, ScalarEvolution &SE, TTI::UnrollingPreferences &UP,
+     OptimizationRemarkEmitter *ORE) const {
+   // TODO: More tuning on benchmarks and metrics with changes as needed
+   //       would apply to all settings below to enable performance.
+ 
+-  if (ST->enableDefaultUnroll())
+-    return BasicTTIImplBase::getUnrollingPreferences(L, SE, UP, ORE);
++  if (ST->enableDefaultUnroll()) {
++    BasicTTIImplBase::getUnrollingPreferences(L, SE, UP, ORE);
++    // Programs for Blackhole live in small memories. With LLVM's limits, the
++    // data movement kernels of tt-metal are 8% larger.
++    if (ST->getCPU().starts_with("tt-bh") && !needsUnrolledConstant(L))
++      UP.Threshold = std::min<unsigned>(UP.Threshold, TTUnrollThreshold);
++    return;
++  }
+ 
+   // Unrolling an outer loop duplicates its inner loops while removing only
+   // the outer backedge. Use the smaller code-growth budget for these loops,
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixEbreak.cpp b/llvm/lib/Target/RISCV/RISCVTensixEbreak.cpp
+index a0aceb2bbb53..345b4580678d 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixEbreak.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixEbreak.cpp
+@@ -6,7 +6,12 @@
+ //
+ //===----------------------------------------------------------------------===//
+ //
+-// Works around a fault of the processor near an ebreak.
++// Works around a fault of the processor near an ebreak: inline assembly whose
++// whole text is "ebreak" is followed by eight nop. As in GCC no other text is
++// recognised, and __builtin_trap() gets none.
++//
++// This is about the RISC-V core, so it does not ask for the coprocessor. The
++// feature tt-fix-whbhebreak decides, and both tt-bh and tt-bh-tensix have it.
+ //
+ // Spec: PAS-fix_ebreak
+ //
+@@ -16,7 +21,9 @@
+ #include "RISCVSubtarget.h"
+ #include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
+ #include "llvm/CodeGen/MachineFunctionPass.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
+ #include "llvm/CodeGen/MachinePassManager.h"
++#include "llvm/IR/InlineAsm.h"
+ #include "llvm/InitializePasses.h"
+ 
+ using namespace llvm;
+@@ -24,11 +31,29 @@ using namespace llvm;
+ #define DEBUG_TYPE "riscv-tensix-ebreak"
+ #define PASS_NAME "RISC-V Tensix: work around ebreak"
+ 
++static constexpr unsigned NumNops = 8;
++
+ static bool runEbreak(MachineFunction &MF) {
+-  if (!MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
++  const auto &ST = MF.getSubtarget<RISCVSubtarget>();
++  if (!ST.hasTTFixEBreak())
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++  const RISCVInstrInfo &TII = *ST.getInstrInfo();
++  bool Changed = false;
++  for (MachineBasicBlock &MBB : MF) {
++    for (MachineInstr &MI : make_early_inc_range(MBB)) {
++      if (!MI.isInlineAsm() ||
++          StringRef(MI.getOperand(InlineAsm::MIOp_AsmString).getSymbolName()) !=
++              "ebreak")
++        continue;
++      for (unsigned I = 0; I != NumNops; ++I)
++        BuildMI(MBB, std::next(MI.getIterator()), MI.getDebugLoc(),
++                TII.get(RISCV::ADDI), RISCV::X0)
++            .addReg(RISCV::X0)
++            .addImm(0);
++      Changed = true;
++    }
++  }
++  return Changed;
+ }
+ 
+ namespace {
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixExtend.cpp b/llvm/lib/Target/RISCV/RISCVTensixExtend.cpp
+index d7f6c8a0d6f7..b78cf9442a06 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixExtend.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixExtend.cpp
+@@ -1,4 +1,4 @@
+-//===-- RISCVTensixExtend.cpp - Tensix: remove extensions -----------------===//
++//===-- RISCVTensixExtend.cpp - Tensix: move extensions out of loops ------===//
+ //
+ // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
+ // See https://llvm.org/LICENSE.txt for license information.
+@@ -6,10 +6,30 @@
+ //
+ //===----------------------------------------------------------------------===//
+ //
+-// Removes sign and zero extensions that the instruction before has already
+-// done.
++// Moves extensions out of loops that wait for a 16-bit counter in memory:
+ //
+-// Spec: PAS-rmext
++//   do got = (uint16_t)(*received - acknowledged); while (got == 0);
++//
++// The value is 0 if the low halves of the two numbers are equal. Selection makes
++// a subtraction, a shift and a branch of this. If one number does not change in
++// the loop, extend it once before the loop and compare:
++//
++//   lw   a5, 0(a0)                       zext.h a1, a1
++//   sub  a5, a5, a1            loop:     lw     a5, 0(a0)
++//   slli a5, a5, 16                      zext.h a5, a5
++//   beqz a5, loop                        beq    a5, a1, loop
++//
++// This saves a cycle in each turn of the loops in which data movement kernels
++// wait for a circular buffer, and one when the wait ends.
++//
++// GCC's pass with this name removes extensions instead. LLVM leaves it nothing:
++//
++// - an extension and a left shift stay two instructions. GCC makes two shifts of
++//   them, which is no shorter with the bit instructions of Blackhole
++// - a value that is only stored is not extended, because the store cuts it
++// - a load and an extension become the load that extends
++//
++// Spec: PAS-rmext, PAS-rmext_2, PAS-rmext_3
+ //
+ //===----------------------------------------------------------------------===//
+ 
+@@ -17,7 +37,10 @@
+ #include "RISCVSubtarget.h"
+ #include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
+ #include "llvm/CodeGen/MachineFunctionPass.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
++#include "llvm/CodeGen/MachineLoopInfo.h"
+ #include "llvm/CodeGen/MachinePassManager.h"
++#include "llvm/CodeGen/MachineRegisterInfo.h"
+ #include "llvm/InitializePasses.h"
+ 
+ using namespace llvm;
+@@ -25,11 +48,135 @@ using namespace llvm;
+ #define DEBUG_TYPE "riscv-tensix-extend"
+ #define PASS_NAME "RISC-V Tensix: remove extensions"
+ 
+-static bool runExtend(MachineFunction &MF) {
+-  if (!MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
++namespace {
++class ExtendOutsideLoops {
++  MachineRegisterInfo &MRI;
++  const TargetInstrInfo &TII;
++  const MachineLoopInfo &MLI;
++  // The extended copy of a register in the preheader of a loop.
++  DenseMap<std::pair<const MachineLoop *, Register>, Register> Extended;
++
++public:
++  ExtendOutsideLoops(MachineFunction &MF, const MachineLoopInfo &MLI)
++      : MRI(MF.getRegInfo()), TII(*MF.getSubtarget().getInstrInfo()), MLI(MLI) {
++  }
++
++  bool run(MachineFunction &MF);
++
++private:
++  MachineInstr *getOnlyUsedHere(Register Reg, unsigned Opcode,
++                                const MachineLoop &L) const;
++  bool isInvariant(Register Reg, const MachineLoop &L) const;
++  Register getExtended(Register Reg, const MachineLoop &L);
++  bool changeBranch(MachineInstr &Branch, const MachineLoop &L);
++};
++} // namespace
++
++/// The instruction that defines \p Reg, if it has the opcode \p Opcode, is in the
++/// loop and has no other use.
++MachineInstr *ExtendOutsideLoops::getOnlyUsedHere(Register Reg, unsigned Opcode,
++                                                  const MachineLoop &L) const {
++  if (!Reg.isVirtual() || !MRI.hasOneNonDBGUse(Reg))
++    return nullptr;
++  MachineInstr *Def = MRI.getVRegDef(Reg);
++  return Def && Def->getOpcode() == Opcode && L.contains(Def) ? Def : nullptr;
++}
++
++bool ExtendOutsideLoops::isInvariant(Register Reg, const MachineLoop &L) const {
++  if (!Reg.isVirtual())
++    return false;
++  const MachineInstr *Def = MRI.getVRegDef(Reg);
++  return Def && !L.contains(Def);
++}
++
++Register ExtendOutsideLoops::getExtended(Register Reg, const MachineLoop &L) {
++  Register &New = Extended[{&L, Reg}];
++  if (!New) {
++    MachineBasicBlock &Preheader = *L.getLoopPreheader();
++    New = MRI.createVirtualRegister(&RISCV::GPRRegClass);
++    BuildMI(Preheader, Preheader.getFirstTerminator(), DebugLoc(),
++            TII.get(RISCV::ZEXT_H_RV32), New)
++        .addReg(Reg);
++    MRI.clearKillFlags(Reg);
++  }
++  MRI.clearKillFlags(New);
++  return New;
++}
++
++bool ExtendOutsideLoops::changeBranch(MachineInstr &Branch,
++                                      const MachineLoop &L) {
++  if (Branch.getOpcode() != RISCV::BEQ && Branch.getOpcode() != RISCV::BNE)
++    return false;
++  if (Branch.getOperand(1).getReg() != RISCV::X0)
++    return false;
++  MachineInstr *Shift =
++      getOnlyUsedHere(Branch.getOperand(0).getReg(), RISCV::SLLI, L);
++  if (!Shift || Shift->getOperand(2).getImm() != 16)
++    return false;
++
++  // Either x - y, or x - y + z, where y does not change in the loop.
++  Register Value = Shift->getOperand(1).getReg();
++  MachineInstr *Add = nullptr, *Sub = getOnlyUsedHere(Value, RISCV::SUB, L);
++  Register Other;
++  if (!Sub) {
++    Add = getOnlyUsedHere(Value, RISCV::ADD, L);
++    if (!Add)
++      return false;
++    for (unsigned I : {1, 2}) {
++      Sub = getOnlyUsedHere(Add->getOperand(I).getReg(), RISCV::SUB, L);
++      Other = Add->getOperand(3 - I).getReg();
++      if (Sub && isInvariant(Sub->getOperand(2).getReg(), L))
++        break;
++      Sub = nullptr;
++    }
++    if (!Sub)
++      return false;
++  }
++  Register Changing = Sub->getOperand(1).getReg();
++  Register Fixed = Sub->getOperand(2).getReg();
++  if (!isInvariant(Fixed, L) || !Changing.isVirtual() || !L.getLoopPreheader())
++    return false;
++
++  // An operand may now be used later than it was.
++  MRI.clearKillFlags(Changing);
++  MachineBasicBlock &MBB = *Shift->getParent();
++  if (Add) {
++    Register Sum = MRI.createVirtualRegister(&RISCV::GPRRegClass);
++    BuildMI(*Add->getParent(), Add, Add->getDebugLoc(), TII.get(RISCV::ADD), Sum)
++        .addReg(Changing)
++        .addReg(Other);
++    if (Other.isVirtual())
++      MRI.clearKillFlags(Other);
++    Changing = Sum;
++  }
++  Register Low = MRI.createVirtualRegister(&RISCV::GPRRegClass);
++  BuildMI(MBB, Shift, Shift->getDebugLoc(), TII.get(RISCV::ZEXT_H_RV32), Low)
++      .addReg(Changing);
++  Branch.getOperand(0).setReg(Low);
++  Branch.getOperand(1).ChangeToRegister(getExtended(Fixed, L), /*isDef=*/false);
++  for (MachineInstr *MI : {Shift, Add, Sub}) {
++    if (!MI)
++      continue;
++    MRI.markUsesInDebugValueAsUndef(MI->getOperand(0).getReg());
++    MI->eraseFromParent();
++  }
++  return true;
++}
++
++bool ExtendOutsideLoops::run(MachineFunction &MF) {
++  bool Changed = false;
++  for (MachineBasicBlock &MBB : MF)
++    if (const MachineLoop *L = MLI.getLoopFor(&MBB))
++      for (MachineInstr &MI : MBB.terminators())
++        Changed |= changeBranch(MI, *L);
++  return Changed;
++}
++
++static bool runExtend(MachineFunction &MF, const MachineLoopInfo &MLI) {
++  const auto &ST = MF.getSubtarget<RISCVSubtarget>();
++  if (!ST.enableTTOptimizeExtend() || ST.is64Bit() || !ST.hasStdExtZbb())
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++  return ExtendOutsideLoops(MF, MLI).run(MF);
+ }
+ 
+ namespace {
+@@ -42,13 +189,15 @@ public:
+   bool runOnMachineFunction(MachineFunction &MF) override {
+     if (skipFunction(MF.getFunction()))
+       return false;
+-    return runExtend(MF);
++    return runExtend(MF,
++                     getAnalysis<MachineLoopInfoWrapperPass>().getLI());
+   }
+ 
+   StringRef getPassName() const override { return PASS_NAME; }
+ 
+   void getAnalysisUsage(AnalysisUsage &AU) const override {
+     AU.setPreservesCFG();
++    AU.addRequired<MachineLoopInfoWrapperPass>();
+     MachineFunctionPass::getAnalysisUsage(AU);
+   }
+ };
+@@ -56,7 +205,11 @@ public:
+ 
+ char RISCVTensixExtendLegacy::ID = 0;
+ 
+-INITIALIZE_PASS(RISCVTensixExtendLegacy, DEBUG_TYPE, PASS_NAME, false, false)
++INITIALIZE_PASS_BEGIN(RISCVTensixExtendLegacy, DEBUG_TYPE, PASS_NAME, false,
++                      false)
++INITIALIZE_PASS_DEPENDENCY(MachineLoopInfoWrapperPass)
++INITIALIZE_PASS_END(RISCVTensixExtendLegacy, DEBUG_TYPE, PASS_NAME, false,
++                    false)
+ 
+ FunctionPass *llvm::createRISCVTensixExtendLegacyPass() {
+   return new RISCVTensixExtendLegacy();
+@@ -65,6 +218,7 @@ FunctionPass *llvm::createRISCVTensixExtendLegacyPass() {
+ PreservedAnalyses
+ RISCVTensixExtendPass::run(MachineFunction &MF,
+                            MachineFunctionAnalysisManager &MFAM) {
+-  return runExtend(MF) ? getMachineFunctionPassPreservedAnalyses()
+-                       : PreservedAnalyses::all();
++  return runExtend(MF, MFAM.getResult<MachineLoopAnalysis>(MF))
++             ? getMachineFunctionPassPreservedAnalyses()
++             : PreservedAnalyses::all();
+ }
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp b/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp
+index c3258d9c9c65..2c512114afd3 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixRuntimeWords.cpp
+@@ -11,27 +11,175 @@
+ // instruction buffer. Runs after register allocation, because the word holds
+ // the numbers of registers.
+ //
+-// Spec: PAS-synth_split
++// Selection has computed the immediate, cut to its width and moved to its place
++// in the word. This pass adds the rest of the word, which is the encoding of the
++// same instruction with an immediate of 0:
++//
++//   lui  tmp, %hi(word)
++//   addi tmp, tmp, %lo(word)
++//   add  tmp, field, tmp
++//   sw   tmp, 0(ptr)
++//
++// The store does what the instruction does, so it has the vector registers and
++// the state registers of the instruction as implicit operands. Later passes, the
++// one that inserts waits above all, see them there.
++//
++// GCC gives several instructions one word where it can and corrects it with an
++// xor. That saves an instruction or two and is not done here.
++//
++// Spec: PAS-synth_split, PAS-synth_opcode
+ //
+ //===----------------------------------------------------------------------===//
+ 
+ #include "RISCV.h"
+ #include "RISCVSubtarget.h"
++#include "RISCVTensix.h"
++#include "llvm/ADT/STLExtras.h"
+ #include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
+ #include "llvm/CodeGen/MachineFunctionPass.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
+ #include "llvm/CodeGen/MachinePassManager.h"
+ #include "llvm/InitializePasses.h"
++#include "llvm/MC/MCCodeEmitter.h"
++#include "llvm/MC/MCInst.h"
++#include "llvm/MC/TargetRegistry.h"
++#include "llvm/Support/Endian.h"
++#include "llvm/Target/TargetMachine.h"
+ 
+ using namespace llvm;
+ 
+ #define DEBUG_TYPE "riscv-tensix-runtime-words"
+ #define PASS_NAME "RISC-V Tensix: expand run-time immediates"
+ 
++static const MachineOperand *getOperand(const MachineInstr &MI,
++                                        RISCV::OpName Name) {
++  int Idx = RISCV::getNamedOperandIdx(MI.getOpcode(), Name);
++  assert(Idx >= 0 && "the pseudo has no such operand");
++  return &MI.getOperand(Idx);
++}
++
++namespace {
++class RuntimeWords {
++  MachineFunction &MF;
++  const RISCVSubtarget &ST;
++  const RISCVInstrInfo &TII;
++  std::unique_ptr<MCCodeEmitter> Emitter;
++
++public:
++  RuntimeWords(MachineFunction &MF)
++      : MF(MF), ST(MF.getSubtarget<RISCVSubtarget>()),
++        TII(*ST.getInstrInfo()) {}
++
++  bool run();
++
++private:
++  uint32_t getWord(const MachineInstr &MI, unsigned Opcode);
++  void addStore(MachineInstr &MI, Register Word, bool KillWord);
++};
++} // namespace
++
++/// The word of the instruction \p Opcode with the operands of the pseudo \p MI
++/// and an immediate of 0.
++uint32_t RuntimeWords::getWord(const MachineInstr &MI, unsigned Opcode) {
++  // The instruction has the operands of the pseudo, except those that only a
++  // pseudo has, in the same order, and the immediate somewhere among them.
++  const int Skip[] = {
++      RISCV::getNamedOperandIdx(MI.getOpcode(), RISCV::OpName::tmp),
++      RISCV::getNamedOperandIdx(MI.getOpcode(), RISCV::OpName::ptr),
++      RISCV::getNamedOperandIdx(MI.getOpcode(), RISCV::OpName::field)};
++  int Imm = -1;
++  for (RISCV::OpName Name :
++       {RISCV::OpName::imm16, RISCV::OpName::imm13, RISCV::OpName::imm12,
++        RISCV::OpName::imm5, RISCV::OpName::len})
++    if (int Idx = RISCV::getNamedOperandIdx(Opcode, Name); Idx >= 0)
++      Imm = Idx;
++  assert(Imm >= 0 && "no immediate to replace");
++
++  MCInst Inst;
++  Inst.setOpcode(Opcode);
++  auto AddImm = [&]() {
++    if (int(Inst.getNumOperands()) == Imm)
++      Inst.addOperand(MCOperand::createImm(0));
++  };
++  for (const auto &[I, MO] : enumerate(MI.explicit_operands())) {
++    if (is_contained(Skip, int(I)))
++      continue;
++    AddImm();
++    Inst.addOperand(MO.isReg() ? MCOperand::createReg(MO.getReg())
++                               : MCOperand::createImm(MO.getImm()));
++  }
++  AddImm();
++  assert(Inst.getNumOperands() == TII.get(Opcode).getNumOperands() &&
++         "operands of the pseudo and of the instruction differ");
++
++  if (!Emitter)
++    Emitter.reset(MF.getTarget().getTarget().createMCCodeEmitter(
++        TII, MF.getContext()));
++  SmallVector<char, 4> Bytes;
++  SmallVector<MCFixup, 1> Fixups;
++  Emitter->encodeInstruction(Inst, Bytes, Fixups, ST);
++  assert(Bytes.size() == 4 && Fixups.empty() && "not a plain word");
++  // In the instruction stream the word is rotated left by two. The buffer takes
++  // it as it is.
++  return llvm::rotr(support::endian::read32le(Bytes.data()), 2);
++}
++
++/// Replaces the pseudo \p MI by the store of \p Word.
++void RuntimeWords::addStore(MachineInstr &MI, Register Word, bool KillWord) {
++  // The address is that of a device register: the order against all other
++  // volatile accesses matters, and nothing may be joined.
++  MachineMemOperand *MMO = MF.getMachineMemOperand(
++      MachinePointerInfo(),
++      MachineMemOperand::MOStore | MachineMemOperand::MOVolatile, LLT::scalar(32),
++      Align(4));
++  const MachineOperand &Ptr = *getOperand(MI, RISCV::OpName::ptr);
++  MachineInstrBuilder Store =
++      BuildMI(*MI.getParent(), MI, MI.getDebugLoc(), TII.get(RISCV::SW))
++          .addReg(Word, getKillRegState(KillWord))
++          .addReg(Ptr.getReg(), getKillRegState(Ptr.isKill()))
++          .addImm(0)
++          .addMemOperand(MMO);
++  for (const MachineOperand &MO : MI.operands()) {
++    if (!MO.isReg() || RISCV::GPRRegClass.contains(MO.getReg()))
++      continue;
++    Store.addReg(MO.getReg(), getRegState(MO) | RegState::Implicit);
++  }
++  MI.eraseFromParent();
++}
++
++bool RuntimeWords::run() {
++  bool Changed = false;
++  for (MachineBasicBlock &MBB : MF) {
++    for (MachineInstr &MI : make_early_inc_range(MBB)) {
++      // The program has computed the whole word.
++      if (MI.getOpcode() == RISCV::PseudoTTINSN_RT) {
++        const MachineOperand &Word = *getOperand(MI, RISCV::OpName::word);
++        addStore(MI, Word.getReg(), Word.isKill());
++        Changed = true;
++        continue;
++      }
++      const RISCVTensix::TensixRuntimeInfo *Info =
++          RISCVTensix::getTensixRuntimeInfo(MI.getOpcode());
++      if (!Info)
++        continue;
++      Register Tmp = getOperand(MI, RISCV::OpName::tmp)->getReg();
++      const MachineOperand &Field = *getOperand(MI, RISCV::OpName::field);
++      const DebugLoc &DL = MI.getDebugLoc();
++      TII.movImm(MBB, MI, DL, Tmp, SignExtend64<32>(getWord(MI, Info->Instr)));
++      BuildMI(MBB, MI, DL, TII.get(RISCV::ADD), Tmp)
++          .addReg(Field.getReg(), getKillRegState(Field.isKill()))
++          .addReg(Tmp, RegState::Kill);
++      addStore(MI, Tmp, /*KillWord=*/true);
++      Changed = true;
++    }
++  }
++  return Changed;
++}
++
+ static bool runRuntimeWords(MachineFunction &MF) {
+   if (!MF.getSubtarget<RISCVSubtarget>().hasVendorXTTTensixBH())
+     return false;
+-  // TODO: Not implemented yet.
+-  return false;
++  return RuntimeWords(MF).run();
+ }
+ 
+ namespace {

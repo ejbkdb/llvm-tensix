@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""LLVM's disassembler with one fault planted: a destination of L12 to L15 loses its top bit, as if the field had 3 bits. distest.py must find
+it for every instruction that has such a field. V1 finds it for two, whose mnemonics accept these registers."""
+import os, re, subprocess, sys
+
+r = subprocess.run([os.environ['LLVM_BUILD'] + '/bin/llvm-objdump', *sys.argv[1:]], capture_output=True, text=True)
+sys.stdout.write(re.sub(r'(\tsfp\w+\s+)L1([2-5])\b', lambda m: f'{m[1]}L{int(m[2]) + 2}', r.stdout))
+sys.stderr.write(r.stderr)
+sys.exit(r.returncode)

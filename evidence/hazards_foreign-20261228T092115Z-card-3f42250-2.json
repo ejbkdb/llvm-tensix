@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "hazards_foreign",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-e79706929-foreign --kind foreign --check hazards_foreign --first 300 --log work/hw/logs/20261228T092115Z-g1-e79706929-foreign.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -- checks/hw/hazards/foreign.py --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --times 20",
+ "seed": null,
+ "started": "2026-12-28T09:21:15Z",
+ "seconds": 44.1,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 33
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "3f422507accde6aa2b67538fbccecc548b8d9526",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/hazards/foreign.py --cc work/out/HW/clang-tensix-e79706929/bin/clang++ --times 20\nThe host before it: 125 GB of memory free, load 78.14 85.55 108.25\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards_foreign-20261228T092115Z-card-3f42250-2.log",
+  "sha256": "099596e666d245884c548a79a5663edf0074c6b13b10e8687407818c8b067d9a",
+  "bytes": 399
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

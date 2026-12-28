@@ -1,0 +1,141 @@
+{
+ "format": 2,
+ "check": "v3.random",
+ "result": "fail",
+ "target": "simulator",
+ "package": "T1",
+ "command": "python3 checks/v3/gen/run.py --cc work/llvm/T1/build/bin/clang++ --ir --count 2000 --shrink 0 --seed 78013",
+ "seed": 78013,
+ "started": "2026-12-28T05:38:24Z",
+ "seconds": 68.2,
+ "counts": {
+  "programs": 2000,
+  "passed": 1995,
+  "inputs per program": 4,
+  "explained by merging": 13,
+  "GCC wrong by a listed fault": 0,
+  "reference not repeatable": 0,
+  "refused by GCC or not in the simulator": 262,
+  "refused for registers": 5,
+  "refused for registers, with a lookup in a condition": 0,
+  "other failures": 0,
+  "mask model agrees": 1995,
+  "with a condition": 0,
+  "greatest depth of conditions": 0,
+  "with an operation under a condition": 0,
+  "with a float multiply or add under a condition": 0,
+  "with a product of two constants in a sum": 374,
+  "with vFloat x = a * b; x = x + c": 848,
+  "with a value changed just before a lookup with 3 entries reads it": 233,
+  "with a value changed just before a lookup with 6 registers reads it": 104,
+  "with a value changed just before SFPCONFIG reads it": 436,
+  "with a value changed just before SFPSWAP reads it": 391,
+  "with a value changed just before SFPTRANSP reads it": 31
+ },
+ "failures": [
+  "ir_l8_d6_d250726ee563: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l8_d6_6cfd1fa1f79e: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l7_d6_0781a0fc7510: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l8_d6_0c1be2a68e58: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th",
+  "ir_l1_d6_e4be1f86e837: test refuses: error: <unknown>:0:0: in function program void (): more vector values are needed at the same time th"
+ ],
+ "ids": [
+  "BLT-sfpabs",
+  "BLT-sfpadd",
+  "BLT-sfpand",
+  "BLT-sfpassign_lv",
+  "BLT-sfpcast",
+  "BLT-sfpiadd_v",
+  "BLT-sfpload",
+  "BLT-sfploadi",
+  "BLT-sfplut",
+  "BLT-sfplutfp32_6r",
+  "BLT-sfplz",
+  "BLT-sfpmov",
+  "BLT-sfpmul",
+  "BLT-sfpnot",
+  "BLT-sfpor",
+  "BLT-sfpshft_i",
+  "BLT-sfpstore",
+  "BLT-sfpswap",
+  "BLT-sfptransp",
+  "BLT-sfpwriteconfig_v",
+  "BLT-sfpxor",
+  "INS-SFPABS",
+  "INS-SFPADD",
+  "INS-SFPADDI",
+  "INS-SFPAND",
+  "INS-SFPCAST",
+  "INS-SFPCONFIG",
+  "INS-SFPIADD",
+  "INS-SFPLOAD",
+  "INS-SFPLOADI",
+  "INS-SFPLUT",
+  "INS-SFPLUTFP32",
+  "INS-SFPLZ",
+  "INS-SFPMAD",
+  "INS-SFPMOV",
+  "INS-SFPMUL",
+  "INS-SFPMULI",
+  "INS-SFPNOP",
+  "INS-SFPNOT",
+  "INS-SFPOR",
+  "INS-SFPSHFT",
+  "INS-SFPSTORE",
+  "INS-SFPSWAP",
+  "INS-SFPTRANSP",
+  "INS-SFPXOR",
+  "MRG-003",
+  "MRG-006",
+  "MRG-007",
+  "MRG-012",
+  "MRG-014",
+  "MRG-015",
+  "MRG-016",
+  "MRG-017",
+  "MRG-019",
+  "MRG-020",
+  "MRG-023",
+  "MSK-040",
+  "MSK-047"
+ ],
+ "repo": {
+  "commit": "06ca21b74a3b9e7f3f90695e9e19ffcaa32a0264",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "f90a1a081e925ffc7867150d37c66d26d6d75f0c",
+  "branch": "pkg/T1",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 2023
+   }
+  },
+  "test": {
+   "program": "work/llvm/T1/build/bin/clang++",
+   "sha256": "890894ad77e85227ab4934dab4610516b16570cd8e9a9a6221a71a003d0e8cb6",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 2208
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.random-20261228T053824Z-simulator-06ca21b.log",
+  "sha256": "48e0f2643b8132a9752664345ec3b4f39cb7d98f0f7bf5b956fa126333b5cc60",
+  "bytes": 5897
+ },
+ "missing": {}
+}

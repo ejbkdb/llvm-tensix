@@ -1,0 +1,60 @@
+{
+ "format": 2,
+ "check": "b6.foreign",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/B6/foreign.py work/out/MAIN/rel13/v5/sets",
+ "seed": null,
+ "started": "2026-12-28T14:10:27Z",
+ "seconds": 5.9,
+ "counts": {
+  "trisc0, programs": 1888,
+  "trisc0, with SFPNOP": 0,
+  "trisc0, of them without another vector instruction": 0,
+  "trisc0, with SFPNOP of the compiler": 0,
+  "trisc0, SFPNOPs of the compiler": 0,
+  "trisc0, SFPNOPs by hand": 0,
+  "trisc2, programs": 1888,
+  "trisc2, with SFPNOP": 9,
+  "trisc2, of them without another vector instruction": 0,
+  "trisc2, with SFPNOP of the compiler": 0,
+  "trisc2, SFPNOPs of the compiler": 0,
+  "trisc2, SFPNOPs by hand": 89,
+  "trisc1, programs": 1888,
+  "trisc1, with SFPNOP": 245,
+  "trisc1, of them without another vector instruction": 0,
+  "trisc1, with SFPNOP of the compiler": 219,
+  "trisc1, SFPNOPs of the compiler": 2736,
+  "trisc1, SFPNOPs by hand": 7858
+ },
+ "failures": [],
+ "ids": [
+  "ADR-015",
+  "HAZ-025"
+ ],
+ "repo": {
+  "commit": "9f6df936a66361149c0939b8a5735830ed07e35d",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "43474d9ba1de4856894d814f0880e56eac153f86",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "Counts SFPNOPs in finished programs by who wrote them.",
+ "log": {
+  "name": "b6.foreign-20261228T141027Z-none-9f6df93.log",
+  "sha256": "1b641bb566970550a3e721fde592de61db70592cb3cbeaf0ed3c9f0991a4edc7",
+  "bytes": 555
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

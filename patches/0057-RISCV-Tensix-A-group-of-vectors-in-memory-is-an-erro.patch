@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Mon, 28 Dec 2026 03:29:21 -0700
+Subject: [PATCH] [RISCV][Tensix] A group of vectors in memory is an error at -O0 too
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+index 3a420f727710..922f5e014d03 100644
+--- a/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
++++ b/llvm/lib/Target/RISCV/RISCVTensixPin.cpp
+@@ -330,6 +330,16 @@ bool Pinner::run() {
+   bool Changed = false;
+   for (BasicBlock &BB : F)
+     for (Instruction &I : make_early_inc_range(BB)) {
++      // A group of vectors in memory. The optimiser splits it, but at -O0 it gets
++      // here, and selection has nothing for it.
++      if (IsLast && isa<LoadInst, StoreInst>(I))
++        if (auto *Group = dyn_cast<StructType>(getLoadStoreType(&I));
++            Group && any_of(Group->elements(),
++                            [&](Type *T) { return isVector(T); })) {
++          visitInstruction(I);
++          Changed = true;
++          continue;
++        }
+       if (!isVector(I.getType()) &&
+           none_of(I.operands(), [&](Use &U) { return isVector(U->getType()); }))
+         continue;

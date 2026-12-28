@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v6-reader-jumps-hint-225-unroll-150 --kind v6 --check v6 --first 180 -v <home>/tt:/tbd:ro -e 'CC_LAST_ARGS= -mllvm -jump-is-expensive -Wl,-mllvm,-jump-is-expensive -mllvm -riscv-tt-inlinehint-threshold=225 -Wl,-mllvm,-riscv-tt-inlinehint-threshold=225 -mllvm -riscv-tt-unroll-threshold=150 -Wl,-mllvm,-riscv-tt-unroll-threshold=150' -- checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-reader-jumps-hint-225-unroll-150 --target card --notes 'only the reader from LLVM, resident, options: -jump-is-expensive -riscv-tt-inlinehint-threshold=225 -riscv-tt-unroll-threshold=150' -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs ncrisc",
+ "seed": null,
+ "started": "2026-12-28T03:05:50Z",
+ "seconds": 64.9,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 184
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "c99d5420f833be11e0a8e27609572378df0bd6f9",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-85e6ca596/bin/clang++ --gcc work/out/HW/v6-gcc --gate work/out/HW/v6-reader-jumps-hint-225-unroll-150 --target card --notes only the reader from LLVM, resident, options: -jump-is-expensive -riscv-tt-inlinehint-threshold=225 -riscv-tt-unroll-threshold=150 -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs ncrisc\nIts summary: V6 ref: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 5 | V6 test: kernels built by GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0: 4, clang version 24.0.0git: 1 | V6 PASS: 2 of 2 runs equal GCC run 1 in every frame and in the final state, 2400 frames, 63 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 1",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T030550Z-card-c99d542.log",
+  "sha256": "9867db5bc62b3af0018e7c7be625ff5653cc3e728e7254d63b0383ae1e0414c4",
+  "bytes": 4343
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

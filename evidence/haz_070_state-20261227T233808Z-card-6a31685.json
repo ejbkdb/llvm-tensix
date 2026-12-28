@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "check": "haz_070_state",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name haz_070_state --kind haz_070 --check haz_070_state --ids HAZ-070 --first 400 --image tt-model/qwen4-35b-a3b-tt-p150:25a29aad4626 -e TT_METAL_CACHE=/tmp/cache --log work/hw/logs/gcc-1-state-after-57-test_eltwise_mul_scalar_hifi.log -- python3 checks/hw/kernels/haz_070.py --state",
+ "seed": null,
+ "started": "2026-12-27T23:38:08Z",
+ "seconds": 22.6,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 0
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-070"
+ ],
+ "repo": {
+  "commit": "6a3168502944d0afef35968460a2ef8341064911",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:25a29aad46263d70e66548b6eed1ef03f7ad414b27cf089bc8dc6830a586171d",
+ "notes": "The job: python3 checks/hw/kernels/haz_070.py --state\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "haz_070_state-20261227T233808Z-card-6a31685.log",
+  "sha256": "80f5db0c9c0e811ccaa4e0c6763fefe69ce2bd65b08a8ffb2d73772e30e32e55",
+  "bytes": 332877
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed"
+ }
+}

@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tt-llvm-port <>
+Date: Sun, 27 Dec 2026 17:35:39 -0700
+Subject: [PATCH] [RISCV] Do not hoist vector instructions of Tensix out of loops
+
+---
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp b/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
+index bea441c2ddf5..3d9fda7aa35b 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfo.cpp
+@@ -660,6 +660,24 @@ bool RISCVInstrInfo::expandPostRAPseudo(MachineInstr &MI) const {
+          RISCVTensix::expandPostRAPseudo(*this, MI);
+ }
+ 
++bool RISCVInstrInfo::shouldHoist(const MachineInstr &MI,
++                                 const MachineLoop *FromLoop) const {
++  // A value that is computed in front of a loop occupies a register in all of
++  // it. Vector registers of the Tensix coprocessor cannot be spilled, so that
++  // can turn a loop that fits into one that does not.
++  // Spec: ADR-007
++  if (!STI.hasVendorXTTTensixBH())
++    return true;
++  const MachineRegisterInfo &MRI = MI.getMF()->getRegInfo();
++  return none_of(MI.all_defs(), [&](const MachineOperand &MO) {
++    return !MO.isImplicit() &&
++           RISCVTensix::isVectorRegClass(
++               MO.getReg().isVirtual()
++                   ? MRI.getRegClass(MO.getReg())
++                   : getRegisterInfo().getMinimalPhysRegClass(MO.getReg()));
++  });
++}
++
+ void RISCVInstrInfo::storeRegToStackSlot(MachineBasicBlock &MBB,
+                                          MachineBasicBlock::iterator I,
+                                          Register SrcReg, bool IsKill, int FI,
+diff --git a/llvm/lib/Target/RISCV/RISCVInstrInfo.h b/llvm/lib/Target/RISCV/RISCVInstrInfo.h
+index 54aab420e01f..06e614cea130 100644
+--- a/llvm/lib/Target/RISCV/RISCVInstrInfo.h
++++ b/llvm/lib/Target/RISCV/RISCVInstrInfo.h
+@@ -120,6 +120,9 @@ public:
+ 
+   bool expandPostRAPseudo(MachineInstr &MI) const override;
+ 
++  bool shouldHoist(const MachineInstr &MI,
++                   const MachineLoop *FromLoop) const override;
++
+   void storeRegToStackSlot(
+       MachineBasicBlock &MBB, MachineBasicBlock::iterator MBBI, Register SrcReg,
+       bool IsKill, int FrameIndex, const TargetRegisterClass *RC,

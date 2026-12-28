@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "check": "v4b",
+ "result": "pass",
+ "target": "simulator",
+ "package": "HW",
+ "command": "python3 checks/v4/metal.py --cc work/out/HW/clang-tensix-1bc2c722b/bin/clang++ --procs trisc1",
+ "seed": null,
+ "started": "2026-12-28T01:50:35Z",
+ "seconds": 16.5,
+ "counts": {
+  "programs": 19,
+  "equal": 19
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "fce402b645642a233aaa4b4c2a860f6efe8bdd58",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "db883809348f472bc5f16f29015581e4e2978af1",
+  "branch": "pkg/HW",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 95
+   }
+  },
+  "test": {
+   "program": "work/out/HW/clang-tensix-1bc2c722b/bin/clang++",
+   "sha256": "7a40bbd2d3c47347e56af01f0403d2a4868dfb2cf214797aa250edaba0125f6f",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 77,
+    "clang version 24.0.0git": 18
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v4b-20261228T015035Z-simulator-fce402b.log",
+  "sha256": "336676f8a7774473745c3ad37eef20c6b3e23b49f1e2fe7e894f5094faeff8f2",
+  "bytes": 241
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

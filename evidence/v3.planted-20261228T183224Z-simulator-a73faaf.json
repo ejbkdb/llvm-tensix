@@ -1,0 +1,79 @@
+{
+ "format": 2,
+ "check": "v3.planted",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/gen/run.py --faults",
+ "seed": 1,
+ "started": "2026-12-28T18:32:24Z",
+ "seconds": 151.1,
+ "counts": {
+  "programs": 5000,
+  "passed": 5,
+  "inputs per program": 4,
+  "merge found": 406,
+  "merge missed": 4,
+  "merge no effect": 238,
+  "merge by model": 406,
+  "move found": 49,
+  "move missed": 2,
+  "move no effect": 516,
+  "move by model": 49,
+  "operand found": 368,
+  "operand missed": 10,
+  "operand no effect": 208,
+  "operand by model": 368,
+  "else found": 294,
+  "else missed": 6,
+  "else no effect": 246,
+  "else by model": 294,
+  "half found": 372,
+  "half missed": 9,
+  "half no effect": 241,
+  "half by model": 306
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a73faafdd879e765c855b2d2e3b53395f3e1a5bb",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3806
+   }
+  },
+  "test": {
+   "program": "checks/v3/gen/bad/g++",
+   "sha256": "e6ea19572fc2449eb9d8eea92e6d85ce68035165fa7e91365bd775dba06cb5f1",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 3613
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": {
+  "name": "v3.planted-20261228T183224Z-simulator-a73faaf.log",
+  "sha256": "a37a2308953a32ea12c4940f40e103e6b6b54479ab6a23153bc6043a287862c1",
+  "bytes": 2520
+ },
+ "missing": {
+  "ids": "the check named no IDs"
+ }
+}

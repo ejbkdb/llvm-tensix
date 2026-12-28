@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v4a",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v4a-gcc-two-2 --kind v4a --check v4a --first 600 -- checks/hw/v4a_job.py work/out/HW/v4a-gcc-two-2 --card --quick --files test_eltwise_binary_broadcast.py,test_eltwise_unary_sfpu.py",
+ "seed": null,
+ "started": "2026-12-28T10:14:03Z",
+ "seconds": 29.8,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 9
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "983fbf71a49a8a588ba6b4637c55a3c2369475b6",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/v4a_job.py work/out/HW/v4a-gcc-two-2 --card --quick --files test_eltwise_binary_broadcast.py,test_eltwise_unary_sfpu.py\nThe host before it: 133 GB of memory free, load 93.13 96.77 105.96\nIts summary: V4a {'passed': 41, 'skipped': 7}; binaries: {'GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0': 113} | V4a PASS\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v4a-20261228T101403Z-card-983fbf7.log",
+  "sha256": "acb4337017f763e3e69a2572e7ce980454591d57b6c182033390c6ad4b9d7aec",
+  "bytes": 12455
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

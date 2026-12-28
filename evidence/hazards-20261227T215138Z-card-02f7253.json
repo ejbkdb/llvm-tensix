@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "check": "hazards",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/hazards/run.py --card",
+ "seed": null,
+ "started": "2026-12-27T21:51:38Z",
+ "seconds": 2.0,
+ "counts": {
+  "cases": 79,
+  "cases_with_the_wait": 19,
+  "cases_without_it_that_went_wrong": 15
+ },
+ "failures": [
+  "HAZ-021: SFPCONFIG of Misc, SFPLOADMACRO, vector unit idle: 40000 wrong results of 40000 with the wait",
+  "HAZ-021: SFPCONFIG of Misc, SFPLOADMACRO, vector unit busy: 40000 wrong results of 40000 with the wait"
+ ],
+ "ids": [
+  "HAZ-021",
+  "HAZ-030",
+  "HAZ-083",
+  "HAZ-084",
+  "HAZ-085"
+ ],
+ "repo": {
+  "commit": "02f7253f09ebac084fd0dd9c81189e0f52a3c5f4",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 16
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hazards-20261227T215138Z-card-02f7253.log",
+  "sha256": "cd17112234c2ebdadcf65dfa5ddc2ca5e21500501d2959ccf1f43bc0b318e169",
+  "bytes": 10931
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed"
+ }
+}

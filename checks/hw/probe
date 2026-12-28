@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""The state of the card, from live signals. Changes nothing on the card or in any container.
+
+  probe               one line: <state>  <evidence>
+  probe --json        the same with every signal
+  probe --watch       a line each time the state changes, until interrupted
+  probe --until free,model-idle [--for SECONDS]   wait for one of these states; exit 1 if the time runs out
+
+States: free, model-loading, model-idle, model-busy, model-stalled, job-running, job-stalled, card-dead,
+held (another process has the card and is neither the model nor our job).
+
+Signals: /proc/driver/tenstorrent/0/pids, the container each holder runs in, /health of the model, [hang] lines in its log
+(counted, never shown), tt_heartbeat, and work/hw/job.json, which checks/hw/card writes for our own job.
+"""
+import argparse, calendar, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+HW = os.environ.get('HW_DIR') or os.path.join(HERE.split('/work/wt/')[0], 'work', 'hw')
+PIDS = '/proc/driver/tenstorrent/0/pids'
+BEAT = '/sys/class/tenstorrent/tenstorrent!0/tt_heartbeat'
+MODEL, URL = 'qwen4-regen', 'http://127.0.0.1:8001/health'
+LOAD_S = 120       # a load takes about 32 s; a server that has not answered after this long is stalled
+SILENT_S = 5       # how long /health must be silent to count as a stall. An answer takes about 15 ms
+BEAT_S = 1.5       # the heartbeat rises about 10 times a second
+
+
+def read(p):
+    try:
+        with open(p) as f:
+            return f.read()
+    except OSError:
+        return ''
+
+
+def beat_moves():
+    """Seconds until the heartbeat changed, or None if it did not within BEAT_S."""
+    first, t = read(BEAT).strip(), time.monotonic()
+    while time.monotonic() - t < BEAT_S:
+        time.sleep(0.02)
+        now = read(BEAT).strip()
+        if now and now != first and int(now) != 0xffffffff:
+            return round(time.monotonic() - t, 2)
+
+
+def containers():
+    """Running containers: {id: (name, seconds since start, start)}."""
+    ids = subprocess.run(['docker', 'ps', '-q', '--no-trunc'], capture_output=True, text=True).stdout.split()
+    if not ids:
+        return {}
+    r = subprocess.run(['docker', 'inspect', '-f', '{{.Id}} {{.Name}} {{.State.StartedAt}}', *ids], capture_output=True, text=True)
+    out = {}
+    for line in r.stdout.splitlines():
+        i, name, start = line.split()
+        t = time.strptime(start[:19], '%Y-%m-%dT%H:%M:%S')
+        out[i] = (name.lstrip('/'), time.time() - calendar.timegm(t), start)
+    return out
+
+
+def health():
+    try:
+        with urllib.request.urlopen(URL, timeout=3) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:  # a broken engine answers 503 and says why
+        try:
+            return json.load(e)
+        except ValueError:
+            return {'status': f'HTTP {e.code}'}
+    except (OSError, ValueError):
+        return None
+
+
+def hangs(since):
+    r = subprocess.run(['docker', 'logs', '--since', since, MODEL], capture_output=True)
+    return sum(l.startswith(b'[hang]') for l in (r.stdout + r.stderr).splitlines())
+
+
+def signals():
+    s = {'beat': beat_moves(), 'holders': [], 'health': None, 'model_age': None, 'hang_lines': 0, 'was_ready': False, 'job': None}
+    known = containers()
+    for pid in read(PIDS).split():
+        m = re.search(r'[0-9a-f]{64}', read(f'/proc/{pid}/cgroup'))
+        s['holders'].append(known.get(m.group(0), ('unknown container',))[0] if m else f'pid {pid} ' + read(f'/proc/{pid}/comm').strip())
+    ages = {n: a for n, a, _ in known.values()}
+    starts = {n: b for n, _, b in known.values()}
+    if MODEL in ages:
+        s['model_age'] = round(ages[MODEL])
+        s['health'] = health()
+        s['hang_lines'] = hangs(starts[MODEL])
+        # Remember that this start of the server has answered once, so that silence later means a stall.
+        mark = f'{HW}/model-ready'
+        if s['health'] and s['health'].get('status') == 'ok':
+            os.makedirs(HW, exist_ok=True)
+            with open(mark, 'w') as f:
+                f.write(starts[MODEL])
+        s['was_ready'] = read(mark) == starts[MODEL]
+        t = time.monotonic()
+        while s['was_ready'] and not s['health'] and time.monotonic() - t < SILENT_S:  # a server being stopped is silent too
+            time.sleep(0.2)
+            if MODEL not in {n for n, _, _ in containers().values()}:
+                return signals()
+            s['health'] = health()
+    try:
+        j = json.loads(read(f'{HW}/job.json'))
+        if j['container'] in ages:
+            try:
+                idle = time.time() - os.stat(j['progress']).st_mtime
+            except OSError:
+                idle = time.time() - j['started']
+            s['job'] = {'name': j['name'], 'container': j['container'], 'progress': read(j['progress']).strip()[:120],
+                        'still_for': round(idle, 1), 'limit': j['limit']}
+    except (ValueError, KeyError):
+        pass
+    return s
+
+
+def classify(s):
+    """(state, evidence). Pure, so that every state can be tested without its cause."""
+    if s['beat'] is None:
+        return 'card-dead', f'heartbeat did not change in {BEAT_S} s'
+    j = s['job']
+    if j:
+        e = f"{j['name']}: progress '{j['progress']}', {j['still_for']} s old, limit {j['limit']} s"
+        return ('job-stalled' if j['still_for'] > j['limit'] else 'job-running'), e
+    if MODEL in s['holders'] or s['model_age'] is not None:
+        h = s['health']
+        if s['hang_lines']:
+            return 'model-stalled', f"{s['hang_lines']} [hang] lines in the server log since its last start"
+        if h and h.get('status') != 'ok':
+            return 'model-stalled', f"/health says {h.get('status')}: {h.get('error')}"
+        if h:
+            e = f"active_users {h['active_users']}, queued {h['queued']}, decode_waves {h['decode_waves']}"
+            return ('model-busy' if h['active_users'] or h['queued'] else 'model-idle'), e
+        if s['was_ready']:
+            return 'model-stalled', '/health was answering and has stopped'
+        if s['model_age'] is not None and s['model_age'] > LOAD_S:
+            return 'model-stalled', f"/health has not answered {s['model_age']} s after the start"
+        return 'model-loading', f"/health does not answer yet, {s['model_age']} s after the start"
+    if s['holders']:
+        return 'held', 'by ' + ', '.join(s['holders'])
+    return 'free', 'no process holds the card'
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--json', action='store_true')
+    ap.add_argument('--watch', action='store_true')
+    ap.add_argument('--until')
+    ap.add_argument('--for', dest='limit', type=float, default=float('inf'))
+    a = ap.parse_args()
+    last, t = None, time.monotonic()
+    while True:
+        s = signals()
+        state, why = classify(s)
+        if a.json:
+            print(json.dumps({'state': state, 'evidence': why, **s}), flush=True)
+        elif state != last:
+            print(time.strftime('%H:%M:%S ') * bool(a.watch or a.until) + f'{state}  {why}', flush=True)
+        last = state
+        if a.until and state in a.until.split(','):
+            return 0
+        if not a.watch and not a.until:
+            return 0
+        if time.monotonic() - t > a.limit:
+            return 1
+        time.sleep(0.5)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        pass

@@ -1,0 +1,49 @@
+{
+ "format": 2,
+ "check": "s2.predict",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/S2/predict/compare.py checks/S2/predict/round2",
+ "seed": null,
+ "started": "2026-12-28T10:35:02Z",
+ "seconds": 1.1,
+ "counts": {
+  "predictions": 10,
+  "equal": 10
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "a999d0c689ee5c183d38aafb4f976104c4187dcf",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "c6003bb2c0f6df6344707918a4ed2b9ab4076a26",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 10
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "Shows that spec/masks.md is enough to predict GCC. Names no IDs, because no program tests one rule alone.",
+ "log": {
+  "name": "s2.predict-20261228T103502Z-none-a999d0c.log",
+  "sha256": "0e3b2526ab91b18194775ee6c135daa57f92b2ed3cee63321746292fe6858e0f",
+  "bytes": 38
+ },
+ "missing": {
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}
