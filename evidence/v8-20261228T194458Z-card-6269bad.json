@@ -1,0 +1,60 @@
+{
+ "format": 2,
+ "check": "v8",
+ "result": "fail",
+ "target": "card",
+ "package": null,
+ "command": "python3 -B checks/v8/run.py compare ../../out/HW/v8/gcc-20261228T144325Z.jsonl ../../out/HW/v8/2327fc593-gcc-prefill-20261228T194417Z.jsonl --cc ../../out/HW/clang-tensix-2327fc593/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T19:44:58Z",
+ "seconds": 0.0,
+ "counts": {
+  "answers": 5,
+  "answers_equal": 5,
+  "answers_of_gcc": 200,
+  "answers_of_gcc_equal": 200
+ },
+ "failures": [
+  "the two sides hold different prompts"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "6269badca1679598925c9be26ad126e474a6f0ea",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "../../out/HW/clang-tensix-2327fc593/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {}
+  }
+ },
+ "image": null,
+ "notes": "Compared: gcc-20261228T144325Z.jsonl, 2327fc593-gcc-prefill-20261228T194417Z.jsonl. The runs on the card have records of their own",
+ "card": {
+  "type": null,
+  "firmware": null
+ },
+ "log": {
+  "name": "v8-20261228T194458Z-card-6269bad.log",
+  "sha256": "02209a6b3684c61f1c825c8923c014e33c04bbd38a8fc9a7f38f43c235a1230c",
+  "bytes": 333
+ },
+ "missing": {
+  "image": "a container cannot read its own image ID and TTLLVM_IMAGE_ID is not set",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "package": "PKG is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs",
+  "card.type": "TTLLVM_CARD_TYPE is not set",
+  "card.firmware": "TTLLVM_CARD_FIRMWARE is not set"
+ }
+}

@@ -32,11 +32,11 @@ ALL = records()
 COMMIT = None       # the LLVM of the page. Every row but those of the card has to be of this one: newer records can be of a compiler on a branch
 
 
-def newest(check, *words, without=(), target=None, has=None, clang=True):
+def newest(check, *words, without=(), target=None, has=None, clang=True, by=''):
     """The newest record of a check whose command has these words: (counts, link, LLVM commit, record)."""
     for _, name, r, command in ALL:
         llvm = (r.get('llvm') or {}).get('commit')
-        if (r.get('check') == check and llvm and (target == 'card' or not clang or COMMIT in (None, llvm)) and ('clang' in str(r.get('compilers', {}).get('test'))) == clang and (not target or r['target'] == target) and all(re.search(w, command) for w in words) and not any(re.search(w, command) for w in without)
+        if (r.get('check') == check and llvm and (target == 'card' or not clang or COMMIT in (None, llvm)) and llvm.startswith(by) and ('clang' in str(r.get('compilers', {}).get('test'))) == clang and (not target or r['target'] == target) and all(re.search(w, command) for w in words) and not any(re.search(w, command) for w in without)
                 and (not has or has in (r.get('counts') or {}))):
             return r['counts'], f'[{check}](../evidence/{name})', llvm[:9], r
     sys.exit(f'compare: no record of {check} {" ".join(words)}' + (f' with LLVM {COMMIT[:9]}' if COMMIT else ''))
@@ -120,7 +120,7 @@ def page():
                ['- not in these numbers: LLVM refuses it and GCC is not right either', total[7], total[7], '', 'below'],
                ['Inkling and Qwen on the card', 'run', 'Inkling runs, other answers. Qwen needs one program from GCC, then the same answers', '', ''],
            ]),
-           'GCC and LLVM can both be wrong in random programs, because most of them are made to be hard.\n\nIn the real kernels and kernel library tests that ran, LLVM gave no wrong result. Most kernels of the models were built and not run.\n',
+           'GCC and LLVM can both be wrong in random programs, because most of them are made to be hard.\n\nOn the simulator no real kernel and no kernel library test that ran was wrong. On the card Inkling's answers differ (ISS-016). The one wrong random program is a fault of the generator, repaired since: GCC refuses it too.\n',
            '## Size of real kernels\n',
            table(['Programs', 'Number', 'GCC, bytes', 'LLVM, bytes', 'Difference'],
                  [[v, *by['proc', k], percent(*by['proc', k][1:])] for k, v in PROCS.items()] + [[v, *by['model', k], percent(*by['model', k][1:])] for k, v in MODELS.items()] + [['**All**', *whole, percent(*whole[1:])]]),
@@ -128,7 +128,7 @@ def page():
            f'## Speed of `recursive_tbd` on the card\n']
     rows = []
     for what, procs in (('Every kernel', None), ('Math alone', 'trisc1'), ('Unpack alone', 'trisc0'), ('Pack alone', 'trisc2'), ('Reader alone', 'ncrisc'), ('Writer alone', 'brisc')):
-        c, link, who, _ = (card, cardl, cardc, 0) if not procs else newest('v6', r'v6/run\.py', f'--procs {procs}', f'tbd-{cardc}', target='card', has='kilocycles_per_frame_median_resident_test')
+        c, link, who, _ = (card, cardl, cardc, 0) if not procs else newest('v6', r'v6/run\.py', f'--procs {procs}', by=cardc, target='card', has='kilocycles_per_frame_median_resident_test')
         a, b = (c[f'kilocycles_per_frame_median_resident_{x}'] for x in ('ref', 'test'))
         rows.append([what, f'{a / 1000:.3f}', f'{b / 1000:.3f}', percent(a, b), link])
     out += [table(['From LLVM, the rest from GCC', 'GCC, million cycles a frame', f'LLVM {cardc}', 'Difference', 'Record'], rows),

@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v7_serve",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v7 --kind v7-serve --check v7_serve --first 1800 --image tt-model/inkling2-mini-tt-p150:9703f11f4bcc -v <home>/huggingface:/hf:ro -v work/out/HW/v7/simple-2327/sfpi:/opt/tt-metal/runtime/sfpi:ro -v work/out/HW/clang-tensix-2327fc593:work/out/HW/clang-tensix-2327fc593:ro -v /dev/shm:/dev/shm -- python3 -B checks/v8/job.py --config work/out/HW/v7/simple-2327/server.json --out work/out/HW/v7/simple-2327-serve-20261228T185307Z.jsonl --rounds 1 --only short0,short1,short2,short3,short4",
+ "seed": null,
+ "started": "2026-12-28T18:53:07Z",
+ "seconds": 751.9,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 6
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "34d3c35d5d76a551ec29ea055a16233a04604447",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:9703f11f4bccf5d3dea53225486b76b7ad9468c6d0ca94882c103a0b6278d8d2",
+ "notes": "The job: python3 -B checks/v8/job.py --config work/out/HW/v7/simple-2327/server.json --out work/out/HW/v7/simple-2327-serve-20261228T185307Z.jsonl --rounds 1 --only short0,short1,short2,short3,short4\nThe host before it: 129 GB of memory free, load 97.95 114.36 130.61\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v7_serve-20261228T185307Z-card-34d3c35.log",
+  "sha256": "d6578d237877130019fd9ac5a371ec36391c93c9b2d0c1d3bce7559c7a3ff438",
+  "bytes": 49022383
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "format": 2,
+ "check": "hw_gate",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/gated.py --cc work/out/HW/clang-tensix-2327fc593/bin/clang++ --gcc work/out/HW/gcc-644c0c72b3f6/v6 --gate work/out/HW/g1-2327fc593-reader --target card --notes 'release 2327fc593. The reader program alone from LLVM, no options; tt-metal'\"'\"'s firmware is from GCC (ADR-011). The host before it: 128 GB of memory free, load 17.36 22.60 56.16' -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs ncrisc",
+ "seed": null,
+ "started": "2026-12-28T19:12:19Z",
+ "seconds": 45.8,
+ "counts": {
+  "programs": 1,
+  "certain_findings": 0,
+  "possible_findings": 0,
+  "programs_of_gcc": 14,
+  "certain_findings_in_gccs": 4,
+  "possible_findings_in_gccs": 114,
+  "words_not_read": 0,
+  "words_not_read_in_gccs": 10353,
+  "pairs_written_by_the_source": 0,
+  "certain_pairs_from_the_same_lines": 0,
+  "pairs_taken_one_by_one": 0,
+  "ncrisc_builds": 1,
+  "ncrisc_does_not_build": 0,
+  "ncrisc_refused": 0,
+  "ncrisc_allowed": 1
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "34d3c35d5d76a551ec29ea055a16233a04604447",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-2327fc593/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {}
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The check: checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs ncrisc. release 2327fc593. The reader program alone from LLVM, no options; tt-metal's firmware is from GCC (ADR-011). The host before it: 128 GB of memory free, load 17.36 22.60 56.16",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "hw_gate-20261228T191219Z-card-34d3c35.log",
+  "sha256": "63c18de56d00cc23645d419ad2d85b8497c70bce392fe1cce3819fa7d3ef0780",
+  "bytes": 5500
+ },
+ "missing": {
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

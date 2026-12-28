@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v6",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name g1-2327fc593-writer --kind v6 --check v6 --first 600 --log work/hw/logs/20261228T191132Z-g1-2327fc593-writer.log -e LLVM_SYMBOLIZER=work/out/HW/tools/llvm-symbolizer -v <home>/tt:/tbd:ro -- checks/hw/gated.py --cc work/out/HW/clang-tensix-2327fc593/bin/clang++ --gcc work/out/HW/gcc-644c0c72b3f6/v6 --gate work/out/HW/g1-2327fc593-writer --target card --notes 'release 2327fc593. The writer program alone from LLVM, no options; tt-metal'\"'\"'s firmware is from GCC (ADR-011). The host before it: 128 GB of memory free, load 17.63 23.57 58.32' -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels 'k22*' --procs brisc",
+ "seed": null,
+ "started": "2026-12-28T19:11:32Z",
+ "seconds": 46.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 176
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "34d3c35d5d76a551ec29ea055a16233a04604447",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "The job: checks/hw/gated.py --cc work/out/HW/clang-tensix-2327fc593/bin/clang++ --gcc work/out/HW/gcc-644c0c72b3f6/v6 --gate work/out/HW/g1-2327fc593-writer --target card --notes release 2327fc593. The writer program alone from LLVM, no options; tt-metal's firmware is from GCC (ADR-011). The host before it: 128 GB of memory free, load 17.63 23.57 58.32 -- checks/v6/run.py --tbd /tbd --runs 1 --mode resident --kernels k22* --procs brisc\nThe host before it: 128 GB of memory free, load 17.63 23.57 58.32\nIts summary: V6 speed not judged | V6 results PASS | V6 PASS for the results, speed not judged: 1 of 1 runs of the compiler under test and 1 of 1 of GCC equal GCC run 1 in every frame and in the final state, 2400 frames, 44 s\nCompilers the check read from the binaries, as printed in its log: GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0, clang version 24.0.0git: 1",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v6-20261228T191132Z-card-34d3c35.log",
+  "sha256": "9ec94f8eab28a901f70da51eede1f9b552c18967a7be620923667ce2a0b1b78f",
+  "bytes": 5638
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

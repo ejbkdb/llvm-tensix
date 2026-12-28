@@ -1,0 +1,46 @@
+{
+ "format": 2,
+ "check": "v3.l11",
+ "result": "pass",
+ "target": "simulator",
+ "package": "K1",
+ "command": "python3 checks/v3/gen/l11.py --cc work/llvm/MAIN/build/bin/clang++ --count 1000 --seed 914405",
+ "seed": 914405,
+ "started": "2026-12-28T19:16:55Z",
+ "seconds": 96.5,
+ "counts": {
+  "programs": 989,
+  "passed": 989,
+  "no result": 11,
+  "inputs per program": 4,
+  "write another word to L11": 848,
+  "planted: the two builds of GCC differ": 78
+ },
+ "failures": [],
+ "ids": [
+  "FND-058"
+ ],
+ "repo": {
+  "commit": "f5c8c4f949cbbab7e8c8902f118b2cb1d2598854",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "b8e00b87438edbac9c0a37dc063de19963414d3c",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "simulator": {
+  "version": "v1.16.0",
+  "sha256": "74616dc119268c513725f91007736f4bfa055100f2966149892475c8353700c9"
+ },
+ "log": null,
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "log": "the check gave no log and did not call start()"
+ }
+}

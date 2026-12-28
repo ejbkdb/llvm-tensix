@@ -8,6 +8,52 @@ Two rules hold for every program here:
   integrator's rule in `checks/hw/gate_compare.py`, and a refused program cannot run. `checks/hw/test_gate.py` plants a fault for each way to be refused, and cases that have to pass.
 - Compilers are frozen copies whose commit is known (`checks/hw/compiler.py`).
 
+## The state on 28 December: tensix 2327fc593 with whole models
+
+**recursive_tbd is right in every frame. Inkling is not right yet: 1 of 5 answers. The fast Qwen cannot be loaded with all of LLVM's programs. With one program from GCC it is right.** No gate judged Inkling's and
+Qwen's programs here: the integrator decided that the comparison of the answers is the test.
+
+| Model | From LLVM | Result against GCC | Record |
+|---|---|---|---|
+| recursive_tbd | all 14 kernel programs, and each of the five alone | 6 of 6 runs equal: 2,400 frames and the final state | [v6](../../evidence/v6-20261228T190549Z-card-34d3c35.json) |
+| Inkling | every kernel. The firmware is GCC's | **1 of 5 answers equal.** The others part after 90 to 764 characters | [v7](../../evidence/v7-20261228T190658Z-card-34d3c35.json) |
+| Fast Qwen | all 17 firmware programs | **No answer:** `brisc_qwen38_prefill_vc` is too big for the engine | [v8_serve](../../evidence/v8_serve-20261228T193146Z-card-b0ffcbd.json) |
+| Fast Qwen, **a workaround** | 16 programs, `brisc_qwen38_prefill_vc` from GCC | 5 of 5 answers equal, then 84 of 84 with one user | [v8](../../evidence/v8-20261228T194458Z-card-6269bad.json) |
+
+The record of the fast Qwen's comparison says FAIL only because GCC's file holds 50 prompts and this one 5.
+
+### Speed
+
+| Model | Measured | GCC | LLVM | Difference |
+|---|---|---|---|---|
+| recursive_tbd | million cycles a frame | 5.302 | 5.486 | 3.5 % slower. GCC's own spread is 0.02 % |
+| Inkling, 1 user | tokens a second | 98.5 | 89.7 | 8.9 % slower, **other texts** |
+| | first token, s | 0.126 | 0.120 | 4.7 % less, other texts |
+| Inkling, 16 users | tokens a second, each user | 17.6 | 18.0 | 2.1 % more, inside GCC's spread of 2.9 %, other texts |
+| | first token, s | 1.539 | 1.492 | 3.1 % less, other texts |
+| Fast Qwen, 1 user, workaround | tokens a second | 115.0 | 114.1 | 0.75 % slower, the same texts |
+| | first token, s | 0.148 | 0.148 | none. It comes from the program that GCC built |
+| Fast Qwen, 8 users, workaround | tokens a second, all together, by round | 198 to 208 | 154 to 217 | **not judged** |
+
+- **Set-up.** Six rounds of 14 prose prompts, 512 tokens each. GCC has three starts for Inkling and one for the fast Qwen, LLVM one each. So this is a measurement and no pass of `faster`, which takes three starts.
+- **Inkling's texts differ in all 14 prompts.** It guesses tokens ahead, and how many are right depends on the text. So the 8.9 % are of two compilers and of two texts.
+- **Qwen with 8 users** has a context of 16,384, not the user's 131,072. The engine takes 8 users at most. GCC itself gives other texts from round to round in 8 of the 14 prompts. The host was
+  busier for LLVM, load 36 to 53 against 6 to 12.
+- **recursive_tbd's loss is in the math program:** alone it takes 5.529 million cycles. The reader alone takes 5.265, the three others 5.302.
+- Files: `simple-2327-speed-20261228T191517Z` against the baseline's three starts in work/out/HW/v7, and `gcc-speed1-20261228T193252Z`, `gcc-speed8-20261228T193942Z`, `2327fc593-gcc-prefill-speed1-20261228T194453Z` and
+  `-speed8-20261228T195135Z` in work/out/HW/v8.
+
+### The prefill program does not fit
+
+The engine puts its configuration at 0x28000 = 163,840 (`TT_PF_L1_CONFIG_ADDR`, `qwen38_pf_fw.h:87`) and refuses a longer `.bin` (`tt_backend.cpp:3896` to 3899). That check leaves out `.bss`. The end in memory counts:
+
+| Program | GCC's end | LLVM's end | The engine |
+|---|---|---|---|
+| `brisc_qwen38_prefill_vc` | 0x27138 | 0x2988e | refuses it |
+| `brisc_qwen38_prefill` | 0x26fb8 | 0x2820e | takes it, though its variables would lie in the configuration. Read, not tried |
+| `brisc_qwen38_batch_mtp_vc` | 0x26354 | 0x27478 | fits |
+| `brisc_qwen38_decode_vc` | 0x1bb54 | 0x203c0 | fits |
+
 ## V4b: ttnn's operations, all five processors from tensix 85e6ca596
 
 **18 of 19 programs equal GCC bit for bit. `where` is wrong, by a fault of the compiler (FND-043). With bb30de700 all 19 are equal, see below.**

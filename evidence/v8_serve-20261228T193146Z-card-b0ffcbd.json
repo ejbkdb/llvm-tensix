@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "v8_serve",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v8 --own --check v8_serve --first 600 --image tt-lab-build:latest -v <home>/hub:/hub:ro -- python3 -B checks/v8/job.py --config work/out/HW/v8/2327fc593/server.json --out work/out/HW/v8/2327fc593-20261228T193145Z.jsonl --rounds 1 --only short0,short1,short2,short3,short4",
+ "seed": null,
+ "started": "2026-12-28T19:31:46Z",
+ "seconds": 41.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 1
+ },
+ "failures": [
+  "exit code 1"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "b0ffcbda92f203bab5aa53f956f2b9944ed780b9",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:e5a70a19e89fe8126f67c9238ddc697abdd493dcc329f5daabe075f433248d2e",
+ "notes": "The job: python3 -B checks/v8/job.py --config work/out/HW/v8/2327fc593/server.json --out work/out/HW/v8/2327fc593-20261228T193145Z.jsonl --rounds 1 --only short0,short1,short2,short3,short4\nThe host before it: 136 GB of memory free, load 49.14 38.10 46.31\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v8_serve-20261228T193146Z-card-b0ffcbd.log",
+  "sha256": "9288e5d7555eed29003960c43061343e037acfe7439ba92ab5c9bda7fd2a9f23",
+  "bytes": 2849
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

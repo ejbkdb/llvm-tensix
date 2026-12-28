@@ -1,0 +1,42 @@
+{
+ "format": 2,
+ "check": "v8_speed",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hw/card run --name v8 --own --check v8_speed --first 600 --image tt-lab-build:latest -v <home>/hub:/hub:ro -- python3 -B checks/v8/job.py --config work/out/HW/v8/gcc/server.json --out work/out/HW/v8/gcc-speed1-20261228T193252Z.jsonl --rounds 6 --speed 1",
+ "seed": null,
+ "started": "2026-12-28T19:32:54Z",
+ "seconds": 407.2,
+ "counts": {
+  "commands": 1,
+  "progress_steps": 85
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "b0ffcbda92f203bab5aa53f956f2b9944ed780b9",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": null,
+ "compilers": {},
+ "image": "sha256:e5a70a19e89fe8126f67c9238ddc697abdd493dcc329f5daabe075f433248d2e",
+ "notes": "The job: python3 -B checks/v8/job.py --config work/out/HW/v8/gcc/server.json --out work/out/HW/v8/gcc-speed1-20261228T193252Z.jsonl --rounds 6 --speed 1\nThe host before it: 135 GB of memory free, load 35.47 37.52 45.58\nIts summary: \nCompilers the check read from the binaries, as printed in its log: none printed",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "v8_speed-20261228T193254Z-card-b0ffcbd.log",
+  "sha256": "c8f7a1492158ee0d028398a2a974c0b5bbd03c7aeeec68fad5ba20751cd43352",
+  "bytes": 18764
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

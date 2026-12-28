@@ -1,0 +1,59 @@
+{
+ "format": 2,
+ "check": "b7_pairs",
+ "result": "pass",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hazards/card/run.py --card --tries 200000 --only behind,base,last,asked_08,planted_0,planted_order",
+ "seed": 1,
+ "started": "2026-12-28T18:34:37Z",
+ "seconds": 120.2,
+ "counts": {
+  "pairs": 35,
+  "tries_for_each_case": 400000,
+  "cases": 560,
+  "behind_never_wrong": 9,
+  "base_never_wrong": 8,
+  "last_never_wrong": 4,
+  "asked_never_wrong": 4,
+  "asked_wrong": 4,
+  "planted_wrong": 6
+ },
+ "failures": [],
+ "ids": [
+  "HAZ-083",
+  "HAZ-084",
+  "HAZ-085"
+ ],
+ "repo": {
+  "commit": "bba46c37d49ce55c6bf27152191504f0b6ce9be9",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 70
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "never wrong: HAZ-084 0x45001019 0xb00c0041, HAZ-084 0x45002019 0xb00c0056. Auto TTSync: ",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "b7_pairs-20261228T183437Z-card-bba46c3.log",
+  "sha256": "52b76ae805eaad501b16f1dfa667e8aa94fba08f4c637d3bda5ba492c84a1a49",
+  "bytes": 11694
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

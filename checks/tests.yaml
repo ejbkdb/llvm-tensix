@@ -722,4 +722,4 @@ helpers:
           checks/H0/bad/flip.py, checks/H0/negative.sh, checks/v2/ids.py, checks/v3/step.py, checks/v5/solve.py]
   not run in a suite: [checks/v3/gen/refusals.py, checks/B2/objdump.py, checks/B3/kernels.sh, checks/B4/luck.py, checks/B6/foreign.py, checks/v3/gen/llvm_ir.py, checks/v3/gen/test_fixed.py]
   packages: checks/*/run.sh
-  card: checks/hw/*
+  card: [checks/hw/*, checks/hazards/card/run.py]

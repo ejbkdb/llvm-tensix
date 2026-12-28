@@ -4,6 +4,7 @@
   run.py build <name> [--cc <compiler>] [--rules test]      host. A copy of the user's source, built in work/out/HW/v8/<name>. No card
   run.py judge <name> <name of GCC's build>                 host. S1's checker over the firmware of both, by the rule of checks/hw/gate_compare.py. No card
   run.py serve <name> [--rounds 1] [--only a,b]             host, card free: one server run on the 50 prompts, about 6 minutes a round
+  run.py speed <name> [--rounds 6] [--users 1]              as serve, but time to the first token and rate, streamed, of the prose prompts. The engine takes 1 to 8 users
   run.py compare <a.jsonl> <b.jsonl> [more of b's build] [--cc <compiler of b>]    are the answers the same? --cc: writes the record v8, by which tools/test.py scores
   run.py faster --gcc <3 files> --other <3 files>           is the other build as fast? For G3
 
@@ -118,21 +119,23 @@ def judge(a):
 
 def serve(a):
     b = f'{WORK}/out/HW/v8/{a.name}'
-    if os.path.exists(f'{b}/sfpi') and (not os.path.exists(f'{b}/judged') or open(f'{b}/judged').read() != sha(f'{b}/engine/bin/tt-lab')):
+    if a.unjudged:
+        print('No gate has judged this firmware. The comparison of the answers is the test (the integrator, 2026-12-28)')
+    elif os.path.exists(f'{b}/sfpi') and (not os.path.exists(f'{b}/judged') or open(f'{b}/judged').read() != sha(f'{b}/engine/bin/tt-lab')):
         sys.exit(f'{a.name} has firmware of another compiler that `judge` has not passed')
     if os.path.exists(f'{b}/sfpi/cc.conf'):
         why = compiler.forbidden(open(f'{b}/sfpi/cc.conf').read())
         if why:
             sys.exit(f'refused, {why}')
     d, hub = f'{WORK}/out/HW/v8', os.environ.get('HF_HUB_CACHE', os.path.expanduser('~/.cache/huggingface/hub'))
-    out, e = f'{d}/{a.name}-{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}.jsonl', f'{d}/{a.name}/engine'
+    out, e = f'{d}/{a.name}-{"" if a.what == "serve" else f"speed{a.users}-"}{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}.jsonl', f'{d}/{a.name}/engine'
     with open(f'{d}/{a.name}/server.json', 'w') as f:       # as fast-model starts it, but on a port inside the container only
         json.dump({'model': 'v8', 'port': 8001, 'stop': 60, 'env': {'TT_LAB_DEVICES': '0'}, 'command': [
             f'{e}/runtime/ld-linux-x86-64.so.2', '--library-path', f'{e}/runtime', f'{e}/bin/tt-lab', 'serve', '--device', '--vchips', '--model-dir', f'/hub/{WEIGHTS}',
-            '--host', '127.0.0.1', '--port', '8001', '--served-model-name', 'v8', '--users', '1', '--context', '131072', '--mtp', '0', '--no-vision']}, f, indent=1)
-    r = subprocess.run([f'{ROOT}/checks/hw/card', 'run', '--name', 'v8', '--own', '--check', 'v8_serve', '--first', '600', '--image', 'tt-lab-build:latest', '-v', f'{hub}:/hub:ro', '--',
+            '--host', '127.0.0.1', '--port', '8001', '--served-model-name', 'v8', '--users', str(a.users), '--context', str(a.context), '--mtp', '0', '--no-vision']}, f, indent=1)
+    r = subprocess.run([f'{ROOT}/checks/hw/card', 'run', '--name', 'v8', '--own', '--check', f'v8_{a.what}', '--first', '600', '--image', 'tt-lab-build:latest', '-v', f'{hub}:/hub:ro', '--',
                         'python3', '-B', f'{HERE}/job.py', '--config', f'{d}/{a.name}/server.json', '--out', out, '--rounds', str(a.rounds),
-                        *(['--only', a.only] if a.only else [])], cwd=ROOT)
+                        *(['--speed', str(a.users)] if a.what == 'speed' else []), *(['--only', a.only] if a.only else [])], cwd=ROOT)
     print(out)
     return r.returncode
 
@@ -170,8 +173,11 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 sub = ap.add_subparsers(dest='what', required=True)
 b = sub.add_parser('build'); b.add_argument('name'); b.add_argument('--cc'); b.add_argument('--rules', default='test'); b.add_argument('--args', default='-w')
 j = sub.add_parser('judge'); j.add_argument('name'); j.add_argument('gcc')
-s = sub.add_parser('serve'); s.add_argument('name'); s.add_argument('--rounds', type=int, default=1); s.add_argument('--only')
+for x, rounds in ('serve', 1), ('speed', 6):
+    s = sub.add_parser(x); s.add_argument('name'); s.add_argument('--rounds', type=int, default=rounds); s.add_argument('--only')
+    s.add_argument('--users', type=int, default=1); s.add_argument('--context', type=int, default=131072, help='of each user, as the engine takes it. The user has 131072')
+    s.add_argument('--unjudged', action='store_true', help='firmware of another compiler that the gate has not judged. Only for a run that the integrator has decided on')
 c = sub.add_parser('compare'); c.add_argument('a'); c.add_argument('b', nargs='+'); c.add_argument('--cc')
 c = sub.add_parser('faster'); c.add_argument('--gcc', nargs='+', required=True); c.add_argument('--other', nargs='+', required=True)
 a = ap.parse_args()
-sys.exit({'build': build, 'judge': judge, 'serve': serve, 'compare': compare, 'faster': faster}[a.what](a))
+sys.exit({'build': build, 'judge': judge, 'serve': serve, 'speed': serve, 'compare': compare, 'faster': faster}[a.what](a))

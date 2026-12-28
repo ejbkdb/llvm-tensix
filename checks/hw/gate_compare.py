@@ -28,6 +28,8 @@
              word from the same line: the checker is run on GCC's program with those words. So the order is the same, and no wait of GCC's stands between.
              The verdict has a name of its own, since the time between the two is shorter in LLVM's build. A wait that the source forgot can have been hidden by GCC's
              slower code. If such a program hangs or gives another result, these pairs are the first suspects, before the compiler. Every one is printed with its lines.
+  source's   A pair that everything above refuses, if both instructions are hand-written and GCC's program has the pair from the same source lines (decided by the integrator on 2026-12-28).
+             Neither the distance nor a measurement counts: this project ports the compiler, and the source is the same for both. The library's missing waits are the library's.
   one by one A pair on a way that nobody has shown: the checker took the contents of several places one by one (check.py). It is allowed if nothing above allows it (decided by
              the integrator on 2026-12-28). The last line counts all such pairs, and those that are not hand-written are listed.
   measured   A pair that everything above refuses (decided by the integrator on 2026-12-28), if all of these hold: exactly these two instructions, every bit, stand in the evidence files MEASURED_IN,
@@ -61,6 +63,7 @@ BETWEEN = 8
 SAME_LINES = "certain, from the same lines as in GCC's program"
 SAME_LINES_NOTE = "GCC's program has the same lack of time. That does not show that these pairs are safe"
 WRITTEN = "written by the source, faster than GCC's"
+SOURCES = "the source's, GCC's program has it from the same lines"
 ALONE = 'contents taken one by one'
 MEASURED = 'measured, not seen on one chip'
 # The notes of these runs list the pairs: checks/hw/same_lines/run.py, and checks/hw/hazards/setting.py for HAZ-021, which also names the instruction that has to stand between
@@ -389,6 +392,20 @@ def measured(f, program, gcc):
     return False
 
 
+def place(h):
+    """The source line of a half: the one that names the instruction, or else the innermost one, as for a RISC-V store. None if there is no line number."""
+    loc = h['src'][0][1] if h.get('src') else ''
+    return h.get('line') or (kernels.short(loc) if re.search(r':[1-9]\d*$', loc) else None)
+
+
+def from_source(f, gcc):
+    """The pairs of GCC's program from the same source lines as this one, if both halves are hand-written. Then the pair is the source's, whatever the distance."""
+    at = [(h['op'], place(h)) for h in f['halves']]
+    if not all(h['origin'] == 'hand-written' for h in f['halves']) or not all(p and op != '?' for op, p in at):
+        return []
+    return [g for g in gcc['found'] if g['row'] == f['row'] and [(h['op'], place(h)) for h in g['halves']] == at]
+
+
 def judge(program, gcc):
     """[(finding, allowed, reason)] against one program of GCC"""
     count = lambda p, certain: collections.Counter(pair(f) for f in p['found'] if f['certain'] or not certain)
@@ -428,6 +445,9 @@ def judge(program, gcc):
         if not ok and outside(f):
             out[i] = f, True, OUTSIDE
             out += behind(f, program, gcc)
+    for i, (f, ok, _) in enumerate(out):
+        if not ok and (there := from_source(f, gcc)):
+            out[i] = dict(f, between=(way(program, f), min((n for g in there if (n := way(gcc, g)) is not None), default=None))), True, SOURCES
     return [(f, True, ALONE) if not ok and f.get('alone') else (f, ok, why) for f, ok, why in out]
 
 
@@ -560,6 +580,14 @@ def by_bits(judged):
     return sum(n.values())
 
 
+def by_source(judged):
+    """Every pair that passes only because the source writes it. A note says where LLVM's program has fewer instructions between: there to look first if an answer differs on the card."""
+    n = collections.Counter((' '.join(who), *pair(f), *map(place, f['halves']), f['between']) for who, v in judged for f, ok, why in v if ok and why == SOURCES)
+    for (who, row, a, b, x, y, (mine, near)), k in sorted(n.items(), key=str):
+        print(f'{SOURCES}: {who} | {row} | {a} at {x} | {b} at {y} | {k} times' + (f' | closer than in GCC\'s: {mine} instructions between, {near} there' if None not in (mine, near) and mine < near else ''))
+    return sum(n.values())
+
+
 def not_shown(judged):
     """Every pair whose way nobody has shown, whatever allows it: how many, and how many of them are not hand-written. Those are printed."""
     all_ = [(who, f) for who, v in judged for f, _, _ in v if f.get('alone')]
@@ -609,6 +637,7 @@ def main():
         by_measuring([(name(path), verdict)])
         by_bits([(name(path), verdict)])
         sources([(name(path), verdict)])
+        by_source([(name(path), verdict)])
         not_shown([(name(path), verdict)])
         for f, why in bad:
             print(' | '.join(pair(f)), '|', ', '.join(h['origin'] for h in f['halves']), '|', why)
@@ -662,13 +691,13 @@ def main():
     if same:
         print(f'the same bytes as GCC\'s, so nothing to judge: {", ".join(same)}')
     n = [collections.Counter('certain' if f['certain'] else 'possible' for v in x.values() for p in v for f in p['found']) for x in (llvm, gcc)]
-    certain, on_card, no_bits, first_suspects, alone_ = from_same_lines(judged), by_measuring(judged), by_bits(judged), sources(judged), not_shown(judged)
+    certain, on_card, no_bits, first_suspects, the_sources, alone_ = from_same_lines(judged), by_measuring(judged), by_bits(judged), sources(judged), by_source(judged), not_shown(judged)
     bad = collections.Counter(who for who, v in judged for _, ok, _ in v if not ok)
     why = collections.Counter(re.sub(r'\d+', 'N', why) for _, v in judged for _, ok, why in v if ok)
     print('allowed:', dict(why))
     print(f'Gate {"FAIL" if bad else "PASS"}: {len(judged)} programs, findings: LLVM {n[0]["certain"]} certain and {n[0]["possible"]} possible, GCC {n[1]["certain"]} and '
           f'{n[1]["possible"]}, refused {sum(bad.values())}' + (' in ' + ', '.join(' '.join(k) for k in bad) if bad else '')
-          + f'; {SAME_LINES}: {certain}; {MEASURED}: {on_card}; {OUTSIDE}: {no_bits}; {WRITTEN}: {first_suspects}; {ALONE}: {alone_[0]}, {alone_[1]} of them not hand-written; words not read: LLVM {unread(llvm)}; GCC {unread(gcc)}')
+          + f'; {SAME_LINES}: {certain}; {MEASURED}: {on_card}; {OUTSIDE}: {no_bits}; {WRITTEN}: {first_suspects}; {SOURCES}: {the_sources}; {ALONE}: {alone_[0]}, {alone_[1]} of them not hand-written; words not read: LLVM {unread(llvm)}; GCC {unread(gcc)}')
     return bool(bad)
 
 

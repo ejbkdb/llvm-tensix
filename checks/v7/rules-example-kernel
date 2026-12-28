@@ -1,0 +1,6 @@
+@firmware * ref
+@query * ref
+@pch * both
+glue_* trisc1 test
+moe_* trisc1 test
+* * ref

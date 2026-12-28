@@ -448,3 +448,15 @@
   reason: >
     The same as v7_speed-20261228T122421Z. Here it was counted: stopped in about 98 % of the periods while 16 users asked.
   replaced_by: v7_speed-20261228T134035Z-card-d2e743a.json
+- file: b7_pairs-20261228T182926Z-card-bba46c3.json
+  date: 2026-12-28
+  reason: >
+    The tries ran in step with the two other threads and met the same few situations again and again: one pair was wrong exactly once in each row of 200,000 tries, with a random pause about 1,000
+    times. So "never wrong" says less than the record claims. In `store`, byte 0 of the word was 0 before and after, so a stale byte could not show. Seen by HW.
+  replaced_by: b7_pairs-20261228T184418Z-card-e424fda.json
+- file: b7_pairs-20261228T183437Z-card-bba46c3.json
+  date: 2026-12-28
+  reason: >
+    The tries ran in step with the two other threads and met the same few situations again and again: one pair was wrong exactly once in each row of 200,000 tries, with a random pause about 1,000
+    times. So "never wrong" says less than the record claims. Seen by HW.
+  replaced_by: b7_pairs-20261228T184418Z-card-e424fda.json

@@ -1,0 +1,6 @@
+@firmware * ref
+@query * ref
+@pch * both
+* brisc test
+* ncrisc test
+* * ref

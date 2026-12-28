@@ -172,65 +172,73 @@ VARIANTS = lambda P, A, L: [
     ('two lines, one names SFPLOADMACRO', L('TT_ZEROACC(i);', 'TT_SFPLOADMACRO(i);'), ANOTHER),
     ('the line names something that is no instruction', L('TT_ANYTHING(i);'), ANOTHER),
     ('the line names SFPSWAP, whose opcode is one below: a large operand carries into it', L('instrn_buffer[0] = TT_OP_SFPSWAP(i, 0, 1, 0);'), ANOTHER)]
+# These cases had to be refused until the integrator decided on 2026-12-28 that a pair of the source, which GCC's program has from the same lines, passes whatever the distance or the operand is
+SOURCES = "the source's, GCC's program has it from the same lines"
 # name: GCC's body, LLVM's body, may it be linked, a text that must be in the refusal, the processor if it is not trisc1
 CASES = {
+    # the source's own pairs (decided by the integrator on 2026-12-28): GCC's program has the pair from the same source lines, so it passes whatever the distance. A wait that LLVM loses, a pair in
+    # which the compiler chose an instruction, and a pair from other lines do not
+    'the source\'s: closer than in GCC\'s': ('0: set(); GAP(9); use();', '0: set(); use();', True, "closer than in GCC's: 0 instructions between, 9 there"),
+    'the source\'s: LLVM lost the wait': ('0: set(); wait_scalar(); use();', '0: set(); use();', False, 'certain, 1 times, 0 times'),
+    'the source\'s: LLVM lost the wait of a possible pair': (f'0: zero(); WORD({W["STALL"]:#x}u); get();', '0: zero(); get();', False, 'no pair of this row'),
+    'the source\'s: the compiler chose one half': ('sfpi::mad();\nTTI_SFPSHFT2();', 'sfpi::mad();\nTTI_SFPSHFT2();\n' + NOPS * 2 + 'sfpi::mad();\nTTI_SFPSHFT2();', False, 'certain, 2 times, 1 times'),
     'no finding': ('TTI_SFPMAD();' + NOPS * 2, 'TTI_SFPMAD();' + NOPS * 2, True, ''),
     # certain: HAZ-011, SFPMAD and at once SFPSHFT2
     'certain, the same': ('TTI_SFPMAD();\nTTI_SFPSHFT2();', 'TTI_SFPMAD();\nTTI_SFPSHFT2();', True, ''),
     'certain, not in GCC\'s': ('TTI_SFPMAD();\nTTI_SFPNOP();\nTTI_SFPSHFT2();', 'TTI_SFPMAD();\nTTI_SFPSHFT2();', False, 'certain, 1 times, 0 times'),
     'certain, more often': ('TTI_SFPMAD();\nTTI_SFPSHFT2();', ('TTI_SFPMAD();\nTTI_SFPSHFT2();\n' + NOPS * 2) * 2, False, 'certain, 2 times, 1 times'),
     # Seen in a planted case for matmul on 28 December: 36 bytes and more lie between, the way through is shorter, and the rule took the bytes for 8 instructions
-    'certain, far in bytes and close on the way': ('set(); GAP(20); use();', 'set(); if (any) { GAP(9); } else { GAP(1); } use();', False, 'instructions between'),
+    'certain, far in bytes and close on the way': ('set(); GAP(20); use();', 'set(); if (any) { GAP(9); } else { GAP(1); } use();', True, SOURCES),
     'certain, 8 instructions between': ('set(); GAP(20); use();', 'set(); GAP(8); use();', True, ''),
-    'certain, 7 instructions between': ('set(); GAP(20); use();', 'set(); GAP(7); use();', False, '7 instructions between'),
-    'certain, far in bytes with a call between': ('set(); GAP(20); use();', 'set(); asm volatile ("jal ra, 1f\\nj 2f\\n1: ret\\n2:" ::: "ra"); GAP(9); use();', False, 'no number for the instructions between'),
+    'certain, 7 instructions between': ('set(); GAP(20); use();', 'set(); GAP(7); use();', True, SOURCES),
+    'certain, far in bytes with a call between': ('set(); GAP(20); use();', 'set(); asm volatile ("jal ra, 1f\\nj 2f\\n1: ret\\n2:" ::: "ra"); GAP(9); use();', True, SOURCES),
     'certain, one of the two pushed by a store': ('TTI_SFPMAD();\nTTI_SFPSHFT2();', f'PUSH({W["MAD"]:#x}u);\nTTI_SFPSHFT2();', True, ''),
     'certain, pushed by a store and more often': ('TTI_SFPMAD();\nTTI_SFPSHFT2();', f'TTI_SFPMAD();\nTTI_SFPSHFT2();\n{NOPS * 2}PUSH({W["MAD"]:#x}u);\nTTI_SFPSHFT2();', False, 'certain, 2 times, 1 times'),
     # certain, from the same two lines: HAZ-084, SETDMAREG and at once WRCFG of that register. `0: ` and `1: ` say what VALUE is, so only the constant differs
     'same lines, another constant': ('0: set(); use();', '1: set(); use();', True, "certain, from the same lines as in GCC's program: k trisc1 | HAZ-084"),
     'same lines, an unrolled loop': ('set_to(0); use();', 'set_to(0); use(); set_to(1); use(); set_to(2); use();', True, 'does not show that these pairs are safe'),
     'same lines, 1: the compiler\'s': ('sfpi::mad(); sfpi::shft2();', 'sfpi::mad(); sfpi::shft2(); ' + 'nop(); nop(); sfpi::mad(); sfpi::shft2();', False, 'a half that is not hand-written'),
-    'same lines, 1: the line names no instruction': (f'0: push({W["SET"]:#x}u + VALUE * 256 + 8); use();', f'1: push({W["SET"]:#x}u + VALUE * 256 + 8); use();', False, 'has no line'),
-    'same lines, 1: the line has two of them': ('0: set_twice(); use();', '1: set_twice(); use();', False, 'a line with several instructions of this name'),
+    'same lines, 1: the line names no instruction': (f'0: push({W["SET"]:#x}u + VALUE * 256 + 8); use();', f'1: push({W["SET"]:#x}u + VALUE * 256 + 8); use();', True, SOURCES),
+    'same lines, 1: the line has two of them': ('0: set_twice(); use();', '1: set_twice(); use();', True, SOURCES),
     'same lines, 2: GCC\'s pair is from another line': ('0: set_to(0); use();', '1: set(); use();', False, 'no certain pair from these lines'),
     'same lines, 2: GCC\'s has the lines and no pair': ('0: use(); set();', '1: set(); use();', False, 'no certain pair from these lines'),
-    'same lines, 3: another half of the register': ('0: set_half(); use();', '1: set_half(); use();', False, 'other instructions or registers'),
-    'same lines, 3: another register for both': ('0: set_register(); use_register();', '1: set_register(); use_register();', False, 'other instructions or registers'),
+    'same lines, 3: another half of the register': ('0: set_half(); use();', '1: set_half(); use();', True, SOURCES),
+    'same lines, 3: another register for both': ('0: set_register(); use_register();', '1: set_register(); use_register();', True, SOURCES),
     'same lines, 4: as many between': ('0: set(); GAP(3); use();', '1: set(); GAP(3); use();', True, "3 instructions between, 3 in GCC's"),
     'same lines, 4: one more': ('0: set(); GAP(3); use();', '1: set(); GAP(4); use();', True, "4 instructions between, 3 in GCC's"),
-    'same lines, 4: one fewer': ('0: set(); GAP(3); use();', '1: set(); GAP(2); use();', False, "2 instructions between, 3 in GCC's"),
-    'same lines, 4: one of three has fewer': ('set_to(0); GAP(3); use();', 'set_to(0); GAP(3); use(); set_to(1); GAP(2); use(); set_to(2); GAP(3); use();', False, "2 instructions between, 3 in GCC's"),
-    'same lines, 4: the shortest way counts': ('0: set(); GAP(9); use();', '1: set(); GAP(1); if (any) { GAP(12); } use();', False, "instructions between, 9 in GCC's"),
-    'same lines, 4: the way goes round a loop': ('0: while (any) { use(); GAP(3); set(); }', '1: while (any) { use(); GAP(3); set(); }', False, 'a way around a loop'),
-    'same lines, 4: a REPLAY between': (f'0: set(); WORD({W["PLAY"]:#x}u); use();', f'1: set(); WORD({W["PLAY"]:#x}u); use();', False, 'through a call, a MOP or a REPLAY'),
+    'same lines, 4: one fewer': ('0: set(); GAP(3); use();', '1: set(); GAP(2); use();', True, SOURCES),
+    'same lines, 4: one of three has fewer': ('set_to(0); GAP(3); use();', 'set_to(0); GAP(3); use(); set_to(1); GAP(2); use(); set_to(2); GAP(3); use();', True, SOURCES),
+    'same lines, 4: the shortest way counts': ('0: set(); GAP(9); use();', '1: set(); GAP(1); if (any) { GAP(12); } use();', True, SOURCES),
+    'same lines, 4: the way goes round a loop': ('0: while (any) { use(); GAP(3); set(); }', '1: while (any) { use(); GAP(3); set(); }', True, SOURCES),
+    'same lines, 4: a REPLAY between': (f'0: set(); WORD({W["PLAY"]:#x}u); use();', f'1: set(); WORD({W["PLAY"]:#x}u); use();', True, SOURCES),
     # TWO_WAYS: three instructions on one way, and on the other what is named. In assembly, so that both ways go forward whatever the compiler does
-    'same lines, 4: a REPLAY on one of two ways': (f'0: set(); TWO_WAYS(".ttinsn {W["PLAY"]:#x}"); use();', f'1: set(); TWO_WAYS(".ttinsn {W["PLAY"]:#x}"); use();', False, 'through a call, a MOP or a REPLAY'),
-    'same lines, 4: a MOP on one of two ways': (f'0: set(); TWO_WAYS(".ttinsn {W["MOP"]:#x}"); use();', f'1: set(); TWO_WAYS(".ttinsn {W["MOP"]:#x}"); use();', False, 'through a call, a MOP or a REPLAY'),
-    'same lines, 4: a call on one of two ways': (f'0: set(); TWO_WAYS("jal ra, other"); use();', f'1: set(); TWO_WAYS("jal ra, other"); use();', False, 'through a call, a MOP or a REPLAY'),
-    'same lines, 4: a REPLAY pushed by a store on one of two ways': (f'0: set(); if (any) {{ GAP(3); }} else {{ PUSH({W["PLAY"]:#x}u); }} use();', f'1: set(); if (any) {{ GAP(3); }} else {{ PUSH({W["PLAY"]:#x}u); }} use();', False, 'through a call, a MOP or a REPLAY'),
-    'same lines, 4: a REPLAY on one of two ways, in GCC\'s only': (f'0: set(); if (any) {{ GAP(3); }} else {{ WORD({W["PLAY"]:#x}u); }} use();', '1: set(); GAP(9); use();', False, 'through a call, a MOP or a REPLAY'),
+    'same lines, 4: a REPLAY on one of two ways': (f'0: set(); TWO_WAYS(".ttinsn {W["PLAY"]:#x}"); use();', f'1: set(); TWO_WAYS(".ttinsn {W["PLAY"]:#x}"); use();', True, SOURCES),
+    'same lines, 4: a MOP on one of two ways': (f'0: set(); TWO_WAYS(".ttinsn {W["MOP"]:#x}"); use();', f'1: set(); TWO_WAYS(".ttinsn {W["MOP"]:#x}"); use();', True, SOURCES),
+    'same lines, 4: a call on one of two ways': (f'0: set(); TWO_WAYS("jal ra, other"); use();', f'1: set(); TWO_WAYS("jal ra, other"); use();', True, SOURCES),
+    'same lines, 4: a REPLAY pushed by a store on one of two ways': (f'0: set(); if (any) {{ GAP(3); }} else {{ PUSH({W["PLAY"]:#x}u); }} use();', f'1: set(); if (any) {{ GAP(3); }} else {{ PUSH({W["PLAY"]:#x}u); }} use();', True, SOURCES),
+    'same lines, 4: a REPLAY on one of two ways, in GCC\'s only': (f'0: set(); if (any) {{ GAP(3); }} else {{ WORD({W["PLAY"]:#x}u); }} use();', '1: set(); GAP(9); use();', True, SOURCES),
     # measured on the card: exactly this pair, in the evidence files that gate_compare.py names. Fewer instructions between than in GCC's, so nothing else allows it
     'measured: the pair': ('measured_set(); GAP(3); measured_use();', 'measured_set(); measured_use();', True, 'measured, not seen on one chip: k trisc1 | HAZ-084'),
-    'measured: another constant in one operand': ('2: measured_set(); GAP(3); measured_use();', '2: measured_set(); measured_use();', False, "0 instructions between, 3 in GCC's"),
-    'measured: one half without a source line that names it': ('sfpi::measured_set(); GAP(3); measured_use();', 'sfpi::measured_set(); nop(); nop(); measured_use(); sfpi::measured_set(); measured_use();', False, 'has no line'),
+    'measured: another constant in one operand': ('2: measured_set(); GAP(3); measured_use();', '2: measured_set(); measured_use();', True, SOURCES),
+    'measured: one half without a source line that names it': ('sfpi::measured_set(); GAP(3); measured_use();', 'sfpi::measured_set(); nop(); nop(); measured_use(); sfpi::measured_set(); measured_use();', True, SOURCES),
     'measured: GCC\'s program lacks the pair': ('nop();', 'measured_set(); measured_use();', False, 'certain, 1 times, 0 times'),
     'measured, HAZ-021: with the STALLWAIT': ('measured_config(); measured_stall(); GAP(3); measured_macro();', 'measured_config(); measured_stall(); measured_macro();', True, 'measured, not seen on one chip: k trisc1 | HAZ-021'),
-    'measured, HAZ-021: without it': ('measured_config(); GAP(3); measured_macro();', 'measured_config(); measured_macro();', False, "0 instructions between, 3 in GCC's"),
-    'measured, HAZ-021: on one of two ways': ('measured_config(); GAP(9); measured_macro();', 'measured_config(); if (any) { measured_stall(); } else { GAP(2); } measured_macro();', False, "in GCC's"),
+    'measured, HAZ-021: without it': ('measured_config(); GAP(3); measured_macro();', 'measured_config(); measured_macro();', True, SOURCES),
+    'measured, HAZ-021: on one of two ways': ('measured_config(); GAP(9); measured_macro();', 'measured_config(); if (any) { measured_stall(); } else { GAP(2); } measured_macro();', True, SOURCES),
     'measured, the step of matmul': (STEP_FAR, STEP, True, 'measured, not seen on one chip: k trisc1 | HAZ-083'),
-    'measured, the step of matmul: no ADDDMAREG': (STEP_FAR, STEP.replace('step_add(); ', ''), False, 'certain'),
+    'measured, the step of matmul: no ADDDMAREG': (STEP_FAR, STEP.replace('step_add(); ', ''), True, SOURCES),
     'measured, the step of matmul: no STALLWAIT': (STEP_FAR, STEP.replace('step_stall(); ', ''), False, 'certain'),
     'measured, the step of matmul: a STALLWAIT that waits for another unit': (STEP_FAR, STEP.replace('step_stall', 'step_stall_for_math'), False, 'certain'),
-    'measured, the step of matmul: ADDDMAREG of another register': (STEP_FAR, STEP.replace('step_add', 'step_add_13'), False, 'certain'),
+    'measured, the step of matmul: ADDDMAREG of another register': (STEP_FAR, STEP.replace('step_add', 'step_add_13'), True, SOURCES),
     'measured, the step of matmul: the other order': (STEP_FAR, 'step_read(); step_stall(); step_add(); step_write();', False, 'certain'),
-    'measured, the step of matmul: one of two ways without them': (STEP.replace('step_write', 'GAP(9); step_write'), 'unsigned x = any; step_read(); if (x) { step_add(); step_stall(); } else { GAP(1); } step_write();', False, 'certain'),
+    'measured, the step of matmul: one of two ways without them': (STEP.replace('step_write', 'GAP(9); step_write'), 'unsigned x = any; step_read(); if (x) { step_add(); step_stall(); } else { GAP(1); } step_write();', True, SOURCES),
     'outside the word: the upper half, a word of 16 bits': ('out_set(); GAP(3); out_use();', 'out_set(); out_use();', True, 'the word does not hold what the pair changes: k trisc1 | HAZ-084'),
-    'outside the word: some of its bits are in the word': ('out_set_1(); GAP(3); out_use_18();', 'out_set_1(); out_use_18();', False, 'certain'),
-    'outside the word: the lower half': ('out_set_low(); GAP(3); out_use();', 'out_set_low(); out_use();', False, 'certain'),
+    'outside the word: some of its bits are in the word': ('out_set_1(); GAP(3); out_use_18();', 'out_set_1(); out_use_18();', True, SOURCES),
+    'outside the word: the lower half': ('out_set_low(); GAP(3); out_use();', 'out_set_low(); out_use();', True, SOURCES),
     'outside the word: both halves, and the lower one keeps its verdict': ('out_set_low(); out_set(); GAP(3); out_use();', 'out_set_low(); out_set(); out_use();', False, 'an earlier writer of the same register'),
     'outside the word: the lower half has its own wait': ('out_set_low(); wait_scalar(); out_set(); GAP(3); out_use();', 'out_set_low(); wait_scalar(); out_set(); out_use();', True, 'the word does not hold what the pair changes: k trisc1 | HAZ-084'),
-    'outside the word: WRCFG of 128 bits': ('out_set(); GAP(3); out_use_128();', 'out_set(); out_use_128();', False, 'certain'),
-    'outside the word: a word that the card was not asked about': ('out_set(); GAP(3); out_use_1a();', 'out_set(); out_use_1a();', False, 'certain'),
+    'outside the word: WRCFG of 128 bits': ('out_set(); GAP(3); out_use_128();', 'out_set(); out_use_128();', True, SOURCES),
+    'outside the word: a word that the card was not asked about': ('out_set(); GAP(3); out_use_1a();', 'out_set(); out_use_1a();', True, SOURCES),
     # The first list of pairs from Inkling's kernels lacked those that LLVM only records for a REPLAY, since the search left recorded code out (28 December)
     'a pair that is only recorded': ('nop();', f'WORD({RECORD:#x}u); set(); use();', False, 'HAZ-084'),
     'same lines, 4: two ways without any of these': ('0: set(); if (any) { GAP(3); } else { GAP(5); } use();', '1: set(); if (any) { GAP(3); } else { GAP(5); } use();', True, "certain, from the same lines"),
@@ -257,7 +265,7 @@ CASES = {
     'more copies of a line with two instructions in the unpack program': ('any: pushes_two();', '0: pushes_two();', True, 'written by the source', 'trisc0'),
     'written, the other order in GCC\'s': ('any: get(); zero();', '0: zero(); get();', False, 'no pair of this row and these opcodes'),
     'written, a wait between in GCC\'s': (f'any: zero(); WORD({W["STALL"]:#x}u); get();', '0: zero(); get();', False, 'no pair of this row and these opcodes'),
-    'written, GCC\'s word is known and another': ('4: zero(); get();', '0: zero(); get();', False, 'the operands differ'),
+    'written, GCC\'s word is known and another': ('4: zero(); get();', '0: zero(); get();', True, SOURCES),
     'written, another line in GCC\'s': (f'any: push({W["ZERO"]:#x}u + VALUE); get();', '0: zero(); get();', False, 'no pair of this row and these opcodes'),
     'written, the line names no instruction': ('any: zero_without_a_name(); get();', '0: zero_without_a_name(); get();', False, 'no pair of this row and these opcodes'),
     'written, one half is the compiler\'s': ('any: sfpi::push_mad(VALUE); get();', '0: sfpi::push_mad(VALUE); get();', False, 'no pair of this row and these opcodes'),
@@ -414,6 +422,31 @@ with tempfile.TemporaryDirectory() as t:
         ok = (r.returncode == 0) == may and text in r.stdout and not r.stderr
         bad += not ok
         print(f'{"ok  " if ok else "FAIL"} own vector instructions, {name}: {"allowed" if r.returncode == 0 else "refused"}' + ('' if ok else f'\n     {r.stdout[-900:]} {r.stderr[-400:]}'))
+    # SFPI's headers lie in a folder with any name, and not in the same one for both compilers. The line that asked for the instruction is the one outside them, also when the folder is gone
+    def headers(side, cc, more, above):      # above: how many lines the header has above it, and how many more such instructions the program has
+        d = f'{t}/headers/{side}'
+        os.makedirs(f'{d}/tc-1/include')
+        with open(f'{d}/tc-1/include/lib.h', 'w') as f:
+            f.write('\n' * above + f'namespace sfpi {{\ntemplate <int N> [[gnu::always_inline]] inline void of_header() {{\nasm volatile (".ttinsn %0" :: "i" ({W["MAD"]:#x}u));\n}}\n}}\n')
+        subprocess.run([f'{HERE}/gate.sh', f'{d}/gate', cc, 'record'], check=True)
+        for proc, text_ in (('trisc0', quiet), ('trisc1', quiet), ('trisc2', f'{above}: if (VALUE) sfpi::of_header<1>(); nop(); nop(); sfpi::of_header<1>();\nnop(); nop();')):
+            if link(f'{d}/gate', text_, f'{d}/kernels/k/1/{proc}', [*more, '-include', f'{d}/tc-1/include/lib.h'], proc).returncode:
+                sys.exit(f'headers: {side} does not link')
+        elf = f'{d}/kernels/k/1/trisc2/trisc2.elf'
+        shutil.rmtree(f'{d}/tc-1')
+        subprocess.run([f'{HERE}/gate_read.py', elf, f'{d}/gone'], check=True, capture_output=True, env=dict(os.environ, LLVM_SYMBOLIZER=f'{os.path.dirname(os.path.realpath(cc))}/llvm-symbolizer'))
+        with open(f'{d}/gate/log') as f:
+            digest = next(l.split('\t')[2] for l in f if l.rstrip('\n').endswith(elf))
+        there, gone = (json.load(open(x))['asked_by'] for x in (f'{d}/gate/found/{digest}.json', f'{d}/gone.json'))
+        return there, gone
+    asked = headers('gcc', GXX, [], 0), headers('llvm', a.cc, CLANG, 1)
+    r = subprocess.run([f'{HERE}/gate_compare.py', f'{t}/headers/llvm/gate', f'{t}/headers/gcc/gate'], capture_output=True, text=True)
+    ok = r.returncode == 0 and 'own vector instructions, and no SFPLOADMACRO beside them' in r.stdout
+    bad += not ok
+    print('ok   own vector instructions, from a header of SFPI in another folder: allowed' if ok else f'FAIL own vector instructions, from a header of SFPI in another folder: {r.stdout[-900:]} {r.stderr[-400:]}')
+    ok = all(there == gone and any('of_header' in x for x in there.values()) for there, gone in asked)
+    bad += not ok
+    print('ok   who asked for a vector instruction, with the headers and without them' if ok else f'FAIL who asked for a vector instruction: {asked}')
     # A failed run, a run on the simulator and a missing file measure nothing
     said = {}
     for n, (result, target) in enumerate((('pass', 'card'), ('fail', 'card'), ('pass', 'simulator'))):
@@ -522,6 +555,6 @@ with tempfile.TemporaryDirectory() as t:
     ok = let == {'brisc': True, 'ncrisc': True, 'trisc1': False, 'risc': False, 'engine brisc': True, 'nowhere': False} and direct
     bad += not ok
     print('ok   ONLY-FOR: the named processors only, and not without the gate' if ok else f'FAIL ONLY-FOR: {let} {direct}')
-n = len(CASES) + 7 + 8 + 5 + 1 + 7 + 1 + 1 + len(VARIANTS(lambda *a, **k: {}, lambda **k: {}, lambda *a: {}))
+n = len(CASES) + 7 + 8 + 5 + 1 + 7 + 2 + 1 + 1 + len(VARIANTS(lambda *a, **k: {}, lambda **k: {}, lambda *a: {}))
 print(f'Gate rule {"FAIL" if bad else "PASS"}: {n - bad} of {n} cases')
 sys.exit(bool(bad))

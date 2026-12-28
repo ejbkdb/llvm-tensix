@@ -1,0 +1,93 @@
+{
+ "format": 2,
+ "check": "v5",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/v5/run.py --cc work/llvm/MAIN/build/bin/clang++ --full --keep work/out/MAIN/runs/stage1-b8e00b874/elf --max-total 1.10",
+ "seed": null,
+ "started": "2026-12-28T19:22:52Z",
+ "seconds": 124.7,
+ "counts": {
+  "inkling": 4158,
+  "qwen": 6808,
+  "recursive_tbd": 5,
+  "programs inkling ncrisc": 961,
+  "bytes inkling ncrisc": 2146008,
+  "bytes inkling ncrisc, GCC": 2209088,
+  "programs inkling trisc0": 690,
+  "bytes inkling trisc0": 4675628,
+  "bytes inkling trisc0, GCC": 3556944,
+  "programs inkling trisc1": 690,
+  "bytes inkling trisc1": 5665216,
+  "bytes inkling trisc1, GCC": 5172120,
+  "programs inkling trisc2": 690,
+  "bytes inkling trisc2": 2454340,
+  "bytes inkling trisc2, GCC": 2848860,
+  "programs inkling brisc": 1127,
+  "bytes inkling brisc": 2612428,
+  "bytes inkling brisc, GCC": 2648728,
+  "programs qwen ncrisc": 1802,
+  "bytes qwen ncrisc": 3163328,
+  "bytes qwen ncrisc, GCC": 2966544,
+  "programs qwen trisc0": 1195,
+  "bytes qwen trisc0": 2949072,
+  "bytes qwen trisc0, GCC": 2740420,
+  "programs qwen trisc1": 1195,
+  "bytes qwen trisc1": 2893468,
+  "bytes qwen trisc1, GCC": 2192672,
+  "programs qwen trisc2": 1195,
+  "bytes qwen trisc2": 3149444,
+  "bytes qwen trisc2, GCC": 3359004,
+  "programs qwen brisc": 1421,
+  "bytes qwen brisc": 1383144,
+  "bytes qwen brisc, GCC": 1501132,
+  "programs recursive_tbd trisc0": 1,
+  "bytes recursive_tbd trisc0": 2692,
+  "programs recursive_tbd trisc1": 1,
+  "bytes recursive_tbd trisc1": 4896,
+  "programs recursive_tbd trisc2": 1,
+  "bytes recursive_tbd trisc2": 3732,
+  "programs recursive_tbd brisc": 1,
+  "bytes recursive_tbd brisc": 17392,
+  "programs recursive_tbd ncrisc": 1,
+  "bytes recursive_tbd ncrisc": 2292,
+  "ttlab": 17
+ },
+ "failures": [],
+ "ids": [
+  "REQ-008",
+  "REQ-014"
+ ],
+ "repo": {
+  "commit": "f5c8c4f949cbbab7e8c8902f118b2cb1d2598854",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "b8e00b87438edbac9c0a37dc063de19963414d3c",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/llvm/MAIN/build/bin/clang++",
+   "sha256": "ca4a537a364738ef9635d46493bfdda614e337edd663537cd0810458a503a096",
+   "named_in_binaries": {
+    "clang version 24.0.0git": 10988
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "inkling: 4200 programs, 4200 selected, 4158 built, 42 exact duplicates; qwen: 6809 programs, 6809 selected, 6808 built, 1 exact duplicates; recursive_tbd: 5 programs built; size: 31092076 bytes, GCC 29195512 (1.065); compilers: 10971 by clang version 24.0.0git; ttlab: 17 of 17 firmware programs built and passed their own checks",
+ "log": {
+  "name": "v5-20261228T192252Z-none-f5c8c4f.log",
+  "sha256": "29db9a28d275bc066a6295d1e9a88ff09c791b40e729fd253e39e2d73a0a6a6a",
+  "bytes": 342
+ },
+ "missing": {
+  "seed": "the check gave no seed"
+ }
+}

@@ -88,6 +88,7 @@ Surprises, faults in tools, and places where two sources disagree, each with its
 | [FND-067](#fnd-067-a-load-of-one-half-of-a-register-lost-the-other-half) | A load of one half of a register lost the other half | LLVM before 7fb40750f. Repaired. No caller found | no |
 | [FND-068](#fnd-068-a-register-that-raw-code-shares-with-sfpi-can-lose-its-value) | A register that raw code shares with SFPI can lose its value | **Every LLVM of this project, 2327fc593 too.** No kernel found | partly |
 | [FND-069](#fnd-069-gcc-does-not-hold-a-register-over-a-statement-without-a-vector-result) | GCC does not hold a register over a statement without a vector result | SFPI 7.94.0. Not searched in real programs | yes |
+| [FND-070](#fnd-070-a-stallwaitcfg-pack-does-not-hold-a-write-behind-a-risc-v-store-to-config) | A `STALLWAIT(CFG, PACK)` does not hold a write behind a RISC-V store to `Config` | The kernel library's source, with GCC and LLVM alike. No wrong answer known | no |
 
 ## Compilers
 
@@ -1249,3 +1250,26 @@ A program can use L0 to L7 in raw code and hand values over with `l_reg[...]`. L
 | In random programs | 248 of 3,000 of `run.py --lregs`, seed 1798477754. Each of them is right in GCC after a change that keeps the meaning and takes this form away |
 | Reported by | T1, 2026-12-28 |
 | Repeated by the integrator | yes, 2026-12-28, seed 914403: 287 of 3,000, all with this cause |
+
+### FND-070: A `STALLWAIT(CFG, PACK)` does not hold a write behind a RISC-V store to `Config`
+
+`set_packer_config` stores a configuration word from RISC-V, and `RMWCIB0` then changes one bit of the same word. The library puts `STALLWAIT(CFG, PACK)` between. It waits for the packer and not for the store, so the store can land last and take the bit away. No message.
+
+| Between the store and `RMWCIB0` | On the card, tries that lost the bit |
+|---|---|
+| nothing | up to 62,290 of 400,000 |
+| `STALLWAIT(CFG, PACK)`, as in the source | up to 59,864 of 400,000 |
+| `STALLWAIT` C10, or the word read back | 0 of 400,000 in each case |
+| what Inkling's `head_stream` has between the two | 0 of 400,000 in each case |
+| nothing, Auto TTSync switched on | 0 of 400,000 in each case |
+
+| | |
+|---|---|
+| Whose fault | The library's source: `cpack_common.h` and `llk_pack_common.h` of tt-metal. Both compilers keep the order as written |
+| Row | HAZ-100. Its wait is right: C10, or reading the word back |
+| Harm | None known. In the two places looked at, either enough stands between or both orders leave the same word |
+| `RMWCIB0` | One step, as RMWCIB.md says: an old byte came back in no try. A planted one was counted |
+| Proof | `checks/hazards/card/run.py --card --tries 200000 --seed 1`, evidence `b7_pairs-20261228T184418Z-card-e424fda`. It fails for these pairs, which is the finding |
+| Not shown | Other chips. The counters stop at 65,535 for each build |
+| Reported by | B7 wrote the program, HW ran it, 2026-12-28 |
+| Repeated by the integrator | no |

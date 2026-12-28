@@ -69,7 +69,7 @@ try:
     names = {n.tt.name for n in prog.issued if n.tt}
     vector = sorted({(n.tt.name, n.addr, kernels.key(kernels.naming_line(n.text(), where.get(n.addr, []))) or '') for n in prog.issued if n.tt and n.tt.vector})
     def asked(src):     # the innermost source line outside SFPI's headers: who asked for the vector instruction, whoever chose it
-        return next((kernels.key(loc) or '' for f, loc in src if not f.startswith('sfpi::') and '/sfpi/' not in loc and kernels.source(loc)), '')
+        return next((kernels.key(loc) or '' for f, loc in src if not kernels.sfpis_own(f) and kernels.source(loc)), '')
     asked_by = {n.addr: asked(where.get(n.addr, [])) for n in prog.issued if n.tt and n.tt.vector}
     unknown = {n.addr: sorted({kernels.key(loc) for f, loc in where.get(n.addr, []) if kernels.macros_on(loc)}) for n in prog.issued if n.tt and not n.tt.known}
     several = sorted({kernels.key(loc) for a in unknown for f, loc in where.get(a, []) if len(kernels.macros_on(loc)) > 1})

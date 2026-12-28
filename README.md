@@ -47,11 +47,11 @@ GCC's build next to LLVM's, on one Blackhole P150 on 2026-12-28. LLVM is 2327fc5
 | Inkling, 16 users, first token, s | 1.539 | 1.492 | 3.1 % sooner |
 | Fast Qwen (*), 1 user, tokens a second | 115.0 | 114.1 | 0.8 % slower |
 | Fast Qwen (*), 1 user, first token, s | 0.148 | 0.148 | the same |
-| Fast Qwen (*), 8 users, tokens a second for each | 26.1 | 25.9 | 0.7 % slower, but LLVM's rounds went from 17.5 to 28.5 |
+| Fast Qwen (*), 8 users, tokens a second for each | 26.1 | 25.9 | Not judged, LLVM's rounds went from 17.5 to 28.5 |
 | Fast Qwen (*), 8 users, first token, s | 0.510 | 0.533 | 4.5 % later |
 
 - **Inkling's speeds compare two different texts.** It drafts tokens ahead, and how many it keeps depends on the text. GCC: median of three starts, LLVM: one start, 14 prompts and 6 rounds each
-- **The fast Qwen (*)** is a workaround: `brisc_qwen38_prefill_vc` comes from GCC. LLVM's own has never run. With 8 users GCC does not repeat its answers to 8 of the 14 prompts. The other 6 are the same with LLVM
+- **The fast Qwen (*)** is a workaround: `brisc_qwen38_prefill_vc` comes from GCC. LLVM's own has never run. LLVM had one start, so these are measurements and no pass. With 8 users, at a context of 16,384, GCC does not repeat its answers to 8 of the 14 prompts. The other 6 are the same with LLVM
 - **Code size:** all programs together are 6.5 % larger than GCC's, Inkling's 6.8 %
 
 ## The goal

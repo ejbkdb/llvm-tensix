@@ -2,6 +2,13 @@
 // the scalar and configuration units busy. run.py puts HELP_HERE() into a copy of V3's driver, on both threads, in every step.
 #pragma once
 #include <cstdint>
+// Without a pause of changing length the tries of a program run in step with the helpers: on 28 December a pair was wrong exactly once in each of 16 rows of 200,000 tries, so each row met the
+// same few situations again and again. pause<BITS>() takes 0 to 2^BITS - 1 turns of a loop. The numbers are a linear congruential generator's, whose upper bits are the better ones. Not inlined: the pack thread has no room for 32 copies.
+#ifndef PAUSE_SEED
+#define PAUSE_SEED 1
+#endif
+[[maybe_unused]] static unsigned chance = PAUSE_SEED;
+template <int BITS> [[gnu::noinline]] static void pause() { chance = chance * 1664525u + 1013904223u; for (unsigned k = chance >> (32 - BITS); k; k--) { asm volatile("nop"); } }
 #define HELP_MODE 0x30040      // math thread: 0 nothing yet, 0xff finished, otherwise the mode + 1
 #define HELP_SEEN(t) (0x30050 + 16 * (t))   // helper thread: the last word it saw in HELP_MODE
 constexpr int MODES = 7;

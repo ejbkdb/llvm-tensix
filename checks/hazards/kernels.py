@@ -259,6 +259,47 @@ def sources_missing(src):
     return {file for file, _, line in named if line.isdigit() and line != '0' and not os.path.isfile(file)}
 
 
+OPERATOR = re.compile(r'operator(?!\w)\s*(?:\(\)|\[\]|->\*?|<=>|<<=?|>>=?|[<>]=?)?')
+
+
+@functools.lru_cache(None)
+def qualified(function):
+    """The name of the function itself, with its namespaces, out of what addr2line or llvm-symbolizer prints: without the return type that they write in front of a
+    template, and without what follows. "sfpi::vFloat ns::f<sfpi::vInt>(sfpi::vInt)" is ns::f<sfpi::vInt>. For a lambda or a local class it is the function around it."""
+    start, i, inside = 0, 0, []          # inside: the brackets that are open
+    while i < len(function):
+        c, m = function[i], OPERATOR.match(function, i) if not (i and (function[i - 1].isalnum() or function[i - 1] == '_')) else None
+        if m:
+            if not inside:
+                return function[start:m.end()]          # "ns::T::operator sfpi::vFloat() const": what stands behind it is a type
+            i = m.end()
+            continue
+        if c == '(' and not inside and not function.startswith('(anonymous namespace)', i) and function[start:i] != 'decltype':
+            if i > start:
+                return function[start:i]
+            if function[i + 1:i + 2] in ('*', '&'):     # "void (*ns::f<int>(int))(char)": f returns a pointer to a function
+                i += 1
+                while function[i:i + 1] in ('*', '&'):
+                    i += 1
+                start = i
+                continue
+        if c in '<([{':
+            inside.append(c)
+        elif c in ')]}' or c == '>' and inside[-1:] == ['<'] and function[i - 1] != '-':
+            while inside and inside.pop() != {')': '(', ']': '[', '}': '{', '>': '<'}[c]:
+                pass
+        elif c == ' ' and not inside:
+            start = i + 1
+        i += 1
+    return function[start:]
+
+
+def sfpis_own(function):
+    """Is this a function of SFPI's headers? They have all of theirs in namespace sfpi, and in V5's sources nobody else puts one there. So the name decides and not the
+    path: the folder of the headers has any name, and it can be gone when the program is read. lltt.h, beside them, has another namespace: who calls it wants a REPLAY."""
+    return qualified(function).startswith('sfpi::')
+
+
 def origin(text, src):
     """Who chose the instruction: its name, and the source of it."""
     name = text.split()[0]
@@ -269,7 +310,7 @@ def origin(text, src):
     if not src:
         return 'undecided'
     function, loc = src[0]
-    if function.startswith('sfpi::') or '/sfpi/' in loc:
+    if sfpis_own(function):
         return 'compiler'
     if loc.endswith(':0') and not loc.startswith('??'):
         return 'unknown'
@@ -286,7 +327,7 @@ def naming_line(text, src):
     SFPI's headers in between mean that the compiler chose it."""
     name = text.split()[0].removeprefix('tt')
     for function, loc in src:
-        if function.startswith('sfpi::') or '/sfpi/' in loc:
+        if sfpis_own(function):
             return None
         if name in macros_on(loc):
             return loc

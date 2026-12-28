@@ -1,8 +1,27 @@
-Now: waiting for B6-c, the repaired checker. Nothing runs, the fast Qwen has the card
-Next: B6-c merged and the integrator's word: `release.sh prepare`, V4a's and Inkling's programs again, the entries for the refusals. Then compiler A on the card
+Now: finished for this stage. The user's fast Qwen has the card again, 28 Dec 19:57Z, with its own settings, and answered the test question
+Next: when the work goes on, find the kernel that makes Inkling's answers differ. The commands are below, under "First task when the work goes on"
 Blocked: no
 
 Card logs are in work/hw/logs, and every run, reset and model stop or start is a line in work/hw/jobs.jsonl. Evidence files follow from these.
+
+First task when the work goes on
+- [ ] Which kernel makes Inkling's answers differ? With every kernel from LLVM 2327fc593, 28 Dec 18:53Z, 1 of 5 answers equals GCC's. short1 to short4 part at characters 90, 764, 643 and 229, and GCC repeats itself. All ten texts: work/out/HW/v7/simple-2327-answers.txt
+
+One start with a part of the kernels from LLVM and the rest from GCC takes about 13 minutes. As a file in work/hw/queue, for a card session:
+
+    CC=<tree>/work/out/HW/clang-tensix-2327fc593/bin/clang++
+    python3 -B checks/v7/run.py serve half-math --cc $CC --unjudged --rules checks/v7/rules-math --rounds 1 --only short0,short1,short2,short3,short4
+    python3 -B checks/v7/run.py compare <tree>/work/out/HW/v7/gcc-serve-20261228T003624Z.jsonl <tree>/work/out/HW/v7/half-math-serve-<time>.jsonl
+
+| Step | Rules file | Equal means |
+|---|---|---|
+| 1 | `rules-math`: every math program from LLVM | The fault is not in math. Go to step 2 |
+| 2 | `rules-unpack-pack`, then `rules-readers-writers` | As above. `moe_decode` and `moe_grouped` use the vector unit in the pack program |
+| 3 | The guilty group in halves by kernel, after `rules-example-kernel`: `<kernel> <processor> test`, first match counts | The fault is in the other half |
+
+- Each start needs a new name. `compare` also says "different prompts", because GCC's file has 50 and this one 5. That is no fault
+- First suspect: GCC 7.67.0 makes `SFPMULI` and `SFPADD` of `a * 0.5f + b`, in 54 places, and LLVM one `SFPMAD`, which rounds once (the MRG rules, reports/C1.md). Not shown yet
+- `--unjudged` skips the gate. It is for runs that the integrator has decided on
 
 Do, first part: GCC on both sides
 - [x] Probe written. `checks/hw/test_probe.py`: 16 cases and 5 signals, PASS
@@ -43,6 +62,7 @@ Do, after every merge from K1 on
 - [x] Guard repaired after both incidents, `reports/hw/incidents.md`. `checks/hw/test_guard.py`: 18 of 18 cases, and planted faults on the card, 28 Dec 01:59Z to 02:05Z
 - [x] Permanent check of FND-043. `checks/hw/hazards/foreign.py --times 20`, bb30de700, 28 Dec 03:51Z: LLVM 20 of 20 right and no SFPNOP in the unpack program. With 85e6ca596 0 of 20
 - [x] recursive_tbd with every kernel from LLVM. `checks/hw/gated.py ... -- checks/v6/run.py`, aeeb4e9eb: the five k22 programs 28 Dec 04:12Z, tt-metal's dispatch kernels too 04:19Z. LLVM's 6 of 6 runs equal in both. One program after the other: 85e6ca596, 02:35Z. A trial, not G1
+- [x] recursive_tbd with 2327fc593. `checks/hw/release.sh card.recursive_tbd 2327fc593`, 28 Dec 19:05Z: every frame and the final state equal in 6 of 6 runs, and with each of the five programs alone. 5.486 million cycles a frame against 5.302, 3.5 % slower. The math program alone makes 5.529, the others cost nothing
 - [ ] recursive_tbd's speed, resident, cycles per frame against GCC's 5.302 million: all five programs 5.654 (+6.6 %, aeeb4e9eb, 28 Dec 04:12Z), was 5.992. The reader alone 5.351 with B2's ecde96eb6, 28 Dec 03:54Z
 - [x] Is a NOP a wait? `checks/hw/hazards/nop.py --card`, 28 Dec 03:53Z and 04:28Z: not behind a writer that the hardware holds, and neither are INCRWC and SETRWC. FND-051
 - [x] S1's checker reads tt-lab's firmware to the end. `checks/hazards/test_check.py`: 172 planted, 201 clean, 0 wrong. Words never reached in batch_mtp: 5 with GCC, 11 with LLVM, all explained
@@ -77,7 +97,9 @@ Do, after every merge from K1 on
 - [x] V2 judges FND-035's four functions against the repaired reference. `checks/v2/run.py --part accept,lanes`, simulator: all four agree. `checks/v2/test.py`: its new cases are right, one old case fails without this change too
 - [x] HAZ-010 in the user's `trisc1_pf`: not real, by reading. `reports/hw/llvm.md`
 - [ ] The same for `brisc_qwen38_batch_mtp` and `_batch_mtp_vc`
-- [ ] The user's engine with LLVM's firmware: data movement, compute, all
+- [ ] The user's engine with LLVM's firmware 2327fc593, all 17 programs. `checks/v8/run.py serve 2327fc593 --unjudged`, 28 Dec 19:31Z: FAIL, `brisc_qwen38_prefill_vc` has 169,064 bytes and the engine allows 163,840
+- [x] The same with that one program from GCC, a workaround. `--rules checks/v8/rules-without-prefill`, 28 Dec 19:44Z: 5 of 5 answers equal, 1 user 0.75 % slower. `reports/hw/llvm.md`
+- [x] Inkling's speed with 2327fc593. `checks/v7/run.py speed`, 28 Dec 19:15Z, 1 and 16 users. The texts are not GCC's, `reports/hw/llvm.md`
 - [x] The kernels' own pairs of HAZ-083 and HAZ-084 on the threads that have them. `checks/hw/same_lines/run.py --card`, 28 Dec 15:24Z, 15:58Z, 16:02Z: PASS, 15, 2 and 21 pairs never wrong, planted ones always. 15:43Z and 15:49Z failed: word 0x19 cannot show one pair
 - [x] HAZ-021 with the kernels' exact words, also held back. `checks/hw/hazards/setting.py --card`, 28 Dec 15:29Z: PASS, 84 cases, wrong in none with the kernels' `STALLWAIT`
 - [x] The gate lets measured pairs pass, a word that does not hold what the pair changes, and a kernel's own vector instructions. `checks/hw/test_gate.py`: 130 of 130 with GCC and with clang e0cb24eee
@@ -87,6 +109,11 @@ Do, after every merge from K1 on
 - [x] GCC's 3,950, 95 and 14 programs of the card runs read by today's checker, for the release: `checks/hw/release.sh prepare <commit>`. 28 Dec, 387 s, PASS, none without a verdict, work/out/HW/gcc-e0a9ab80af86. To be repeated if the checker changes; the script sees that itself
 - [x] `checks/hw/release.sh` tried without the card: `card` replaced by a stand-in that plays back V4a's run of d814b8df6. The count is the one of 12:16Z, 972 ran, 248 refused, 4 do not build, 38 not reached. V3, G1 and `compare` only show that every call is made
 - [x] V4a's refusals by cause as a draft, `reports/hw/issues-draft.yaml`. LLVM d814b8df6's programs, today's checker and rules: 209 of 1,224 variants refused. Every one falls into an entry
+- [x] Whose an instruction is goes by the namespace of its function. `checks/hazards/test_judge.py` 77 cases, 0 wrong. None of the 348,968 pairs in V5's 5,675 LLVM programs changed. GCC's were not compared: the run was ended for the test of Inkling
+- [x] The gate lets a pair of the source pass if GCC's program has it from the same lines. `checks/hw/test_gate.py`: 141 of 141, a wait that LLVM lost and a pair with a chosen instruction are refused
+- [ ] Take out of `gate_compare.py` what that makes useless: `same_lines`, `measured`, `outside`, `behind`, `uncovered`, `always_between`, and their cases in `test_gate.py`. A pair in which the compiler chose an instruction still passes if GCC's program has the same pair as often. The integrator wants it refused
+- [ ] 9 programs are still refused, of 168 looked at: `moe_decode` trisc2 (8) and `moe_grouped` trisc2 (1). The source's `v_block` and `v_endif` push and pop there, and GCC leaves that pair out (ckernel_sfpu_exp.h:381, 392). The integrator decides whether that is the kernel's own
+- [ ] The table "Places where the wait is the programmer's" in spec/hazards.md: take out `trisc_mm.cpp:?` and show that kernels.waits passes, then `_llk_packer_set_math_semaphore_`, for which kernels.waits needs GCC's build of the same kernels beside LLVM's
 - [ ] After B6-c: GCC's and the present LLVM's programs read again, then the entries in `checks/issues.yaml` from ISS-015 on, at most 40 words a cause. The same for what is called the source's
 - [x] `v4a_ran.py` lists the refusals by cause as failures, so that `tools/test.py score` finds their entry
 - [x] `release.sh` has `card.inkling` and `card.qwen`, scored by the number of answers, and `judge.inkling` and `judge.qwen` before them. Tried without the card: `checks/hw/test_only_judged.sh` PASS, `checks/v8/test_answers.py` 50 cases. The card steps have not run

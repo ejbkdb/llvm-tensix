@@ -1,0 +1,74 @@
+{
+ "format": 2,
+ "check": "b7_pairs",
+ "result": "fail",
+ "target": "card",
+ "package": "HW",
+ "command": "python3 checks/hazards/card/run.py --card --tries 200000 --seed 1",
+ "seed": 1,
+ "started": "2026-12-28T18:44:18Z",
+ "seconds": 376.0,
+ "counts": {
+  "pairs": 67,
+  "tries_for_each_case": 400000,
+  "cases": 1136,
+  "behind_never_wrong": 9,
+  "base_never_wrong": 8,
+  "last_never_wrong": 4,
+  "asked_never_wrong": 8,
+  "asked_wrong": 4,
+  "planted_wrong": 14,
+  "stale_byte": 0,
+  "store_lost": 0,
+  "store_wrong": 8,
+  "store_never_wrong": 12,
+  "stale_byte_planted": 524280
+ },
+ "failures": [
+  "store_100_000, HAZ-100, store, nothing, RMWCIB0: 0 NOPs, others WRCFG and stores to Config: 62290 the late value, 0 neither",
+  "store_100_001, HAZ-100, store, nothing, RMWCIB0, behind 8 stores: 0 NOPs, others WRCFG and stores to Config: 21593 the late value, 0 neither",
+  "store_100_010, HAZ-100, store, nothing, RMWCIB0 by a store: 0 NOPs, others WRCFG and stores to Config: 58790 the late value, 0 neither",
+  "store_100_011, HAZ-100, store, nothing, RMWCIB0 by a store, behind 8 stores: 0 NOPs, others WRCFG and stores to Config: 16685 the late value, 0 neither",
+  "store_100_100, HAZ-100, store, the source's STALLWAIT(CFG, PACK), RMWCIB0: 0 NOPs, others WRCFG and stores to Config: 59864 the late value, 0 neither",
+  "store_100_101, HAZ-100, store, the source's STALLWAIT(CFG, PACK), RMWCIB0, behind 8 stores: 0 NOPs, others WRCFG and stores to Config: 8228 the late value, 0 neither",
+  "store_100_110, HAZ-100, store, the source's STALLWAIT(CFG, PACK), RMWCIB0 by a store: 0 NOPs, others WRCFG and stores to Config: 52848 the late value, 0 neither",
+  "store_100_111, HAZ-100, store, the source's STALLWAIT(CFG, PACK), RMWCIB0 by a store, behind 8 stores: 0 NOPs, others WRCFG and stores to Config: 8034 the late value, 0 neither"
+ ],
+ "ids": [
+  "HAZ-083",
+  "HAZ-084",
+  "HAZ-085",
+  "HAZ-100"
+ ],
+ "repo": {
+  "commit": "e424fda0307b4ff19ecc7b6a799ca21dd239de66",
+  "branch": null,
+  "clean": true,
+  "changed": null
+ },
+ "llvm": null,
+ "compilers": {
+  "reference": {
+   "program": "/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++",
+   "sha256": "0754282416df23256bca1eec601ec60153cf54e27d7eb9db8f2bf90fbaeaf6ef",
+   "named_in_binaries": {
+    "GCC: (tenstorrent/sfpi:7.94.0[1099]) 15.1.0": 134
+   }
+  }
+ },
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "notes": "never wrong: HAZ-084 0x45001019 0xb00c0041, HAZ-084 0x45002019 0xb00c0056. Auto TTSync: 0x0 0x1f. Word 70 holds 0xffffffff. Limits: one chip, so many tries, random pauses before each; the units busy only as help.h does it; the way of head_stream is shorter here than in the kernel",
+ "card": {
+  "type": "p150a",
+  "firmware": "19.17.1.0"
+ },
+ "log": {
+  "name": "b7_pairs-20261228T184418Z-card-e424fda.log",
+  "sha256": "6396afa0c02a32e40d8268e680f1c3a8856475afa4f30f60b7693112a9a28706",
+  "bytes": 36058
+ },
+ "missing": {
+  "llvm": "no LLVM checkout is visible here and TTLLVM_LLVM_COMMIT is not set",
+  "repo.changed": "git cannot read this checkout here, so changed files have no names"
+ }
+}

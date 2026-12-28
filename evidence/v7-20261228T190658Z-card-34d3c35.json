@@ -1,0 +1,64 @@
+{
+ "format": 2,
+ "check": "v7",
+ "result": "fail",
+ "target": "card",
+ "package": null,
+ "command": "python3 -B checks/v7/run.py compare ../../out/HW/v7/gcc-serve-20261228T003624Z.jsonl ../../out/HW/v7/simple-2327-serve-20261228T185307Z.jsonl --cc work/out/HW/clang-tensix-2327fc593/bin/clang++",
+ "seed": null,
+ "started": "2026-12-28T19:06:58Z",
+ "seconds": 0.0,
+ "counts": {
+  "answers": 5,
+  "answers_equal": 1,
+  "answers_of_gcc": 100,
+  "answers_of_gcc_equal": 100
+ },
+ "failures": [
+  "short1, the second side, file 0, round 0: answer differs",
+  "short2, the second side, file 0, round 0: answer differs",
+  "short3, the second side, file 0, round 0: answer differs",
+  "short4, the second side, file 0, round 0: answer differs",
+  "the two sides hold different prompts"
+ ],
+ "ids": [],
+ "repo": {
+  "commit": "34d3c35d5d76a551ec29ea055a16233a04604447",
+  "branch": "HEAD",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "2327fc593284aa46db367367cf821a6297d15146",
+  "branch": null,
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {
+  "test": {
+   "program": "work/out/HW/clang-tensix-2327fc593/bin/clang++",
+   "sha256": "61dbdd41232123757f0a3a2373073b4e2d2ef6a2e86900b5c61381808d803298",
+   "named_in_binaries": {}
+  }
+ },
+ "image": null,
+ "notes": "Compared: gcc-serve-20261228T003624Z.jsonl, simple-2327-serve-20261228T185307Z.jsonl. The runs on the card have records of their own",
+ "card": {
+  "type": null,
+  "firmware": null
+ },
+ "log": {
+  "name": "v7-20261228T190658Z-card-34d3c35.log",
+  "sha256": "230b9547cfcf71539b2c7e092f2be484a1e70f21cfca5fe07e16a27066f773e1",
+  "bytes": 412
+ },
+ "missing": {
+  "image": "a container cannot read its own image ID and TTLLVM_IMAGE_ID is not set",
+  "compilers.test.named_in_binaries": "the check read no compiler name from a binary",
+  "package": "PKG is not set",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs",
+  "card.type": "TTLLVM_CARD_TYPE is not set",
+  "card.firmware": "TTLLVM_CARD_FIRMWARE is not set"
+ }
+}

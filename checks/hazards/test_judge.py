@@ -4,7 +4,7 @@
   test_judge.py [--keep FOLDER]
 
 Each case is a small C++ program with SFPMAD and then SFPSHFT2 reading its result (HAZ-011), or a vector instruction and then SEMGET (HAZ-059). A
-macro named as the library's makes a hand-written instruction. A function in namespace sfpi makes one of the compiler: kernels.py sees only
+macro named as the library's makes a hand-written instruction. A function in namespace sfpi makes one of the compiler, wherever its file lies: kernels.py sees only
 where the instruction comes from, and GCC itself puts the wait into this pair (it forgets others: FND-038).
 What it relies on: Tenstorrent's GCC for the programs and their debug information.
 What a pass proves: hand-written pairs, listed places and pairs of unknown origin (line 0 in the line table) give exit code 0, the last with a line that says so. A pair of the compiler, a mixed one, one nobody can decide, an unreadable
@@ -42,6 +42,14 @@ INLINE void stored(unsigned word) { STORE(word); }
 INLINE void merged_mad() {
 MERGED(MAD_WORD);
 }
+struct vFloat { int x; };
+template <int N> INLINE void mad_of() { WORD(MAD_WORD); }
+}
+namespace user {
+template <class T> INLINE sfpi::vFloat returns(T) { TTI_SFPMAD(); return {}; }
+template <class T> INLINE int argument(int) { TTI_SFPMAD(); return 0; }
+INLINE void parameter(sfpi::vFloat) { TTI_SFPMAD(); }
+struct converts { INLINE operator sfpi::vFloat() const { TTI_SFPMAD(); return {}; } };
 }
 template <unsigned long WaitRes> INLINE void _llk_packer_set_math_semaphore_() { TTI_SEMGET(); }
 INLINE void other_release() { TTI_SEMGET(); }
@@ -95,6 +103,13 @@ CASES = {
     'undecided: a store of the source without lines': (f'op({WORD["MAD"]:#x}u);\nop({WORD["SHFT2"]:#x}u);', False, 1, '(undecided)', None),
     'both in one program': (f'op({WORD["MAD"]:#x}u);\nop({WORD["SHFT2"]:#x}u);\nTTI_SFPNOP();\nsfpi::mad();\nsfpi::shft2();', True, 1, "HAZ-011 counts as the compiler's, 1 times", None),
     'compiler, on a line with the macro': ('TTI_SFPMAD_AND(sfpi::mad());\nTTI_SFPSHFT2();', True, 1, "HAZ-011 counts as the compiler's", None),
+    # The debug information names a template with its return type in front, so a name can begin with sfpi:: and be the user's, or not begin with it and be SFPI's.
+    'compiler, in a template with a return type': ('sfpi::mad_of<1>();\nTTI_SFPSHFT2();', True, 1, '(compiler), then', '(undecided)'),
+    'compiler, in a template, on a line that names the instruction': ('sfpi::mad_of<1>(); if (0) TTI_SFPMAD();\nTTI_SFPSHFT2();', True, 1, "HAZ-011 counts as the compiler's", None),
+    'hand-written, in a template that returns a type of sfpi': ('user::returns(0);\nTTI_SFPSHFT2();', True, 0, 'HAZ-011 hand-written', "compiler's"),
+    'hand-written, a template argument of sfpi': ('user::argument<sfpi::vFloat>(0);\nTTI_SFPSHFT2();', True, 0, 'HAZ-011 hand-written', "compiler's"),
+    'hand-written, a parameter of sfpi': ('user::parameter({});\nTTI_SFPSHFT2();', True, 0, 'HAZ-011 hand-written', "compiler's"),
+    'hand-written, a conversion to a type of sfpi': ('(void)(sfpi::vFloat)user::converts();\nTTI_SFPSHFT2();', True, 0, 'HAZ-011 hand-written', "compiler's"),
     'line 0 and hand-written': (f'MERGED({WORD["MAD"]:#x}u);\nTTI_SFPSHFT2();', True, 0, 'HAZ-011 is of unknown origin', 'compiler'),
     'line 0 twice': (f'MERGED({WORD["MAD"]:#x}u);\nMERGED({WORD["SHFT2"]:#x}u);', True, 0, '1 missing waits of unknown origin', 'compiler'),
     'line 0 and the compiler': (f'MERGED({WORD["MAD"]:#x}u);\nsfpi::shft2();', True, 1, "HAZ-011 counts as the compiler's", 'unknown origin'),
@@ -256,6 +271,20 @@ if __name__ == '__main__':
             print(f"  {'ok   ' if ok else 'WRONG'} exit {r.returncode}  {name}")
             if not ok:
                 wrong.append(f'{name}: exit {r.returncode}\n{r.stdout}{r.stderr}')
+        # SFPI's headers lie in a folder with any name, as V5's copies do, and can be gone when the program is read. Whose an instruction in them is does not change by that.
+        d = f'{a.keep or t}/headers'
+        os.makedirs(d + '/elf')
+        os.makedirs(d + '/tc-1/include')
+        open(d + '/tc-1/include/lib.h', 'w').write(f'namespace sfpi {{\ntemplate <int N> [[gnu::always_inline]] inline void of_header() {{\nasm volatile (".ttinsn %0" :: "i" ({WORD["MAD"]:#x}u));\n}}\n}}\n')
+        open(d + '/case.cpp', 'w').write(with_lines('#include "tc-1/include/lib.h"\n' + HEAD.replace('BODY', 'sfpi::of_header<1>(); if (0) TTI_SFPMAD();\nTTI_SFPSHFT2();')))
+        subprocess.run([GXX, '-mcpu=tt-bh-tensix', '-O2', '-nostdlib', '-g', d + '/case.cpp', '-o', d + '/elf/trisc1.elf'], check=True)
+        for name, change in ('SFPI\'s headers in a folder with another name', lambda: None), ('the folder of the headers is gone', lambda: shutil.rmtree(d + '/tc-1')):
+            change()
+            r = subprocess.run([sys.executable, os.path.join(ROOT, 'checks/hazards/kernels.py'), '--judge', '--jobs', '1', '--out', f'{d}/out-{len(name)}', d + '/elf'], capture_output=True, text=True)
+            ok = r.returncode == 1 and "HAZ-011 counts as the compiler's" in r.stdout and '(compiler), then' in r.stdout and 'source files are not there' not in r.stdout
+            print(f"  {'ok   ' if ok else 'WRONG'} exit {r.returncode}  {name}")
+            if not ok:
+                wrong.append(f'{name}: exit {r.returncode}\n{r.stdout}{r.stderr}')
         # A run that stands still ends, says what it waited for, and is no missing wait.
         def many(path):
             """A program that takes the checker many times as long as --stuck allows."""
@@ -320,8 +349,8 @@ if __name__ == '__main__':
                 wrong.append(f'{name}: exit {r.returncode}, expected {code} with {has}\n{r.stdout}{r.stderr}')
     for w in wrong:
         print(w)
-    print(f'test_judge: {len(CASES) + 24} cases, {len(wrong)} wrong')
+    print(f'test_judge: {len(CASES) + 26} cases, {len(wrong)} wrong')
     print('test_judge FAIL' if wrong else 'test_judge PASS')
-    evidence.write('s1.test_judge', target='none', ids={'HAZ-011', 'HAZ-047', 'HAZ-059'}, failures=wrong, compilers={'reference': (GXX, None)}, counts={'cases': len(CASES) + 24},
+    evidence.write('s1.test_judge', target='none', ids={'HAZ-011', 'HAZ-047', 'HAZ-059'}, failures=wrong, compilers={'reference': (GXX, None)}, counts={'cases': len(CASES) + 26},
                    notes='Shows whose a missing wait is taken to be, not that the hazard is real.')
     sys.exit(bool(wrong))

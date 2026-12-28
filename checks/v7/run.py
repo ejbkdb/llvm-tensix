@@ -62,10 +62,14 @@ def serve(a, extra):
             subprocess.run([f'{ROOT}/dev.sh', 'HW', 'checks/cc/setup', f'{d}/sfpi', '/ref/models/inkling/runtime/sfpi', a.cc, a.rules, '/ref/models/inkling'], cwd=ROOT, check=True)
         llvm = os.path.dirname(os.path.dirname(os.path.realpath(a.cc)))
         mounts += ['-v', f'{d}/sfpi:{inside}:ro', '-v', f'{llvm}:{llvm}:ro']
-        if not os.path.exists(f'{llvm}/allowed') or not os.path.exists(f'{llvm}/bin/judges'):      # the server builds its kernels and starts them at once, so the compiler itself has to know which may run
+        judged = not a.unjudged
+        if not judged:
+            print('No gate has judged these kernels. The comparison of the answers is the test (the integrator, 2026-12-28)')
+        if judged and (not os.path.exists(f'{llvm}/allowed') or not os.path.exists(f'{llvm}/bin/judges')):      # the server builds its kernels and starts them at once, so the compiler itself has to know which may run
             sys.exit(f'{a.cc} links any program. Make one with checks/hw/only_judged.sh, as checks/hw/release.sh does')
-        real = os.path.dirname(os.path.dirname(open(f'{llvm}/bin/judges').read().strip()))
-        mounts += ['-v', f'{real}:{real}:ro']
+        if judged:
+            real = os.path.dirname(os.path.dirname(open(f'{llvm}/bin/judges').read().strip()))
+            mounts += ['-v', f'{real}:{real}:ro']
         env['CC_LOG'] = f'{d}/cc.log'
     with open(f'{d}/server.json', 'w') as f:
         json.dump({'model': command[command.index('--served-model-name') + 1], 'port': int(command[command.index('--port') + 1]), 'stop': 150, 'term': True,
@@ -123,6 +127,7 @@ for x in ('serve', 'speed'):
     s = sub.add_parser(x)
     s.add_argument('name'); s.add_argument('--cc'); s.add_argument('--rules', default='test'); s.add_argument('--rounds', type=int, default=1)
     s.add_argument('--only'); s.add_argument('--keep-cache', action='store_true')
+    s.add_argument('--unjudged', action='store_true', help="start LLVM's kernels although the gate has not judged them. Only for a run that the integrator has decided on")
 s = sub.add_parser('compare'); s.add_argument('a'); s.add_argument('b', nargs='+'); s.add_argument('--cc')
 s = sub.add_parser('faster'); s.add_argument('--gcc', nargs='+', required=True); s.add_argument('--other', nargs='+', required=True); s.add_argument('--also', nargs='+', default=[])
 a = ap.parse_args()

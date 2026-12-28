@@ -65,7 +65,7 @@ template <typename P, int WAY, int GAP, int H> static void tries() {
         ckernel::tensix_sync();
         TTI_SEMWAIT(0x1ff, HOLD, ckernel::p_stall::STALL_ON_ZERO);
         if constexpr (WAY == 1) { TTI_REPLAY(SLOT, P::template length<GAP>(), 0, 0); } else { P::template issue<GAP, true>(); }
-        if (WAY == 1 || !P::LETS_GO) { let_go(); }
+        if (WAY == 1 || !P::LETS_GO) { pause<7>(); let_go(); }
         ckernel::tensix_sync();
         ckernel::semaphore_get(ckernel::semaphore::PACK_DONE);
         P::check(s, i);

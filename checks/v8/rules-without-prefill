@@ -1,0 +1,4 @@
+@query * ref
+@pch * both
+brisc_qwen38_prefill_vc * ref
+* * test

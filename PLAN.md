@@ -91,7 +91,7 @@ One rule decides what is worth doing: **GCC's build does it right and ours does 
 
 | | What | Finished when |
 |---|---|---|
-| 1 | Merge the [branches that wait](#taking-over), in the order given there | One full run without a wrong result, then one frozen compiler. For B3, B5 and B6 done on 2026-12-28, not frozen |
+| 1 | Merge the [branches that wait](#taking-over), in the order given there | One full run without a wrong result, then one frozen compiler. For B3, B5, B6 and HW done on 2026-12-28, not frozen |
 | 2 | Inkling's answers: 1 of 5 equals GCC's (ISS-016). Swap GCC's and LLVM's programs in halves until the kernel is found | 100 answers equal GCC's |
 | 3 | The fast Qwen's firmware: two of 17 programs are too big for the engine (ISS-017). Make LLVM's code smaller, by a rule for all programs | `kernels.build` passes, the engine loads all of them and answers as with GCC |
 | 4 | A vector value that lives across a call that is not inlined (ISS-004). Start from GCC's rule | The programs of `random.raw_call` that GCC builds right are built |
@@ -112,8 +112,7 @@ One rule decides what is worth doing: **GCC's build does it right and ours does 
 
 | Order | Branch | Here | In LLVM | State |
 |---|---|---|---|---|
-| 1 | `pkg/HW`: the gate lets a pair pass that GCC's program has from the same lines | yes | | @HW@ |
-| 2 | `pkg/C1`: unrolling rule at `-O3` | yes | 185a56c99d54 | Waits for a comparison of `recursive_tbd`'s cycles on the card. Smaller code, so perhaps a part of ISS-017 |
+| 1 | `pkg/C1`: unrolling rule at `-O3` | yes | 185a56c99d54 | Waits for a comparison of `recursive_tbd`'s cycles on the card. Smaller code, so perhaps a part of ISS-017 |
 | | `pkg/B6-mop`, `pkg/B7`, `trial/HW-l1-latency` | | | Parked, never merged as they are |
 
 This list is from 2026-12-28. `git branch -a --no-merged main` and `git -C work/llvm-project branch --no-merged tensix` give today's.

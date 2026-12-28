@@ -1,0 +1,44 @@
+{
+ "format": 2,
+ "check": "hazards_gp",
+ "result": "pass",
+ "target": "none",
+ "package": "K1",
+ "command": "python3 checks/hazards/test_gp.py work/out/MAIN/runs/stage1-b8e00b874/elf",
+ "seed": null,
+ "started": "2026-12-28T19:25:02Z",
+ "seconds": 9.3,
+ "counts": {
+  "processors": 8,
+  "kernels": 10972,
+  "firmware_values_read": 8,
+  "kernels_with_the_firmwares_value": 10971,
+  "kernels_without_the_symbol": 1
+ },
+ "failures": [],
+ "ids": [],
+ "repo": {
+  "commit": "f5c8c4f949cbbab7e8c8902f118b2cb1d2598854",
+  "branch": "main",
+  "clean": true,
+  "changed": []
+ },
+ "llvm": {
+  "commit": "b8e00b87438edbac9c0a37dc063de19963414d3c",
+  "branch": "tensix",
+  "clean": true,
+  "changed": []
+ },
+ "compilers": {},
+ "image": "sha256:565f7a3d4f447c0b9a10b1ac21926272c510675a8a937f749da4a559f0f35a68",
+ "log": {
+  "name": "hazards_gp-20261228T192502Z-none-f5c8c4f.log",
+  "sha256": "cc40a0ab8dfc980ec73c93f1fd660e1db60237a71cf94af2014b8e8578d4444f",
+  "bytes": 797
+ },
+ "missing": {
+  "compilers": "the check did not say which compilers it used",
+  "seed": "the check gave no seed",
+  "ids": "the check named no IDs"
+ }
+}

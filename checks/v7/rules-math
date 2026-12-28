@@ -1,0 +1,5 @@
+@firmware * ref
+@query * ref
+@pch * both
+* trisc1 test
+* * ref

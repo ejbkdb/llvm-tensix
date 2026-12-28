@@ -7,6 +7,7 @@ Each pair has the real operands, and stands once with nothing between and once w
 wait for nothing). The two SETDMAREG functions of llk_pack_common.h and the
 address step of llk_unpack_AB_matmul.h run as a whole too, with their own instructions between. That step has RDCFG and then WRCFG of one register, which is wrong with nothing between. The thread issues the pair that has it in the kernels: unpack for HAZ-083, pack for HAZ-084.
 same_lines.h says how.
+A pause of changing length before each try keeps the tries from running in step with the helpers. --seed chooses the lengths. Records before 28 December 2026, 19:00 UTC, are without it.
 Two planted pairs are known to be wrong with nothing between, in the same run: MULDMAREG before WRCFG, and RDCFG before WRCFG,
 each on both threads.
 A pair whose configuration word does not hold the bits that the pair changes cannot be seen in it. That is said apart from "wrong" and is a failure as well.
@@ -24,6 +25,7 @@ import evidence, results
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--card', action='store_true')
 ap.add_argument('--tries', type=int, default=20000)
+ap.add_argument('--seed', type=int, default=1, help='of the pauses before each try')
 ap.add_argument('--engine', action='store_true', help="the pairs of the user's engine instead, on the unpack thread. For the card: the simulator cannot show these words")
 ap.add_argument('--only', help='names of programs, with commas')
 a = ap.parse_args()
@@ -37,10 +39,11 @@ def pair(words, registers, before, first, second, gap, check, length, lets_go='f
 #include "{HERE}/same_lines.h"
 struct P {{
     static constexpr bool LETS_GO = {lets_go};
-    INLINE void before(int i) {{ {before} }}
+    [[gnu::noinline]] static void before(int i) {{      // 16 copies of this and of check do not fit. Neither stands between the two halves
+         {before} }}
     template <int GAP> static constexpr int length() {{ return {length}; }}
     template <int GAP, bool HELD> INLINE void issue() {{ {first} {gap} {second} }}
-    INLINE void check(Seen &s, int i) {{ {check} }}
+    [[gnu::noinline]] static void check(Seen &s, int i) {{ {check} }}
 }};
 CASES(P)
 '''
@@ -68,7 +71,7 @@ def function(first, second, words, wanted):
     check, words = ' '.join(f'judge_word<W({w})>(s, {v}, {o});' for w, v, o in wanted), ', '.join(f'W({w})' for w in words.split(', '))
     n = first.count('TTI_') + second.count('TTI_') + 1
     return pair(f'PACK_COUNTERS_SEC0_pack_reads_per_xy_plane_ADDR32, {words}', '28, 29, 30', f'gpr(28, 0x21212121); gpr(29, 0x23232323); gpr(30, 0x25252525); ' + ' '.join(f'word_set<{w}>(0x3c3c3c3c);' for w in words.split(', ')),
-                first, second, 'if constexpr (HELD) { let_go(); } static volatile unsigned rows = 16; ckernel::cfg_reg_rmw_tensix<PACK_COUNTERS_SEC0_pack_reads_per_xy_plane_RMW>(rows);', check, str(n), 'true')
+                first, second, 'if constexpr (HELD) { pause<7>(); let_go(); } static volatile unsigned rows = 16; ckernel::cfg_reg_rmw_tensix<PACK_COUNTERS_SEC0_pack_reads_per_xy_plane_RMW>(rows);', check, str(n), 'true')
 
 
 STALL = 'TTI_STALLWAIT(ckernel::p_stall::STALL_CFG, ckernel::p_stall::PACK);'
@@ -148,7 +151,7 @@ for n, thread in RUNS:
     d = f'{W}/{n}.{thread}'
     os.makedirs(f'{d}/programs')
     with open(f'{d}/pair.h', 'w') as f:
-        f.write(f'#define ISSUER {thread}\n#define SAME_LINES_TRIES {TRIES}\n#define HELP_HERE() (await_start(COMPILE_FOR_TRISC), help(COMPILE_FOR_TRISC))\n#include "{HERE}/../contention/help.h"\n#if COMPILE_FOR_TRISC == ISSUER\n{ALL[n][3]}' + ''.join(f'static_assert({t} == {x:#x});\n' for t, x in words(n)) + '#endif\n')
+        f.write(f'#define ISSUER {thread}\n#define SAME_LINES_TRIES {TRIES}\n#define PAUSE_SEED {a.seed}u\n#define HELP_HERE() (await_start(COMPILE_FOR_TRISC), help(COMPILE_FOR_TRISC))\n#include "{HERE}/../contention/help.h"\n#if COMPILE_FOR_TRISC == ISSUER\n{ALL[n][3]}' + ''.join(f'static_assert({t} == {x:#x});\n' for t, x in words(n)) + '#endif\n')
     with open(f'{d}/programs/{n}.cc', 'w') as f:
         f.write(HAND_OVER)
     v3 = results.mirror(f'{d}/mirror', {
@@ -213,7 +216,8 @@ print('\n'.join(bits))
 for f in fail:
     print('FAIL', f)
 print(f'Same lines {"FAIL" if fail else "PASS"}: {dict(counts)}, {target}')
-evidence.write('same_lines', target=target, counts=dict(counts), failures=fail, ids=['HAZ-083', 'HAZ-084'], seed=1, notes='never wrong: ' + ', '.join(clean) + '. Bits on the card: ' + '; '.join(bits),
+evidence.write('same_lines', target=target, counts=dict(counts), failures=fail, ids=['HAZ-083', 'HAZ-084'], seed=a.seed,
+               notes='never wrong: ' + ', '.join(clean) + '. Bits on the card: ' + '; '.join(bits) + '. Limits: one chip, so many tries, a pause of 0 to 127 turns before each; the units busy only as help.h does it',
                compilers={'reference': ('/opt/tenstorrent/sfpi/compiler/bin/riscv-tt-elf-g++', [x[2] for x in got.values()])})
 shutil.rmtree(W)
 sys.exit(bool(fail))
