@@ -44,7 +44,7 @@ Models are compared with the GCC that built them: 7.67.0 for Inkling and Qwen, 7
 
 GCC and LLVM can both be wrong in random programs, because most of them are made to be hard.
 
-In the real kernels and kernel library tests that ran, LLVM gave no wrong result. Most kernels of the models were built and not run.
+On the simulator no real kernel and no kernel library test that ran was wrong. On the card the answers of Inkling differ (ISS-016). The one wrong random program is a fault of the generator, repaired since: GCC refuses it too.
 
 ## Size of real kernels
 

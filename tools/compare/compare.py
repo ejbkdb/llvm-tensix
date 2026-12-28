@@ -120,7 +120,7 @@ def page():
                ['- not in these numbers: LLVM refuses it and GCC is not right either', total[7], total[7], '', 'below'],
                ['Inkling and Qwen on the card', 'run', 'Inkling runs, other answers. Qwen needs one program from GCC, then the same answers', '', ''],
            ]),
-           'GCC and LLVM can both be wrong in random programs, because most of them are made to be hard.\n\nOn the simulator no real kernel and no kernel library test that ran was wrong. On the card Inkling's answers differ (ISS-016). The one wrong random program is a fault of the generator, repaired since: GCC refuses it too.\n',
+           'GCC and LLVM can both be wrong in random programs, because most of them are made to be hard.\n\nOn the simulator no real kernel and no kernel library test that ran was wrong. On the card the answers of Inkling differ (ISS-016). The one wrong random program is a fault of the generator, repaired since: GCC refuses it too.\n',
            '## Size of real kernels\n',
            table(['Programs', 'Number', 'GCC, bytes', 'LLVM, bytes', 'Difference'],
                  [[v, *by['proc', k], percent(*by['proc', k][1:])] for k, v in PROCS.items()] + [[v, *by['model', k], percent(*by['model', k][1:])] for k, v in MODELS.items()] + [['**All**', *whole, percent(*whole[1:])]]),
